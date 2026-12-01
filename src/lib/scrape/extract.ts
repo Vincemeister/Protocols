@@ -32,7 +32,8 @@ export function decodeEntities(text: string) {
     .replace(/&([a-z]+);/gi, (whole, name) => ENTITIES[name.toLowerCase()] ?? whole);
 }
 
-const clean = (text: string | undefined | null) => (text ? decodeEntities(text).replace(/\s+/g, " ").trim() : "");
+/** Entities decoded, runs of whitespace folded to one space. */
+export const clean = (text: string | undefined | null) => (text ? decodeEntities(text).replace(/\s+/g, " ").trim() : "");
 
 /** "www.peakdesign.com" → "peakdesign.com" */
 export function domainOf(url: string) {

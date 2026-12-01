@@ -162,3 +162,104 @@ test("Amazon answering a link preview: the real page is read", async () => {
   assert.ok(result.ok && result.product.name === "Kindle Paperwhite (16 GB)" && !result.product.partial);
   assert.equal(previews, 1);
 });
+
+// ---------------------------------------------------------------------------
+// The marketplaces' data services (src/lib/scrape/services.ts). Only asked
+// when RAPIDAPI_KEY is set; the answers below have the shape the first
+// Favolist read from each service.
+// ---------------------------------------------------------------------------
+
+/** Like network(), but also keeps what was sent: the method, the key header and the body. */
+function services(routes: Record<string, Reply>) {
+  const sent: { url: string; method: string; key: string | null; host: string | null; body: string | null }[] = [];
+  globalThis.fetch = (async (input: URL | string, init?: RequestInit) => {
+    const url = String(input);
+    const headers = new Headers(init?.headers);
+    sent.push({ url, method: init?.method ?? "GET", key: headers.get("x-rapidapi-key"), host: headers.get("x-rapidapi-host"), body: typeof init?.body === "string" ? init.body : null });
+    const reply = routes[url] ?? { status: 404, body: "<title>Page not found</title>" };
+    if (reply.hang) {
+      const open = setTimeout(() => undefined, 10_000);
+      await new Promise((_, reject) => init?.signal?.addEventListener("abort", () => { clearTimeout(open); reject(new Error("aborted")); }));
+    }
+    const out = new Headers({ "content-type": reply.type ?? "text/html; charset=utf-8" });
+    if (reply.location) out.set("location", reply.location);
+    return new Response(reply.location ? null : reply.body ?? "", { status: reply.status ?? 200, headers: out });
+  }) as typeof fetch;
+  return sent;
+}
+const withKey = async (run: () => Promise<void>) => {
+  process.env.RAPIDAPI_KEY = "test-key";
+  try { await run(); } finally { delete process.env.RAPIDAPI_KEY; }
+};
+const JSON_TYPE = "application/json";
+
+test("Tokopedia with a key: the service is asked for the product's path, and the page is never fetched", () => withKey(async () => {
+  const link = "https://www.tokopedia.com/eigeradventure/eiger-wanderlust-60l-carrier?extParam=ivf%3Dfalse";
+  const api = `https://tokopediaapi.p.rapidapi.com/?act=detail&slug=${encodeURIComponent("/eigeradventure/eiger-wanderlust-60l-carrier?extParam=ivf%3Dfalse")}`;
+  const sent = services({ [api]: { type: JSON_TYPE, body: JSON.stringify({ title: "Eiger Wanderlust 60L Carrier", price: "Rp1.250.000", images: ["https://images.tokopedia.net/a.jpg", "https://images.tokopedia.net/b.jpg"] }) } });
+  const result = await scrapeProduct(link);
+  assert.deepEqual(result, { ok: true, product: { name: "Eiger Wanderlust 60L Carrier", brand: undefined, images: ["https://images.tokopedia.net/a.jpg", "https://images.tokopedia.net/b.jpg"], url: "https://www.tokopedia.com/eigeradventure/eiger-wanderlust-60l-carrier", domain: "tokopedia.com" } });
+  assert.deepEqual(sent, [{ url: api, method: "GET", key: "test-key", host: "tokopediaapi.p.rapidapi.com", body: null }]);
+}));
+
+test("Shopee with a key: the link goes to the service as JSON", () => withKey(async () => {
+  const link = "https://shopee.co.id/Kopi-Kenangan-Mantan-i.123.456?sp_atk=x";
+  const api = "https://shopee-e-commerce-data.p.rapidapi.com/shopee/item_detail_by_url/v2";
+  const sent = services({ [api]: { type: JSON_TYPE, body: JSON.stringify({ code: 200, data: { title: "Kopi Kenangan Mantan 1L", brand: "No Brand", main_imgs: ["https://down-id.img.susercontent.com/a", "https://down-id.img.susercontent.com/b"], currency: "IDR" } }) } });
+  const result = await scrapeProduct(link);
+  assert.ok(result.ok);
+  assert.equal(result.product.name, "Kopi Kenangan Mantan 1L");
+  assert.equal(result.product.brand, undefined); // "No Brand" is not a brand
+  assert.equal(result.product.images.length, 2);
+  assert.equal(result.product.url, "https://shopee.co.id/Kopi-Kenangan-Mantan-i.123.456");
+  assert.deepEqual(sent, [{ url: api, method: "POST", key: "test-key", host: "shopee-e-commerce-data.p.rapidapi.com", body: JSON.stringify({ url: link }) }]);
+}));
+
+test("Lazada with a key: the item number and the country come from the address", () => withKey(async () => {
+  const link = "https://www.lazada.sg/products/anker-nano-charger-i301234567-s527654321.html?spm=a2o42";
+  const api = "https://lazada-datahub.p.rapidapi.com/item_detail_2?itemId=301234567&region=SG";
+  services({ [api]: { type: JSON_TYPE, body: JSON.stringify({ result: { status: { code: 200, data: "success" }, item: { title: "Anker Nano Charger 30W", brand: { name: "Anker" }, images: ["//sg-test-11.slatic.net/p/a.jpg", "//sg-test-11.slatic.net/p/b.jpg"] } } }) } });
+  const result = await scrapeProduct(link);
+  assert.deepEqual(result, { ok: true, product: { name: "Anker Nano Charger 30W", brand: "Anker", images: ["https://sg-test-11.slatic.net/p/a.jpg", "https://sg-test-11.slatic.net/p/b.jpg"], url: "https://www.lazada.sg/products/anker-nano-charger-i301234567-s527654321.html", domain: "lazada.sg" } });
+}));
+
+test("A service that finds nothing, or no key at all: the page itself is read as before", async () => {
+  const link = "https://www.tokopedia.com/eigeradventure/eiger-wanderlust-60l-carrier";
+  const page = { body: `<title>Jual Eiger Wanderlust | Tokopedia</title><meta property="og:title" content="Eiger Wanderlust 60L"><meta property="og:image" content="https://images.tokopedia.net/og.jpg">` };
+  await withKey(async () => {
+    const sent = services({ [link]: page, [`https://tokopediaapi.p.rapidapi.com/?act=detail&slug=${encodeURIComponent("/eigeradventure/eiger-wanderlust-60l-carrier")}`]: { type: JSON_TYPE, body: JSON.stringify({ error: "not found" }) } });
+    const result = await scrapeProduct(link);
+    assert.ok(result.ok && result.product.name === "Eiger Wanderlust 60L");
+    assert.equal(sent.filter((s) => s.host).length, 1); // asked once, not again after the page was read
+  });
+  const sent = services({ [link]: page });
+  const result = await scrapeProduct(link);
+  assert.ok(result.ok && result.product.name === "Eiger Wanderlust 60L");
+  assert.ok(sent.every((s) => !s.url.includes("rapidapi")));
+});
+
+test("A short link that lands on a marketplace: the service is asked about where it led", () => withKey(async () => {
+  const landed = "https://www.amazon.com/Kindle-Paperwhite-16-GB/dp/B0CFPJYX7P?ref=x";
+  const api = `https://axesso-axesso-amazon-data-service-v1.p.rapidapi.com/amz/amazon-lookup-product?url=${encodeURIComponent(landed)}`;
+  services({
+    "https://a.co/d/abc123": { status: 301, location: landed },
+    [landed]: { body: AMAZON_WALL },
+    [api]: { type: JSON_TYPE, body: JSON.stringify({ productTitle: "Kindle Paperwhite (16 GB)", manufacturer: "Amazon", asin: "B0CFPJYX7P", imageUrlList: ["https://m.media-amazon.com/images/I/a.jpg", "https://m.media-amazon.com/images/I/b.jpg"] }) },
+  });
+  const result = await scrapeProduct("https://a.co/d/abc123");
+  assert.ok(result.ok);
+  assert.equal(result.product.name, "Kindle Paperwhite (16 GB)");
+  assert.equal(result.product.partial, undefined);
+  assert.equal(result.product.images.length, 2);
+  assert.equal(result.product.url, "https://www.amazon.com/dp/B0CFPJYX7P");
+}));
+
+test("A service that hangs does not take the whole eight seconds: Amazon is still pieced together from the address", () => withKey(async () => {
+  const link = "https://www.amazon.com/Anker-Charger-Compact-Foldable-MacBook/dp/B0C5XBKZ1J";
+  const api = `https://axesso-axesso-amazon-data-service-v1.p.rapidapi.com/amz/amazon-lookup-product?url=${encodeURIComponent(link)}`;
+  services({ [api]: { hang: true }, [link]: { body: AMAZON_WALL } });
+  const started = Date.now();
+  const result = await scrapeProduct(link);
+  assert.ok(result.ok && result.product.partial && result.product.name === "Anker Charger Compact Foldable MacBook");
+  assert.ok(Date.now() - started < 7000);
+}));
