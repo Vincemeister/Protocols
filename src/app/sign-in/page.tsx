@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ProductWall } from "@/components/auth/ProductWall";
 import { SignInForm } from "@/components/auth/SignInForm";
 import { Button, Mark } from "@/components/ui";
+import { googleSignInEnabled } from "@/lib/auth/google";
 import { APP_NAME } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -15,7 +16,9 @@ const NOTICES: Record<string, string> = {
 };
 
 // B1 Sign up / sign in, on the product wall.
-export default function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  // A cached answer, so it is part of the page as first sent: no button that appears or vanishes a moment later.
+  const google = await googleSignInEnabled();
   return (
     <div className="wall-screen">
       <ProductWall />
@@ -29,8 +32,8 @@ export default function SignInPage({ searchParams }: { searchParams: Promise<{ e
         <h1 className="heading-3 wall-title wall-desktop">Sign in or create your {APP_NAME}</h1>
         <p className="body wall-muted">The products people actually use, reviewed in their own words.</p>
         {/* searchParams is request data, so the part that reads it streams in behind Suspense. */}
-        <Suspense fallback={<SignInForm />}>
-          <FormWithNotice searchParams={searchParams} />
+        <Suspense fallback={<SignInForm google={google} />}>
+          <FormWithNotice searchParams={searchParams} google={google} />
         </Suspense>
         <div className="wall-foot wall-mobile">
           <Button variant="link" size="sm" href="/" label="Just browsing? Explore creators" />
@@ -40,7 +43,7 @@ export default function SignInPage({ searchParams }: { searchParams: Promise<{ e
   );
 }
 
-async function FormWithNotice({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+async function FormWithNotice({ searchParams, google }: { searchParams: Promise<{ error?: string }>; google: boolean }) {
   const { error } = await searchParams;
-  return <SignInForm notice={error ? NOTICES[error] : undefined} />;
+  return <SignInForm notice={error ? NOTICES[error] : undefined} google={google} />;
 }
