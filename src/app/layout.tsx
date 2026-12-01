@@ -23,7 +23,7 @@ const outfit = localFont({
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: "The products people actually use, reviewed in their own words.",
-  icons: { icon: "/brand/favicon-128.png" },
+  icons: { icon: "/brand/favicon-128.png", apple: "/brand/app-icon-180.png" },
 };
 
 export const viewport: Viewport = {
