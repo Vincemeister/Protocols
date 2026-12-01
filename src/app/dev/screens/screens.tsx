@@ -16,6 +16,8 @@ import { Gallery } from "@/components/public/Gallery";
 import { ProductFeed } from "@/components/public/ProductFeed";
 import { CoverMosaic, EmptyState, ListCard, Tabs, TopBar } from "@/components/ui";
 import { Landing } from "@/components/landing/Landing";
+import { TextPage } from "@/components/legal/TextPage";
+import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
 import { getCreators, getFeed } from "@/lib/data/public";
 
@@ -64,6 +66,8 @@ async function FeedDemo() {
 
 export const SCREENS: { name: string; title: string; render: () => ReactNode }[] = [
   { name: "landing", title: "A8 Landing", render: () => <Landing creatorHref="/vince.rehms" /> },
+  { name: "terms", title: "A9 Terms (draft)", render: () => <TextPage doc={TERMS} draft /> },
+  { name: "privacy", title: "A9 Privacy (draft)", render: () => <TextPage doc={PRIVACY} draft /> },
   { name: "welcome", title: "B5 Welcome", render: () => <WelcomeForm suggestedUsername="vince.rehms" host="favolist.com" /> },
   { name: "new-list", title: "C3 New list", render: () => <ListForm closeHref="/dev/screens" /> },
   {

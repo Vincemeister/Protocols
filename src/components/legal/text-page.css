@@ -1,0 +1,23 @@
+/* A9 Text page: long text to read (Terms, Privacy). One narrow column at the
+   content width, the landing page's header above it. Tokens only. */
+.text-page { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; background: var(--surface); color: var(--ink); }
+.text-page-inner { max-width: var(--page-max); margin: 0 auto; padding: 0 var(--space-4); box-sizing: border-box; }
+.text-page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); height: 64px; }
+.text-page-brand { display: flex; align-items: center; gap: var(--space-2); color: var(--ink); text-decoration: none; }
+.text-page-brand:hover { color: var(--ink); }
+.text-page-brand .fv-mark-box { width: 24px; height: 24px; display: block; }
+.text-page-brand span:last-child { font-size: 24px; line-height: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.text-page-body { max-width: var(--content-max); margin: 0 auto; padding: var(--space-10) 0 var(--space-20); display: flex; flex-direction: column; gap: var(--space-8); }
+.text-page-body h1, .text-page-body h2, .text-page-body p, .text-page-body ul { margin: 0; }
+.text-page-title { display: flex; flex-direction: column; gap: var(--space-2); }
+.text-page-muted { color: var(--ink-muted); }
+.text-page-section { display: flex; flex-direction: column; gap: var(--space-3); }
+.text-page-section ul { padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
+.text-page-foot { display: flex; flex-wrap: wrap; gap: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--line); }
+.text-page-foot a { color: var(--ink-muted); text-decoration: none; }
+.text-page-foot a:hover { color: var(--ink); }
+@media (min-width: 992px) {
+  .text-page-inner { padding: 0 var(--space-12); }
+  .text-page-head { height: 72px; }
+  .text-page-body { padding-top: var(--space-12); }
+}

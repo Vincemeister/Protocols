@@ -24,3 +24,19 @@ export function allowedPictures(sent: string[], folder: string, already: string[
   }
   return kept;
 }
+
+/**
+ * Where the given pictures sit in the "images" bucket ("<auth id>/<file>"),
+ * for removing them when their product goes. Only files in the creator's own
+ * folder: anything else (a demo cover, a curated product's picture) is not
+ * theirs to remove and is left out.
+ */
+export function ownImagePaths(urls: (string | null | undefined)[], folder: string, uid: string) {
+  const paths = new Set<string>();
+  for (const url of urls) {
+    if (!url || !url.startsWith(folder) || url.includes("..")) continue;
+    const file = url.slice(folder.length).split(/[?#]/)[0];
+    if (file && !file.includes("/")) paths.add(`${uid}/${file}`);
+  }
+  return [...paths];
+}

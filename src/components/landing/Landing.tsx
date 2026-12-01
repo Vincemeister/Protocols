@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Avatar, BrandChip, Button, CodeFrame, Mark } from "@/components/ui";
 import { APP_NAME, SITE_HOST } from "@/lib/config";
+import { legalReady } from "@/lib/legal";
 import "./landing.css";
 
 /**
@@ -104,10 +105,12 @@ export function Landing({ creatorHref }: { creatorHref: string }) {
             <span className="fv-mark-box"><Mark /></span>
             <span>{APP_NAME}</span>
           </div>
-          {/* Terms, Privacy and Contact join these when their pages exist (A9, A10). */}
+          {/* Terms and Privacy appear once their text is approved (src/lib/legal.ts); Contact joins when its page exists (A10). */}
           <nav aria-label="Footer">
             <Link href="/search">Explore creators</Link>
             <Link href="/sign-in">Sign in</Link>
+            {legalReady ? <Link href="/terms">Terms</Link> : null}
+            {legalReady ? <Link href="/privacy">Privacy</Link> : null}
           </nav>
         </footer>
       </div>
