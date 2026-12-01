@@ -28,7 +28,8 @@ export function Landing({ creatorHref }: { creatorHref: string }) {
 
         <section className="landing-hero">
           <div className="landing-hero-text">
-            <h1 className="heading-1 landing-headline">The products you actually use, in your own words.</h1>
+            {/* The brand pink on the half of the sentence that is the point (accent-vivid is allowed on display type). */}
+            <h1 className="heading-1 landing-headline">The products you actually use, <span className="landing-pink">in your own words.</span></h1>
             <p className="body-lg landing-muted">
               {APP_NAME} is one page for everything you&apos;d recommend to a friend, with your review on every item and your codes where people are about to buy. Put it in your bio next to your other links.
             </p>
@@ -38,7 +39,10 @@ export function Landing({ creatorHref }: { creatorHref: string }) {
             </div>
             <p className="caption landing-muted">Free for creators. No passwords, no ads, no marketplace.</p>
           </div>
-          {/* The mark's geometry as a mosaic: squares, one of them subdivided. The two muted tones stand in for product photos. */}
+          {/* On a phone the example review comes straight after the pitch: it is the product, so it should not wait four screens down. */}
+          <div className="landing-why-card landing-phone"><ExampleCard /></div>
+          {/* The mark's geometry as a mosaic: squares, one of them subdivided. The two muted tones stand in for product photos.
+              It assembles once on arrival the way the mark does (design system, Motion: "The mark assembles"). */}
           <div className="landing-mosaic-wrap" aria-hidden="true">
             <div className="landing-mosaic">
               <div style={{ background: "var(--ink)" }} />
@@ -83,26 +87,8 @@ export function Landing({ creatorHref }: { creatorHref: string }) {
               Every review on {APP_NAME} is written, or spoken, by a named creator with a face, a handle and a reputation to lose. We don&apos;t rank products, we don&apos;t sell ads, and we don&apos;t let anyone publish a product without saying why it&apos;s on their list.
             </p>
           </div>
-          {/* An example card, as the artboard draws it: the review loudest, the code second, no picture. */}
-          <div className="landing-why-card">
-            <article className="fv-product">
-              <div className="fv-product-head">
-                <div className="fv-product-creator">
-                  <Avatar name="Vince Rehms" size={40} />
-                  <div>
-                    <div className="fv-name">vince.rehms</div>
-                    <div className="fv-list">Camera bag essentials</div>
-                  </div>
-                </div>
-                <BrandChip name="Peak Design" />
-              </div>
-              <h3 className="fv-product-title">Everyday Sling 6L</h3>
-              <p className="fv-product-review">
-                I&apos;ve carried this through four countries and it still looks new. The strap is the reason I bought it: one pull and the bag swings to the front, and the magnetic latch has never once opened on its own in a crowd.
-              </p>
-              <CodeFrame label="10% off with" code="VINCE10" />
-            </article>
-          </div>
+          {/* From 992px the example card sits here, beside the argument; on a phone it is up in the hero. */}
+          <div className="landing-why-card landing-desktop"><ExampleCard /></div>
         </section>
 
         <section className="landing-band">
@@ -126,5 +112,28 @@ export function Landing({ creatorHref }: { creatorHref: string }) {
         </footer>
       </div>
     </div>
+  );
+}
+
+/** An example card, as the artboard draws it: the review loudest, the code second, no picture. */
+function ExampleCard() {
+  return (
+    <article className="fv-product">
+      <div className="fv-product-head">
+        <div className="fv-product-creator">
+          <Avatar name="Vince Rehms" size={40} />
+          <div>
+            <div className="fv-name">vince.rehms</div>
+            <div className="fv-list">Camera bag essentials</div>
+          </div>
+        </div>
+        <BrandChip name="Peak Design" />
+      </div>
+      <h3 className="fv-product-title">Everyday Sling 6L</h3>
+      <p className="fv-product-review">
+        I&apos;ve carried this through four countries and it still looks new. The strap is the reason I bought it: one pull and the bag swings to the front, and the magnetic latch has never once opened on its own in a crowd.
+      </p>
+      <CodeFrame label="10% off with" code="VINCE10" />
+    </article>
   );
 }

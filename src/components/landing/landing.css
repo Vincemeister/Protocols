@@ -24,6 +24,26 @@
 .landing-mosaic-wrap { flex: 1 1 420px; min-width: 0; display: flex; justify-content: flex-start; }
 .landing-mosaic { width: 100%; max-width: 424px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .landing-mosaic > * { aspect-ratio: 1 / 1; }
+.landing-pink { color: var(--accent-vivid); }
+.landing .landing-desktop { display: none; }
+.landing-hero .landing-why-card { flex-basis: 100%; }
+
+/* The mark assembles (design system, Motion), played once on the mosaic: the
+   squares slide in from the edges over 320ms, then the subdivided square
+   splits into four over 200ms. Opacity and transform only; the mosaic clips,
+   so a square arrives from its own edge and never crosses the text. */
+.landing-mosaic { overflow: hidden; }
+.landing-mosaic > * { animation: landing-slide 320ms cubic-bezier(.2,0,0,1) both; }
+.landing-mosaic > :nth-child(1) { --from: -130%, 0; }
+.landing-mosaic > :nth-child(2) { --from: 0, -130%; animation-delay: 40ms; }
+.landing-mosaic > :nth-child(3) { --from: 130%, 0; animation-delay: 80ms; }
+.landing-mosaic > :nth-child(4) { --from: -130%, 0; animation-delay: 120ms; }
+.landing-mosaic > :nth-child(6) { --from: 130%, 0; animation-delay: 160ms; }
+.landing-mosaic > .landing-mosaic-mark { animation: none; }
+.landing-mosaic-mark > * { animation: landing-split 200ms cubic-bezier(.2,0,0,1) 480ms both; }
+@keyframes landing-slide { from { opacity: 0; transform: translate(var(--from, 0, 130%)); } to { opacity: 1; transform: none; } }
+@keyframes landing-split { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .landing-mosaic > *, .landing-mosaic-mark > * { animation: none; } }
 .landing-mosaic-mark { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: var(--space-2); }
 
 .landing-features { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding: var(--space-10) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -56,6 +76,8 @@
   .landing-hero { gap: var(--space-12); padding: 72px 0 var(--space-20); }
   .landing-headline { font-size: 56px; line-height: 60px; }
   .landing-mosaic-wrap, .landing-why-card { justify-content: flex-end; }
+  .landing .landing-phone { display: none; }
+  .landing .landing-desktop { display: flex; }
   .landing-features { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: var(--space-12) 0; }
   .landing-why { gap: var(--space-12); padding: var(--space-20) 0; }
   .landing-band { gap: var(--space-8); padding: var(--space-12); }
