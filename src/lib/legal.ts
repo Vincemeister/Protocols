@@ -17,21 +17,21 @@ import { APP_NAME } from "@/lib/config";
 /**
  * Who runs Favolist: the company named in both documents. Filled in on
  * 2 Dec 2026 from Vini's own records (ACRA business profile, 14 Jun 2023).
- * The company filed as dormant for the year to May 2025; confirm it is still
- * registered before the pages go live.
+ * The company is dormant but still registered (Vini, 2 Dec 2026), and he
+ * chose to keep it as the name for now.
  */
 export const OPERATOR = "Favolist Pte. Ltd.";
 /** Printed once after the name, in the Terms' first sentence and under Contact. */
 const REGISTRATION = "a company registered in Singapore (UEN 202323329M)";
 /**
- * Where questions and removal requests go. Still empty, on purpose: the 2023
- * address (at favolist.xyz) is on a domain that is no longer ours, and a
- * privacy notice must not send people to an inbox nobody reads. The pages
- * stay off the live site until a working address is here.
+ * Where questions and removal requests go. Vini's own address, for now
+ * (his call, 2 Dec 2026): the 2023 address (at favolist.xyz) is on a domain
+ * that is no longer ours. Swap in a Favolist address once there is a domain.
+ * Left empty, the pages go back off the live site.
  */
-export const CONTACT_EMAIL = "";
+export const CONTACT_EMAIL = "v.rehms@gmail.com";
 /** Shown as "Last updated"; change it whenever the text changes. */
-const UPDATED = "1 December 2026";
+const UPDATED = "2 December 2026";
 
 /** True once both values above are filled in: the pages go live and the footer links to them. */
 export const legalReady = Boolean(OPERATOR && CONTACT_EMAIL);
