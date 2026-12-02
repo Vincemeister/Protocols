@@ -5,7 +5,7 @@ import { APP_NAME } from "@/lib/config";
 // DRAFTS, written 1 Dec 2026 from what the app actually does (see the notes
 // beside each claim) and from the 2023 Favolist terms. They are not legal
 // advice and nobody with legal training has read them. They stay off the
-// live site until Vini has read them and filled in the two values below:
+// live site until Vini has read them and both values below are filled in:
 // while either is empty, /terms and /privacy answer "not found" and the
 // landing page's footer does not link to them. Read the drafts at
 // /dev/screens (Terms, Privacy).
@@ -14,9 +14,21 @@ import { APP_NAME } from "@/lib/config";
 // carried over from the 2023 terms), the minimum age (13), and 30 days'
 // notice of changes (also from 2023).
 
-/** Who runs Favolist: the person or company named in both documents. */
-export const OPERATOR = "";
-/** Where questions and removal requests go. */
+/**
+ * Who runs Favolist: the company named in both documents. Filled in on
+ * 2 Dec 2026 from Vini's own records (ACRA business profile, 14 Jun 2023).
+ * The company filed as dormant for the year to May 2025; confirm it is still
+ * registered before the pages go live.
+ */
+export const OPERATOR = "Favolist Pte. Ltd.";
+/** Printed once after the name, in the Terms' first sentence and under Contact. */
+const REGISTRATION = "a company registered in Singapore (UEN 202323329M)";
+/**
+ * Where questions and removal requests go. Still empty, on purpose: the 2023
+ * address (at favolist.xyz) is on a domain that is no longer ours, and a
+ * privacy notice must not send people to an inbox nobody reads. The pages
+ * stay off the live site until a working address is here.
+ */
 export const CONTACT_EMAIL = "";
 /** Shown as "Last updated"; change it whenever the text changes. */
 const UPDATED = "1 December 2026";
@@ -37,7 +49,7 @@ export const TERMS: LegalDoc = {
   title: "Terms",
   updated: UPDATED,
   intro: [
-    `${APP_NAME} is run by ${operator} ("we"). These terms are the agreement between you and us when you visit ${APP_NAME} or create a page on it. If you do not agree with them, please do not use ${APP_NAME}.`,
+    `${APP_NAME} is run by ${operator}${OPERATOR ? `, ${REGISTRATION}` : ""} ("we"). These terms are the agreement between you and us when you visit ${APP_NAME} or create a page on it. If you do not agree with them, please do not use ${APP_NAME}.`,
   ],
   sections: [
     {
@@ -185,7 +197,7 @@ export const PRIVACY: LegalDoc = {
     },
     {
       heading: "Contact",
-      body: [`${operator} · ${email}`],
+      body: [`${operator}${OPERATOR ? `, ${REGISTRATION}` : ""} · ${email}`],
     },
   ],
 };
