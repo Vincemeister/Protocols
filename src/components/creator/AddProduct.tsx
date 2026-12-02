@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Alert, Button, Icon, Skeleton, TextField } from "@/components/ui";
 import type { MyList } from "@/lib/creator/data";
 import { domainOf, normaliseUrl, type ProductDetails } from "@/lib/scrape/extract";
@@ -35,6 +35,26 @@ interface AddProductProps {
   demo?: { step: Step; url?: string; reason?: Reason; product?: ProductDetails };
 }
 
+const STANDALONE = "(display-mode: standalone)";
+/**
+ * True inside the installed app on Android: the one place where the phone's
+ * share sheet lists Favolist (src/app/manifest.ts), so the only place the
+ * design's "share the page to Favolist" tip is true. useSyncExternalStore
+ * reads a browser value without a mismatch between server and browser: the
+ * server (third argument) always says no.
+ */
+function useReceivesShares() {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia(STANDALONE);
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(STANDALONE).matches && /android/i.test(navigator.userAgent),
+    () => false,
+  );
+}
+
 /**
  * C4 Add a product — paste a link, with its fetching and failed states — and
  * C5 the details that follow. One component because the steps hand state to
@@ -46,6 +66,7 @@ export function AddProduct({ lists, listId, recent = [], initialUrl = "", closeH
   const [reason, setReason] = useState<Reason>(demo?.reason ?? "not_found");
   const [product, setProduct] = useState<ProductDetails | null>(demo?.product ?? null);
   const request = useRef<AbortController | null>(null);
+  const receivesShares = useReceivesShares();
 
   const address = normaliseUrl(url);
   const domain = address ? domainOf(address) : "";
@@ -158,7 +179,10 @@ export function AddProduct({ lists, listId, recent = [], initialUrl = "", closeH
       </div>
       {/* noValidate: we accept "peakdesign.com/…" without https://, which the browser's own check for a url field would refuse. */}
       <form noValidate action={() => { void fetchDetails(); }}>
-        <TextField id="url" type="url" label="Product link" placeholder="https://" value={url} onChange={setUrl} autocomplete="off" inputMode="url" autoCapitalize="none" spellCheck={false} />
+        <TextField
+          id="url" type="url" label="Product link" placeholder="https://" value={url} onChange={setUrl} autocomplete="off" inputMode="url" autoCapitalize="none" spellCheck={false}
+          help={receivesShares ? "Tip: on your phone, share the page to Favolist and skip this step." : undefined}
+        />
         <Button type="submit" variant="primary" size="lg" block disabled={!address} label="Fetch details" />
       </form>
       <div className="creator-or caption">OR</div>

@@ -4,17 +4,25 @@ import { useActionState } from "react";
 import { Button, TextField } from "@/components/ui";
 import { continueWithGoogle, sendLink, type SignInState } from "@/lib/auth/actions";
 
-/** B1: Google, or an email address for a magic link. One form for new and returning people; no passwords. */
-export function SignInForm({ notice }: { notice?: string }) {
+/**
+ * B1: Google, or an email address for a magic link. One form for new and
+ * returning people; no passwords. `google` is false while Google sign-in is
+ * not set up in Supabase: the button and its divider are then left out.
+ */
+export function SignInForm({ notice, google = true }: { notice?: string; google?: boolean }) {
   // useActionState runs the server action on submit and hands back its result
   // (here: an error to show under the field) plus a pending flag.
   const [state, submit, pending] = useActionState<SignInState, FormData>(sendLink, {});
   return (
     <>
-      <form action={continueWithGoogle}>
-        <Button type="submit" variant="tertiary" size="lg" block label="Continue with Google" />
-      </form>
-      <div className="wall-or caption">OR</div>
+      {google ? (
+        <>
+          <form action={continueWithGoogle}>
+            <Button type="submit" variant="tertiary" size="lg" block label="Continue with Google" />
+          </form>
+          <div className="wall-or caption">OR</div>
+        </>
+      ) : null}
       <form action={submit}>
         <TextField
           id="email" name="email" type="email" label="Email" placeholder="you@example.com"

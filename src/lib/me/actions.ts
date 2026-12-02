@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/lib/creator/actions";
 import { storeImageFile } from "@/lib/creator/images";
+import { ownFolder, ownImagePaths } from "@/lib/creator/pictures";
 import { requireCreator } from "@/lib/creator/session";
 import { USERNAME_PATTERN } from "@/lib/creator/slug";
 import { PUBLIC_DATA } from "@/lib/data/dataset";
@@ -147,13 +148,49 @@ export async function saveTheme(theme: "light" | "dark" | null): Promise<void> {
 
 // --- C17 Deletions ---------------------------------------------------------
 
+type Me = Awaited<ReturnType<typeof requireCreator>>;
+interface ProductFiles { id: string; image_url: string | null; image_urls: string[] | null; brand_logo_url: string | null }
+const PRODUCT_FILES = "id, image_url, image_urls, brand_logo_url";
+
+/**
+ * The recordings of these products' reviews, read before the rows go
+ * (they go with the product, by foreign key). Paths in the "audio" bucket.
+ */
+async function recordingsOf(me: Me, products: ProductFiles[]) {
+  if (!products.length) return [];
+  const { data } = await me.db.from("reviews").select("audio_url").in("product_id", products.map((p) => p.id));
+  return (data ?? []).map((r) => r.audio_url as string | null).filter((path): path is string => Boolean(path && path.startsWith(`${me.uid}/`) && !path.includes("..")));
+}
+
+/**
+ * Deleted means gone: the pictures, brand logos and recordings of deleted
+ * products are removed from storage too, not only their rows. Called after
+ * the rows are deleted, and never in the way of that: if a file cannot be
+ * removed now, deleting the account later still empties the folders.
+ */
+async function forgetFiles(me: Me, products: ProductFiles[], recordings: string[]) {
+  const folder = ownFolder(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", me.uid);
+  const filesOf = (rows: ProductFiles[]) => ownImagePaths(rows.flatMap((p) => [p.image_url, p.brand_logo_url, ...(p.image_urls ?? [])]), folder, me.uid);
+  // A file another of their products still shows stays (none should be shared, but a missing picture is worse than a leftover file).
+  const { data: rest, error } = await me.db.from("products").select(PRODUCT_FILES).eq("owner_id", me.profile.id);
+  if (error) return;
+  const inUse = new Set(filesOf((rest ?? []) as ProductFiles[]));
+  const images = filesOf(products).filter((path) => !inUse.has(path));
+  await Promise.all([
+    images.length ? me.db.storage.from("images").remove(images) : null,
+    recordings.length ? me.db.storage.from("audio").remove(recordings) : null,
+  ]).catch(() => undefined);
+}
+
 export async function deleteProduct(productId: string): Promise<{ error: string } | void> {
   const me = await requireCreator();
   if (!isId(productId)) return { error: "That product no longer exists." };
-  const { data: product } = await me.db.from("products").select("list_id").eq("id", productId).eq("owner_id", me.profile.id).maybeSingle<{ list_id: string }>();
+  const { data: product } = await me.db.from("products").select(`list_id, ${PRODUCT_FILES}`).eq("id", productId).eq("owner_id", me.profile.id).maybeSingle<ProductFiles & { list_id: string }>();
   if (!product) return { error: "That product no longer exists." };
+  const recordings = await recordingsOf(me, [product]);
   const { error } = await me.db.from("products").delete().eq("id", productId).eq("owner_id", me.profile.id);
   if (error) return { error: "We couldn't delete it. Try again." };
+  await forgetFiles(me, [product], recordings);
   updateTag(PUBLIC_DATA);
   redirect(`/lists/${product.list_id}/edit`);
 }
@@ -161,15 +198,19 @@ export async function deleteProduct(productId: string): Promise<{ error: string 
 export async function deleteList(listId: string): Promise<{ error: string } | void> {
   const me = await requireCreator();
   if (!isId(listId)) return { error: "That list no longer exists." };
+  const { data } = await me.db.from("products").select(PRODUCT_FILES).eq("list_id", listId).eq("owner_id", me.profile.id);
+  const products = (data ?? []) as ProductFiles[];
+  const recordings = await recordingsOf(me, products);
   // Its products, with their reviews and codes, go with it (foreign keys).
   const { error } = await me.db.from("lists").delete().eq("id", listId).eq("owner_id", me.profile.id);
   if (error) return { error: "We couldn't delete it. Try again." };
+  await forgetFiles(me, products, recordings);
   updateTag(PUBLIC_DATA);
   redirect("/lists");
 }
 
 /** Empties one of the user's storage folders, a hundred files at a time. */
-async function emptyFolder(me: Awaited<ReturnType<typeof requireCreator>>, bucket: string) {
+async function emptyFolder(me: Me, bucket: string) {
   for (let round = 0; round < 20; round++) {
     const { data } = await me.db.storage.from(bucket).list(me.uid, { limit: 100 });
     if (!data?.length) return;

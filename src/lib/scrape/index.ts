@@ -1,9 +1,10 @@
 import "server-only";
 import {
-  amazonAsin, appStoreLookupUrl, extractProduct, fromAmazonAddress, fromAppStoreJson, fromAxesso, fromGoogleBooks, fromOpenLibrary, fromShopifyJson,
+  amazonAsin, appStoreLookupUrl, extractProduct, fromAmazonAddress, fromAppStoreJson, fromGoogleBooks, fromOpenLibrary, fromShopifyJson,
   googleBooksUrl, isAmazon, isIsbn10, normaliseUrl, openLibraryUrl, shopifyJsonUrl, type BookFacts, type ProductDetails,
 } from "./extract";
 import { FetchError, safeFetch, type SafeResponse } from "./safe-fetch";
+import { serviceFor, type Marketplace } from "./services";
 
 export type ScrapeResult =
   | { ok: true; product: ProductDetails }
@@ -31,6 +32,24 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
     const res = await get(url, "application/json", 500_000, headers).catch(() => null);
     return res && res.status === 200 ? text(res.body) : null;
   };
+  /**
+   * The marketplaces' data services (Amazon, Tokopedia, Shopee, Lazada), when
+   * a key is set: the dependable route to shops that turn servers away, as in
+   * the first Favolist. Each marketplace is asked once, and never for longer
+   * than `ms`, so a slow service still leaves time for the page itself.
+   */
+  const asked = new Set<Marketplace>();
+  const viaService = async (url: string, ms: number): Promise<ProductDetails | null> => {
+    const key = process.env.RAPIDAPI_KEY;
+    const call = key ? serviceFor(url) : null;
+    if (!key || !call || asked.has(call.marketplace)) return null;
+    asked.add(call.marketplace);
+    const res = await safeFetch(call.url, {
+      signal: AbortSignal.any([deadline, AbortSignal.timeout(ms)]), accept: "application/json", maxBytes: 1_000_000, post: call.body,
+      headers: { "x-rapidapi-key": key, "x-rapidapi-host": call.host },
+    }).catch(() => null);
+    return res && res.status === 200 ? call.read(text(res.body)) : null;
+  };
   /** The public book catalogues, asked by ISBN: Google Books first, Open Library when it has nothing. */
   const book = async (isbn: string): Promise<BookFacts | null> => {
     const google = await json(googleBooksUrl(isbn));
@@ -49,13 +68,9 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
       if (app) return { ok: true, product: app };
     }
 
-    // Amazon with a data-service key: ask the service, as the first Favolist did.
-    if (isAmazon(address) && process.env.RAPIDAPI_KEY) {
-      const host = "axesso-axesso-amazon-data-service-v1.p.rapidapi.com";
-      const body = await json(`https://${host}/amz/amazon-lookup-product?url=${encodeURIComponent(address)}`, { "x-rapidapi-key": process.env.RAPIDAPI_KEY, "x-rapidapi-host": host });
-      const product = body ? fromAxesso(body, address) : null;
-      if (product) return { ok: true, product };
-    }
+    // A marketplace with a data-service key: ask the service first.
+    const served = await viaService(address, 5000);
+    if (served) return { ok: true, product: served };
 
     // The page itself; as a link preview would ask for it; and, when the
     // address looks like a Shopify product, its JSON twin. Side by side.
@@ -80,6 +95,16 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
       // Shopify's JSON has the cleanest name, vendor and full picture set; the page adds its canonical address and the logo.
       return { ok: true, product: { ...fromJson, url: fromPage?.url ?? fromJson.url, images: fromJson.images.length ? fromJson.images : fromPage?.images ?? [], logo: fromPage?.logo } };
     }
+    // A short link (a.co, shp.ee, tokopedia.link) has by now led to the real
+    // address; if that is a marketplace the service has not been asked about, ask.
+    const landed = [page, preview].flatMap((r) => (r.status === "fulfilled" ? [r.value.url] : []));
+    if (!fromJson && !(fromPage && fromPage.images.length > 1)) {
+      for (const url of landed) {
+        const late = await viaService(url, 3000);
+        if (late) return { ok: true, product: late };
+      }
+    }
+
     if (fromPage) {
       // A book's catalogue entry fills what the shop page left out (the author, a cover).
       const facts = bookAtStart.status === "fulfilled" ? bookAtStart.value : null;
@@ -89,9 +114,8 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
       return { ok: true, product: fromPage };
     }
 
-    // Amazon turned us away. A short link (a.co, amzn.to) has by now led to the
-    // real address, and the address alone still gives a name and a picture.
-    const landed = [page, preview].flatMap((r) => (r.status === "fulfilled" ? [r.value.url] : []));
+    // Amazon turned us away, and no service answered. The address alone
+    // (the one a short link led to, if it was one) still gives a name and a picture.
     const amazonUrls = [...landed, address].filter(isAmazon);
     const amazonUrl = amazonUrls.find((u) => amazonAsin(u)) ?? amazonUrls[0] ?? null;
     if (amazonUrl) {
