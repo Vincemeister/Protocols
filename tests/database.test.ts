@@ -1,0 +1,179 @@
+// The database's own rules, run against a real Postgres (PGlite: Postgres
+// compiled to run inside Node, nothing to install or start). Every migration
+// in supabase/migrations is applied in order to an empty database first, so
+// this also proves they apply cleanly from scratch.
+//
+// Supabase brings a few things of its own (the auth and storage schemas, the
+// anon / authenticated roles); SUPABASE_STANDIN below is the least that the
+// migrations need of them.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { before, test } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { citext } from "@electric-sql/pglite/contrib/citext";
+
+const SUPABASE_STANDIN = `
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+  grant usage on schema public to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+  create schema auth;
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+`;
+
+const dir = new URL("../supabase/migrations/", import.meta.url);
+let db: PGlite;
+const one = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0];
+const fails = (sql: string, params: unknown[], message: RegExp) => assert.rejects(db.query(sql, params), message);
+
+// Tim's profile, one list, and a newsletter issue to quote from.
+let tim: string, books: string, issue: string;
+const ISSUE_TEXT = `1. What I’m reading —
+The Art of Learning by Josh Waitzkin. I’ve read this book three times.  It is the single best book on
+meta-learning I know, and I gift it constantly.
+
+2. Gadget I’m enjoying — the Theragun mini. It lives in my carry-on. Use code TIM for 10% off at example.com/tim.`;
+
+before(async () => {
+  db = new PGlite({ extensions: { citext } });
+  await db.exec(SUPABASE_STANDIN);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+    await db.exec(readFileSync(new URL(file, dir), "utf8")).catch((error) => { throw new Error(`${file}: ${error.message}`); });
+  }
+  tim = (await one<{ id: string }>(
+    `insert into profiles (username, display_name, curation_status, curated_note) values ('tim.ferriss', 'Tim Ferriss', 'curated', 'Curated by Favolist from Tim''s public newsletter and podcast · not yet claimed') returning id`,
+  ))!.id;
+  books = (await one<{ id: string }>(`insert into lists (owner_id, name, slug) values ($1, 'Books', 'books') returning id`, [tim]))!.id;
+  issue = (await one<{ id: string }>(
+    `insert into sources (profile_id, kind, title, url, published_at, external_id, raw_text) values ($1, 'newsletter', '5-Bullet Friday', null, '2026-10-17T12:00:00Z', 'msg-1', $2) returning id`,
+    [tim, ISSUE_TEXT],
+  ))!.id;
+});
+
+const candidate = (quote: string, extra: Record<string, unknown> = {}) => {
+  const row = { profile_id: tim, source_id: issue, product_name: "The Art of Learning", brand: "Josh Waitzkin", speaker: "creator", item_kind: "book", quote, ...extra };
+  const keys = Object.keys(row);
+  return db.query<{ id: string; dedupe_key: string }>(`insert into candidates (${keys.join(", ")}) values (${keys.map((_, i) => `$${i + 1}`).join(", ")}) returning id, dedupe_key`, Object.values(row));
+};
+
+test("a curated profile must say that it is curated, and cannot have a sign-in", async () => {
+  await fails(`insert into profiles (username, display_name, curation_status) values ('no.note', 'No Note', 'curated')`, [], /profiles_curated_is_labelled/);
+  const user = (await one<{ id: string }>(`insert into auth.users (email) values ('a@example.com') returning id`))!.id;
+  await fails(`insert into profiles (username, display_name, curation_status, curated_note, auth_user_id) values ('has.login', 'Has Login', 'curated', 'Curated', $1)`, [user], /profiles_curated_has_no_sign_in/);
+});
+
+test("a quote must be in its source word for word; line breaks and curly quotes do not count as differences", async () => {
+  // straight apostrophes and single spaces, where the email has curly ones, a line break and a double space
+  const ok = await candidate("I've read this book three times. It is the single best book on meta-learning I know, and I gift it constantly.");
+  assert.equal(ok.rows[0].dedupe_key, "josh waitzkin the art of learning");
+
+  await assert.rejects(candidate("I've read this book four times."), /not word for word/);          // a changed word
+  await assert.rejects(candidate("i've read this book three times."), /not word for word/);         // case counts
+  await assert.rejects(candidate("I've read this book three times. I gift it constantly."), /not word for word/); // sentences joined across a gap
+  await assert.rejects(candidate("   "), /needs a quote/);
+});
+
+test("a quote over 80 words is refused even when it is word for word", async () => {
+  const long = Array.from({ length: 81 }, (_, i) => `word${i}`).join(" ");
+  const source = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, external_id, raw_text) values ($1, 'web', 'Books', 'page-1', $2) returning id`, [tim, long]))!.id;
+  await assert.rejects(candidate(long, { source_id: source }), /longer than 80 words/);
+  await candidate(long.split(" ").slice(0, 80).join(" "), { source_id: source, product_name: "Eighty words" });
+});
+
+test("a candidate cannot quote another profile's source", async () => {
+  const other = (await one<{ id: string }>(`insert into profiles (username, display_name) values ('someone', 'Someone') returning id`))!.id;
+  await assert.rejects(candidate("I gift it constantly.", { profile_id: other }), /different profiles/);
+});
+
+test("approving publishes the quote as the review, with its source; nothing else does", async () => {
+  const pending = (await one<{ id: string }>(`select id from candidates where product_name = 'The Art of Learning' and status = 'pending'`))!.id;
+  // Before approval the visitor sees nothing of it.
+  await db.exec("set role anon");
+  assert.equal((await db.query(`select 1 from products`)).rows.length, 0);
+  await fails(`select 1 from candidates`, [], /permission denied/);
+  await fails(`select 1 from sources`, [], /permission denied/);
+  await fails(`select approve_candidate($1, $2)`, [pending, books], /permission denied/);
+  await db.exec("reset role");
+
+  const product = (await one<{ id: string }>(`select approve_candidate($1, $2, 'vini') as id`, [pending, books]))!.id;
+  await fails(`select approve_candidate($1, $2)`, [pending, books], /already approved/);
+
+  await db.exec("set role anon");
+  const seen = await one<Record<string, unknown>>(
+    `select p.name, p.slug, p.brand, r.body_text, r.is_verbatim, r.source_title, r.source_url, r.quote_start_hint, r.published_at is not null as published
+     from products p join reviews r on r.product_id = p.id where p.id = $1`, [product]);
+  const curated = await one<Record<string, unknown>>(`select curation_status, curated_note from profiles where username = 'tim.ferriss'`);
+  await db.exec("reset role");
+  assert.deepEqual(seen, {
+    name: "The Art of Learning", slug: "the-art-of-learning", brand: "Josh Waitzkin",
+    body_text: "I've read this book three times. It is the single best book on meta-learning I know, and I gift it constantly.",
+    is_verbatim: true, source_title: "5-Bullet Friday", source_url: null, quote_start_hint: null, published: true,
+  });
+  assert.equal(curated?.curation_status, "curated");
+
+  // A second product of the same name in the same list gets its own address.
+  const again = (await candidate("I gift it constantly.")).rows[0].id;
+  const second = (await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [again, books]))!.id;
+  assert.equal((await one<{ slug: string }>(`select slug from products where id = $1`, [second]))?.slug, "the-art-of-learning-2");
+});
+
+test("a guest's words are never approved as the host's review; a claimed profile is closed to the pipeline", async () => {
+  const guest = (await candidate("It lives in my carry-on.", { speaker: "guest", product_name: "Theragun mini", brand: "Therabody" })).rows[0].id;
+  await fails(`select approve_candidate($1, $2)`, [guest, books], /guest/);
+  await db.query(`select reject_candidate($1, 'vini', 'guest pick')`, [guest]);
+  assert.equal((await one<{ status: string }>(`select status from candidates where id = $1`, [guest]))?.status, "rejected");
+
+  const claimed = (await one<{ id: string }>(`insert into profiles (username, display_name) values ('real.creator', 'Real Creator') returning id`))!.id;
+  const list = (await one<{ id: string }>(`insert into lists (owner_id, name, slug) values ($1, 'Mine', 'mine') returning id`, [claimed]))!.id;
+  const src = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, external_id, raw_text) values ($1, 'web', 'Page', 'p', 'I use this daily.') returning id`, [claimed]))!.id;
+  const c = (await candidate("I use this daily.", { profile_id: claimed, source_id: src })).rows[0].id;
+  await fails(`select approve_candidate($1, $2)`, [c, list], /claimed/);
+});
+
+test("codes: a sponsor read makes a sponsor code; seen again keeps it active; six and twelve weeks without a mention age it", async () => {
+  const c = (await candidate("It lives in my carry-on.", { speaker: "sponsor_read", product_name: "Theragun mini", brand: "Therabody", item_kind: "physical", code: "TIM", code_url: "https://example.com/tim", code_terms: "10% off" })).rows[0].id;
+  const gadgets = (await one<{ id: string }>(`insert into lists (owner_id, name, slug) values ($1, 'Gadgets', 'gadgets') returning id`, [tim]))!.id;
+  const product = (await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [c, gadgets]))!.id;
+  const code = () => one<{ status: string; kind: string; last_seen: string }>(`select status::text, kind::text, to_char(last_seen_at at time zone 'UTC', 'YYYY-MM-DD') as last_seen from referral_codes where product_id = $1`, [product]);
+  assert.deepEqual(await code(), { status: "active", kind: "sponsor", last_seen: "2026-10-17" });
+
+  // The Codes tab counts it while it is active.
+  const count = () => one<{ active_codes: number }>(`select active_codes from profile_code_counts where profile_id = $1`, [tim]);
+  assert.equal((await count())?.active_codes, 1);
+
+  await db.query(`select refresh_code_status('2026-11-20T00:00:00Z')`);   // five weeks on
+  assert.equal((await code())?.status, "active");
+  await db.query(`select refresh_code_status('2026-12-10T00:00:00Z')`);   // eight weeks
+  assert.equal((await code())?.status, "stale");
+  assert.equal(await count(), undefined);                                  // off the Codes tab
+  await db.query(`select refresh_code_status('2027-02-01T00:00:00Z')`);   // fifteen weeks
+  assert.equal((await code())?.status, "expired");
+
+  // A later episode mentions it again: active, with the new date. A hint that matches another sponsor's product touches nothing.
+  const episode = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, url, published_at, external_id, raw_text) values ($1, 'podcast', 'The Tim Ferriss Show #900', 'https://tim.blog/x', '2027-01-28T00:00:00Z', 'ep-900', 'use code TIM') returning id`, [tim]))!.id;
+  assert.equal((await one<{ n: number }>(`select touch_code($1, 'tim', $2, 'athletic greens') as n`, [tim, episode]))?.n, 0);
+  assert.equal((await one<{ n: number }>(`select touch_code($1, 'tim', $2, 'thera') as n`, [tim, episode]))?.n, 1);
+  assert.deepEqual(await code(), { status: "active", kind: "sponsor", last_seen: "2027-01-28" });
+
+  // Retired is the creator's word and wins over everything.
+  await db.query(`update referral_codes set status = 'retired' where product_id = $1`, [product]);
+  await db.query(`select touch_code($1, 'TIM', $2)`, [tim, episode]);
+  await db.query(`select refresh_code_status('2027-02-01T00:00:00Z')`);
+  assert.equal((await code())?.status, "retired");
+});
+
+test("a code its creator typed in has no last-seen date, and the freshness rule leaves it alone", async () => {
+  const mine = (await one<{ id: string }>(`select id from profiles where username = 'real.creator'`))!.id;
+  const list = (await one<{ id: string }>(`select id from lists where owner_id = $1`, [mine]))!.id;
+  const product = (await one<{ id: string }>(`insert into products (list_id, owner_id, name, slug) values ($1, $2, 'Sling', 'sling') returning id`, [list, mine]))!.id;
+  await db.query(`insert into referral_codes (product_id, code) values ($1, 'VINCE10')`, [product]);
+  await db.query(`select refresh_code_status('2030-01-01T00:00:00Z')`);
+  assert.deepEqual(await one(`select status::text, kind::text from referral_codes where product_id = $1`, [product]), { status: "active", kind: "personal" });
+});
