@@ -27,10 +27,14 @@ export interface ProductCardProps {
   imageRatio?: CSSProperties["aspectRatio"];
   /** Replaces the default action row (like, comment, share, go to product). */
   actions?: ReactNode;
+  /** Straight under the review: where a quoted review comes from (seed pipeline). */
+  reviewNote?: ReactNode;
+  /** Replaces the plain code frame, for a code that says more about itself (sponsor, last seen). */
+  codeSlot?: ReactNode;
 }
 
 export function ProductCard({
-  creator, listName, product, review, code, codeLabel, likes, comments, number, href, imageRatio, actions,
+  creator, listName, product, review, code, codeLabel, likes, comments, number, href, imageRatio, actions, reviewNote, codeSlot,
 }: ProductCardProps) {
   const image = product.image ? <img src={product.image} alt={product.name || ""} /> : <Icon name="image" size="lg" />;
   const frameStyle = imageRatio ? { aspectRatio: imageRatio } : undefined;
@@ -59,7 +63,8 @@ export function ProductCard({
         {href ? <Link href={href} style={{ color: "inherit", textDecoration: "none" }}>{product.name}</Link> : product.name}
       </h3>
       <p className="fv-product-review">{review}</p>
-      {code ? <CodeFrame label={codeLabel || "Code"} code={code} /> : null}
+      {reviewNote}
+      {codeSlot ?? (code ? <CodeFrame label={codeLabel || "Code"} code={code} /> : null)}
       {actions ?? (
         <div className="fv-product-actions">
           <button className="fv-icon-btn" type="button" aria-label={likes == null ? "Like" : undefined}>

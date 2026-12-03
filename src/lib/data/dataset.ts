@@ -17,6 +17,8 @@ import { createPublicClient } from "@/lib/supabase/server";
 export interface ProfileRow {
   id: string; username: string; display_name: string; avatar_url: string | null; bio: string | null;
   about: string | null; links: { kind: string; url: string }[]; is_public: boolean; created_at: string;
+  /** Seed pipeline: "curated" for a profile built from the creator's public output, with the sentence that says so. */
+  curation_status?: string | null; curated_note?: string | null;
 }
 export interface ListRow {
   id: string; owner_id: string; slug: string; name: string; intro: string | null; cover_url: string | null;
@@ -26,8 +28,16 @@ export interface ProductRow {
   id: string; list_id: string; owner_id: string; slug: string; name: string; brand: string | null; brand_logo_url?: string | null; image_urls?: string[] | null;
   image_url: string | null; source_url: string | null; source_domain: string | null; position: number; created_at: string;
 }
-export interface ReviewRow { product_id: string; body_text: string; tidied: boolean; published_at: string | null; updated_at: string }
-export interface CodeRow { product_id: string; code: string | null; link: string | null; benefit_text: string | null; status: string }
+export interface ReviewRow {
+  product_id: string; body_text: string; tidied: boolean; published_at: string | null; updated_at: string;
+  /** Seed pipeline: a quotation from a source, and which one. */
+  is_verbatim?: boolean | null; source_title?: string | null; source_url?: string | null; source_published_at?: string | null; quote_start_hint?: string | null;
+}
+export interface CodeRow {
+  product_id: string; code: string | null; link: string | null; benefit_text: string | null; status: string;
+  /** Seed pipeline: "sponsor" for a sponsor's code, and when the code was last seen in the creator's sources. */
+  kind?: string | null; last_seen_at?: string | null;
+}
 export interface Dataset {
   profiles: ProfileRow[]; lists: ListRow[]; products: ProductRow[]; reviews: ReviewRow[]; referral_codes: CodeRow[];
   follow_counts: { profile_id: string; followers: number; following: number }[];
@@ -49,24 +59,33 @@ export async function loadDataset(): Promise<Dataset> {
   if (!hasSupabase()) return demo as Dataset;
 
   const db = createPublicClient();
-  const [profiles, lists, products, reviews, codes, follows, likes] = await Promise.all([
-    db.from("profiles").select("id, username, display_name, avatar_url, bio, about, links, is_public, created_at"),
+  // The seed pipeline's columns (migration 20261203000100). `seed` is false
+  // only on a database that does not have them yet; see below.
+  const read = (seed: boolean) => Promise.all([
+    db.from("profiles").select(`id, username, display_name, avatar_url, bio, about, links, is_public, created_at${seed ? ", curation_status, curated_note" : ""}`),
     db.from("lists").select("id, owner_id, slug, name, intro, cover_url, is_public, numbered, position, created_at, updated_at"),
     db.from("products").select("id, list_id, owner_id, slug, name, brand, brand_logo_url, image_url, image_urls, source_url, source_domain, position, created_at"),
-    db.from("reviews").select("product_id, body_text, tidied, published_at, updated_at"),
-    db.from("referral_codes").select("product_id, code, link, benefit_text, status"),
+    db.from("reviews").select(`product_id, body_text, tidied, published_at, updated_at${seed ? ", is_verbatim, source_title, source_url, source_published_at, quote_start_hint" : ""}`),
+    db.from("referral_codes").select(`product_id, code, link, benefit_text, status${seed ? ", kind, last_seen_at" : ""}`),
     db.from("profile_follow_counts").select("profile_id, followers, following"),
     db.from("product_like_counts").select("product_id, likes"),
   ]);
-  const failed = [profiles, lists, products, reviews, codes, follows, likes].find((r) => r.error);
+  let results = await read(true);
+  // The code may be live before the seed migration is applied (or on an older
+  // copy of the database). Postgres then answers "column does not exist"
+  // (42703); read again without those columns rather than take the site down.
+  // Remove this second read once the migration is applied everywhere.
+  if (results.some((r) => r.error?.code === "42703")) results = await read(false);
+  const [profiles, lists, products, reviews, codes, follows, likes] = results;
+  const failed = results.find((r) => r.error);
   if (failed?.error) throw new Error(`Could not load the public data: ${failed.error.message}`);
 
   return {
-    profiles: (profiles.data ?? []) as ProfileRow[],
+    profiles: (profiles.data ?? []) as unknown as ProfileRow[],
     lists: (lists.data ?? []) as ListRow[],
     products: (products.data ?? []) as ProductRow[],
-    reviews: (reviews.data ?? []) as ReviewRow[],
-    referral_codes: (codes.data ?? []) as CodeRow[],
+    reviews: (reviews.data ?? []) as unknown as ReviewRow[],
+    referral_codes: (codes.data ?? []) as unknown as CodeRow[],
     follow_counts: (follows.data ?? []) as Dataset["follow_counts"],
     like_counts: (likes.data ?? []) as Dataset["like_counts"],
   };

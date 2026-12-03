@@ -99,3 +99,16 @@
 @media (min-width: 1200px) {
   .app-aside { display: block; flex: 0 0 var(--rail-aside); position: sticky; top: 0; height: 100vh; align-self: flex-start; overflow-y: auto; }
 }
+
+/* Seed pipeline: curated profiles (tokens only).
+   The curated line under the bio; the source line under a quoted review; a
+   found code with its last-seen note, muted once it is stale. */
+.profile-curated { margin: 0; color: var(--ink-muted); }
+.profile-curated a { color: var(--ink); }
+.source-line { margin: 0; }
+.source-line a { color: inherit; }
+.fv-product .source-line { margin-top: calc(-1 * var(--space-1)); }
+.seen-code { display: flex; flex-direction: column; gap: var(--space-2); align-self: stretch; }
+.fv-product .seen-code { align-self: flex-start; }
+.seen-code-note { margin: 0; display: flex; align-items: center; gap: var(--space-2); }
+.seen-code.is-stale .fv-code-frame code, .seen-code.is-stale .fv-code-label { color: var(--ink-muted); }

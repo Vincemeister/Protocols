@@ -1,6 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { ago, exactDate } from "@/lib/format";
+import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
 import { PUBLIC_DATA, loadDataset, type Dataset, type ListRow, type ProductRow, type ProfileRow } from "./dataset";
 
 // What the public pages show, shaped for the screens. Each function is cached
@@ -12,6 +12,19 @@ export interface PublicProfile {
   id: string; username: string; name: string; avatar?: string; bio?: string; about?: string;
   links: { kind: string; url: string }[];
   followers: number; following: number;
+  /** Set on a profile the seed pipeline built and its creator has not claimed: the sentence that says so. */
+  curated?: string;
+}
+/** Where a quoted review comes from: "From 5-Bullet Friday, 17 Oct 2026 · bullet 3". */
+export interface ReviewSource { title: string; url?: string; date?: string; hint?: string }
+export interface PublicCode {
+  code: string; label: string;
+  /** A sponsor's code, disclosed as such. */
+  sponsor?: boolean;
+  /** For codes found in a creator's sources: "Last seen 17 Oct", or "Not seen since 12 Sep" once it is stale. */
+  seen?: string;
+  /** Not mentioned for six weeks: still on the product page, muted, and off the Codes tab. */
+  stale?: boolean;
 }
 export interface PublicList {
   id: string; slug: string; name: string; intro?: string; numbered: boolean;
@@ -25,7 +38,7 @@ export interface PublicProduct {
   id: string; slug: string; name: string; brand?: string; brandLogo?: string; url?: string; domain?: string;
   /** The cover picture (the first), for cards and list covers; and all of them, in order, for the product page. */
   image?: string; images: string[];
-  review: string; code?: { code: string; label: string }; likes: number;
+  review: string; source?: ReviewSource; code?: PublicCode; likes: number;
   added: string; addedExact: string; edited?: string;
   list: { name: string; slug: string; href: string }; position: number; href: string;
   /** Who recommends it: needed wherever products of several creators are shown together (feed, saved, search). */
@@ -34,7 +47,8 @@ export interface PublicProduct {
 
 function index(ds: Dataset) {
   const reviewOf = new Map(ds.reviews.filter((r) => r.published_at).map((r) => [r.product_id, r]));
-  const codeOf = new Map(ds.referral_codes.filter((c) => c.status === "active").map((c) => [c.product_id, c]));
+  // Expired and retired codes are not shown anywhere; a stale one is shown on its product only.
+  const codeOf = new Map(ds.referral_codes.filter((c) => c.status === "active" || c.status === "stale").map((c) => [c.product_id, c]));
   const likesOf = new Map(ds.like_counts.map((l) => [l.product_id, l.likes]));
   const followsOf = new Map(ds.follow_counts.map((f) => [f.profile_id, f]));
   return { reviewOf, codeOf, likesOf, followsOf };
@@ -45,6 +59,7 @@ function toProfile(p: ProfileRow, ix: ReturnType<typeof index>): PublicProfile {
   return {
     id: p.id, username: p.username, name: p.display_name, avatar: p.avatar_url ?? undefined, bio: p.bio ?? undefined,
     about: p.about ?? undefined, links: p.links ?? [], followers: f?.followers ?? 0, following: f?.following ?? 0,
+    curated: p.curation_status === "curated" ? p.curated_note ?? undefined : undefined,
   };
 }
 
@@ -67,7 +82,17 @@ function toProduct(pr: ProductRow, list: ListRow, owner: ProfileRow, position: n
     id: pr.id, slug: pr.slug, name: pr.name, brand: pr.brand ?? undefined, brandLogo: pr.brand_logo_url ?? undefined, image: pr.image_url ?? undefined,
     images: pr.image_urls?.length ? pr.image_urls : pr.image_url ? [pr.image_url] : [],
     url: code?.link ?? pr.source_url ?? undefined, domain: pr.source_domain ?? undefined, review: review.body_text,
-    code: code?.code ? { code: code.code, label: code.benefit_text ? `${code.benefit_text} with` : "Code" } : undefined,
+    source: review.is_verbatim && review.source_title
+      ? { title: review.source_title, url: review.source_url ?? undefined, date: review.source_published_at ? shortDate(review.source_published_at) : undefined, hint: review.quote_start_hint ?? undefined }
+      : undefined,
+    code: code?.code
+      ? {
+          code: code.code, label: code.benefit_text ? `${code.benefit_text} with` : "Code",
+          sponsor: code.kind === "sponsor" || undefined, stale: code.status === "stale" || undefined,
+          // We never claim a found code works; we say when it was last seen.
+          seen: code.last_seen_at ? `${code.status === "stale" ? "Not seen since" : "Last seen"} ${dayMonth(code.last_seen_at, now)}` : undefined,
+        }
+      : undefined,
     likes: ix.likesOf.get(pr.id) ?? 0,
     added: ago(review.published_at!, now), addedExact: exactDate(review.published_at!),
     edited: edited ? ago(review.updated_at, now) : undefined,
@@ -109,7 +134,7 @@ export async function getProfilePage(username: string) {
     lists: byList.map((x) => toList(x.list, owner, x.products.length, now, x.products)),
     products,
     // The Codes tab is the Products tab filtered to items with a code; it exists only when there is one.
-    codes: products.filter((p) => p.code),
+    codes: products.filter((p) => p.code && !p.code.stale),
   };
 }
 

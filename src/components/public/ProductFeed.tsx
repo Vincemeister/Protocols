@@ -3,6 +3,8 @@ import { IconToggle } from "@/components/social/controls";
 import { Icon, ProductCard } from "@/components/ui";
 import type { PublicProduct, PublicProfile } from "@/lib/data/public";
 import { ordinal } from "@/lib/format";
+import { SeenCode } from "./SeenCode";
+import { SourceLine } from "./SourceLine";
 
 /** The action row of a product card on the public pages: like, save, and "Go to product". (Comments are v2.) */
 export function ProductActions({ product }: { product: PublicProduct }) {
@@ -43,8 +45,8 @@ export function ProductFeed({ products, profile, as, numbered }: { products: Pub
           number={as === "list" && numbered ? ordinal(p.position) : undefined}
           product={{ name: p.name, image: p.image, brand: p.brand, brandLogo: p.brandLogo }}
           review={p.review}
-          code={p.code?.code}
-          codeLabel={p.code?.label}
+          reviewNote={p.source ? <SourceLine source={p.source} /> : undefined}
+          codeSlot={p.code ? <SeenCode code={p.code} /> : undefined}
           href={p.href}
           imageRatio="4 / 3"
           actions={<ProductActions product={p} />}

@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Gallery } from "@/components/public/Gallery";
+import { SeenCode } from "@/components/public/SeenCode";
+import { SourceLine } from "@/components/public/SourceLine";
 import { AppFrame } from "@/components/frame/AppFrame";
 import { ForViewer } from "@/components/frame/ForViewer";
 import { FollowSmall, IconToggle, SaveButton, ShareIcon } from "@/components/social/controls";
-import { Avatar, BrandChip, Button, CodeFrame, Icon, TopBar } from "@/components/ui";
+import { Avatar, BrandChip, Button, Icon, TopBar } from "@/components/ui";
 import { getProductPage } from "@/lib/data/public";
 import { ordinal } from "@/lib/format";
 
@@ -68,8 +70,9 @@ export default async function ProductPage({ params }: { params: Params }) {
         </div>
 
         <p className="body-lg">{product.review}</p>
+        {product.source ? <SourceLine source={product.source} /> : null}
 
-        {product.code ? <CodeFrame label={product.code.label} code={product.code.code} /> : null}
+        {product.code ? <SeenCode code={product.code} /> : null}
 
         <div className="product-cta">
           {product.url ? (
