@@ -38,3 +38,15 @@ export function ago(iso: string, now: Date) {
 export function exactDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
+
+/** "17 Oct 2026": the date of a source under a quoted review. */
+export function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/** "17 Oct", or "17 Oct 2025" when it was not this year: when a code was last seen. */
+export function dayMonth(iso: string, now: Date) {
+  const date = new Date(iso);
+  const sameYear = date.getUTCFullYear() === now.getUTCFullYear();
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: sameYear ? undefined : "numeric", timeZone: "UTC" });
+}

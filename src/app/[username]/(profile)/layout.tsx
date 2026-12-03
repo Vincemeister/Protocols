@@ -9,7 +9,9 @@ import { profileLinks } from "@/components/public/links";
 import { LiveProfileHeader, ShareIcon } from "@/components/social/controls";
 import { Button, Icon, TopBar } from "@/components/ui";
 import { getCreators, getProfilePage } from "@/lib/data/public";
+import { APP_NAME } from "@/lib/config";
 import { compact } from "@/lib/format";
+import { CONTACT_EMAIL } from "@/lib/legal";
 
 type Params = Promise<{ username: string }>;
 
@@ -38,7 +40,14 @@ export default async function ProfileLayout({ children, params }: { children: Re
     lists: { value: compact(lists.length), label: lists.length === 1 ? "list" : "lists" },
     products: { value: compact(products.length), label: products.length === 1 ? "product" : "products" },
   };
-  const header = { profileId: profile.id, name: profile.name, handle: `@${profile.username}`, avatar: profile.avatar, bio: profile.bio };
+  const header = {
+    profileId: profile.id, name: profile.name, handle: `@${profile.username}`, avatar: profile.avatar, bio: profile.bio,
+    // A curated profile says so, and offers its creator a way to take it over. Until there is a
+    // claim flow (v2) that is an email to whoever runs Favolist.
+    curated: profile.curated
+      ? { note: profile.curated, claimHref: CONTACT_EMAIL ? `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Claiming my ${APP_NAME} page (@${profile.username})`)}` : undefined }
+      : undefined,
+  };
 
   return (
     <AppFrame except={profile.username}>

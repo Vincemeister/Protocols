@@ -25,10 +25,16 @@ export interface ProfileHeaderProps {
   onFollow?: (following: boolean) => void;
   onEdit?: MouseEventHandler<HTMLElement>;
   onShare?: MouseEventHandler<HTMLElement>;
+  // --- Beyond index.d.ts (seed pipeline) ---
+  /**
+   * A profile built from the creator's public output and not yet theirs: the
+   * sentence that says so, shown under the bio, with a way to claim the page.
+   */
+  curated?: { note: string; claimHref?: string };
 }
 
 export function ProfileHeader({
-  name, handle, avatar, bio, links, link, counts, large, own, following, onFollow, onEdit, onShare,
+  name, handle, avatar, bio, links, link, counts, large, own, following, onFollow, onEdit, onShare, curated,
 }: ProfileHeaderProps) {
   const allLinks = links || (link ? [link] : []);
   return (
@@ -49,6 +55,12 @@ export function ProfileHeader({
         {handle ? <p className="fv-profile-handle">{handle}</p> : null}
       </div>
       {bio ? <p className="fv-profile-bio">{bio}</p> : null}
+      {curated ? (
+        <p className="caption profile-curated">
+          {curated.note}
+          {curated.claimHref ? <> · <a href={curated.claimHref}>Claim this page</a></> : null}
+        </p>
+      ) : null}
       {allLinks.length ? (
         <div className="fv-profile-links">
           {allLinks.slice(0, 4).map((l) => (

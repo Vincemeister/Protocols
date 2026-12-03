@@ -14,8 +14,10 @@ import { AccountSettings, PrivacySettings, ProfileSettingsForm, ThemeSettings } 
 import { SettingsMenu } from "@/components/me/SettingsMenu";
 import { Gallery } from "@/components/public/Gallery";
 import { ProductFeed } from "@/components/public/ProductFeed";
-import { CoverMosaic, EmptyState, ListCard, Tabs, TopBar } from "@/components/ui";
+import { CoverMosaic, EmptyState, ListCard, ProductCard, ProfileHeader, Tabs, TopBar } from "@/components/ui";
 import { Landing } from "@/components/landing/Landing";
+import { SeenCode } from "@/components/public/SeenCode";
+import { SourceLine } from "@/components/public/SourceLine";
 import { TextPage } from "@/components/legal/TextPage";
 import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
@@ -68,6 +70,37 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
   { name: "landing", title: "A8 Landing", render: () => <Landing creatorHref="/vince.rehms" /> },
   { name: "terms", title: "A9 Terms (draft)", render: () => <TextPage doc={TERMS} draft /> },
   { name: "privacy", title: "A9 Privacy (draft)", render: () => <TextPage doc={PRIVACY} draft /> },
+  {
+    // Seed pipeline: how a curated profile reads. Invented creator, newsletter and words: a real
+    // person's name next to made-up quotations would be exactly what the pipeline exists to prevent.
+    name: "curated", title: "A1 / A3 Curated profile: curated line, source line, found codes",
+    render: () => (
+      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
+        <ProfileHeader
+          name="Mira Santoso" handle="@mira.makes" bio="Ceramics, slow mornings, and the tools that earn their shelf space."
+          counts={[{ value: "1.2k", label: "followers" }, { value: "4", label: "lists" }, { value: "31", label: "products" }]}
+          curated={{ note: "Curated by Favolist from Mira's public newsletter and podcast · not yet claimed", claimHref: "mailto:hello@example.com" }}
+        />
+        <ProductCard
+          creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Mudtools Sherrill rib", brand: "Mudtools" }} imageRatio="4 / 3" actions={<></>}
+          review="I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does."
+          reviewNote={<SourceLine source={{ title: "The Slow Lane", date: "17 Oct 2026", hint: "bullet 3" }} />}
+          codeSlot={<SeenCode code={{ code: "MIRA", label: "15% off with", sponsor: true, seen: "Last seen 17 Oct" }} />}
+        />
+        <ProductCard
+          creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Shimpo banding wheel", brand: "Shimpo" }} imageRatio="4 / 3" actions={<></>}
+          review="Heavy enough that it keeps turning while I think. I bought mine second-hand and it will outlive me."
+          reviewNote={<SourceLine source={{ title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "2 Sep 2026", hint: "41:20" }} />}
+          codeSlot={<SeenCode code={{ code: "CLAYHOURS", label: "Code", seen: "Not seen since 12 Sep", stale: true }} />}
+        />
+        <ProductCard
+          creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Everyday Sling 6L", brand: "Peak Design" }} imageRatio="4 / 3" actions={<></>}
+          review="A creator's own code, typed in by them: no badge and no date, as before."
+          codeSlot={<SeenCode code={{ code: "VINCE10", label: "10% off with" }} />}
+        />
+      </div>
+    ),
+  },
   { name: "welcome", title: "B5 Welcome", render: () => <WelcomeForm suggestedUsername="vince.rehms" host="favolist.com" /> },
   { name: "new-list", title: "C3 New list", render: () => <ListForm closeHref="/dev/screens" /> },
   {
