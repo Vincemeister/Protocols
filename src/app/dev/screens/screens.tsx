@@ -17,10 +17,12 @@ import { ProductFeed } from "@/components/public/ProductFeed";
 import { CoverMosaic, EmptyState, ListCard, ProductCard, ProfileHeader, Tabs, TopBar } from "@/components/ui";
 import { Landing } from "@/components/landing/Landing";
 import { SeenCode } from "@/components/public/SeenCode";
+import { CurationQueue } from "@/components/seed/CurationQueue";
 import { SourceLine } from "@/components/public/SourceLine";
 import { TextPage } from "@/components/legal/TextPage";
 import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
+import { demoApprove, demoReject } from "./demo-actions";
 import { getCreators, getFeed } from "@/lib/data/public";
 
 // The creator and signed-in screens with made-up data, so they can be looked at (and
@@ -97,6 +99,25 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
           creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Everyday Sling 6L", brand: "Peak Design" }} imageRatio="4 / 3" actions={<></>}
           review="A creator's own code, typed in by them: no badge and no date, as before."
           codeSlot={<SeenCode code={{ code: "VINCE10", label: "10% off with" }} />}
+        />
+      </div>
+    ),
+  },
+  {
+    // Invented creator and words again; the buttons answer without touching anything.
+    name: "curation", title: "C18 Curation queue (admin)",
+    render: () => (
+      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
+        <TopBar title="Curation queue" backHref="/dev/screens" />
+        <CurationQueue
+          lists={[{ id: "l1", profileId: "p1", name: "Studio tools" }, { id: "l2", profileId: "p1", name: "Books" }]}
+          suggested={{ c1: "l1", c2: "l2", c3: "l1" }}
+          approve={demoApprove} reject={demoReject}
+          candidates={[
+            { id: "c1", profileId: "p1", username: "mira.makes", creator: "Mira Santoso", name: "Mudtools Sherrill rib", brand: "Mudtools", url: "https://example.com/rib", category: "Studio tools", speaker: "creator", quote: "I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.", hint: "bullet 3", source: { title: "The Slow Lane", date: "17 Oct 2026" } },
+            { id: "c2", profileId: "p1", username: "mira.makes", creator: "Mira Santoso", name: "The Unknown Craftsman", brand: "Soetsu Yanagi", category: "Books", speaker: "creator", confidence: 0.5, quote: "I reread the first essay every January.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "2 Sep 2026" }, hint: "41:20" },
+            { id: "c3", profileId: "p1", username: "mira.makes", creator: "Mira Santoso", name: "Kiln Share", brand: "Kiln Share", url: "https://example.com/kiln", category: "Studio tools", speaker: "sponsor_read", code: "MIRA", codeTerms: "15% off", quote: "I rented kiln space through them for two years before I had my own.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "2 Sep 2026" } },
+          ]}
         />
       </div>
     ),
