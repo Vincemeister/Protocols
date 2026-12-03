@@ -6,7 +6,7 @@ How a creator's profile is built from their own public output, step by step, by 
 
 ## The rules the database enforces (so a session cannot get them wrong)
 
-- A candidate's `quote` must be in its source's `raw_text` word for word (only line breaks, runs of spaces and curly quotes are forgiven) and at most 80 words. Otherwise the insert fails.
+- A candidate's `quote` must be in its source's `raw_text` word for word (only line breaks, runs of spaces and curly quotes are forgiven) and at most 600 characters, the length of a review a creator can write themselves. Otherwise the insert fails. A quote is never cut to fit; choose fewer whole sentences.
 - Nothing is public until `approve_candidate()` is called, and visitors and signed-in creators cannot call it or see the queue.
 - A guest's words are never approved as the host's review. A profile its creator has claimed is closed to the pipeline.
 - A curated profile has no sign-in and must carry its curated sentence.
@@ -48,7 +48,7 @@ A cloud session's shell cannot reach these sites. Two ways that work: the built-
 Read the source and propose candidates. The rules (seed-pipeline §5), in short:
 
 - Only concrete products, books, apps, services or supplements the speaker recommends or says they use. Not articles, quotes, events, people, or things merely mentioned.
-- `quote`: one to three adjacent sentences in which the speaker says why, copied exactly. Never join sentences that are not next to each other; never tidy a word.
+- `quote`: the adjacent sentences in which the speaker says why, copied exactly, whole sentences only, up to 600 characters. Never join sentences that are not next to each other; never tidy a word.
 - `speaker`: `sponsor_read` for anything in a sponsorship segment, however it is phrased; `guest` for the guest; `creator` only for the host outside sponsor segments.
 - `code`, `code_url`, `code_terms` only when the source states them; copy exactly.
 - `category`: which of the creator's lists it belongs in. `confidence` below 0.6 is still inserted; it is the approver's cue.

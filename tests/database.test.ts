@@ -80,11 +80,12 @@ test("a quote must be in its source word for word; line breaks and curly quotes 
   await assert.rejects(candidate("   "), /needs a quote/);
 });
 
-test("a quote over 80 words is refused even when it is word for word", async () => {
-  const long = Array.from({ length: 81 }, (_, i) => `word${i}`).join(" ");
+test("a quote longer than a review may be (600 characters) is refused even when it is word for word", async () => {
+  const sentence = "This sentence is exactly fifty characters long, ok. "; // 51 with its space
+  const long = sentence.repeat(12).trim();                                  // 611 characters
   const source = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, external_id, raw_text) values ($1, 'web', 'Books', 'page-1', $2) returning id`, [tim, long]))!.id;
-  await assert.rejects(candidate(long, { source_id: source }), /longer than 80 words/);
-  await candidate(long.split(" ").slice(0, 80).join(" "), { source_id: source, product_name: "Eighty words" });
+  await assert.rejects(candidate(long, { source_id: source }), /longer than a review may be/);
+  await candidate(sentence.repeat(11).trim(), { source_id: source, product_name: "Eleven sentences" }); // 560 characters
 });
 
 test("a candidate cannot quote another profile's source", async () => {

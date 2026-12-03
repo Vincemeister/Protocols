@@ -8,7 +8,12 @@
 -- The rules of the pipeline that live here, where no script can skip them:
 --   * Every review is the creator's own words. A candidate's quote must be
 --     found, word for word, in the text of its source, and may not be longer
---     than 80 words. Anything else is refused on insert.
+--     than a review a creator can write on Favolist themselves (600
+--     characters, MAX_REVIEW in src/lib/creator/limits.ts). Anything else is
+--     refused on insert. (The October draft said 80 words; Vini, 3 Dec: longer
+--     is fine. A quote is never cut to fit: a cut quote would no longer be
+--     what was said, so one that is too long is refused and a shorter run of
+--     whole sentences is chosen instead.)
 --   * Nothing publishes without a human. sources and candidates are closed to
 --     the API entirely; approving is a function only the project's owner can call.
 --   * Curated is labelled. A curated profile carries curation_status and the
@@ -74,7 +79,7 @@ create table public.candidates (
   category            text,                 -- which of the creator's lists it belongs in: "Books", "Gadgets"
   item_kind           public.item_kind not null default 'other',
   speaker             public.candidate_speaker not null,
-  quote               text not null,        -- word for word, one to three sentences, at most 80 words
+  quote               text not null,        -- word for word, whole adjacent sentences, at most 600 characters
   raw_excerpt         text,                 -- up to 500 words around it, for whoever approves; never shown
   quote_start_hint    text,                 -- "bullet 3" / "41:20"
   code                text,
@@ -128,8 +133,8 @@ begin
   if folded = '' then
     raise exception 'a candidate needs a quote';
   end if;
-  if array_length(regexp_split_to_array(folded, ' '), 1) > 80 then
-    raise exception 'quote is longer than 80 words';
+  if char_length(folded) > 600 then
+    raise exception 'quote is longer than a review may be (600 characters)';
   end if;
   if position(folded in private.fold_text(source_text)) = 0 then
     raise exception 'quote is not word for word in its source';
