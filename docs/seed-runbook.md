@@ -41,6 +41,8 @@ Where the text comes from, for Tim Ferriss (addresses verified 25 Oct 2026):
 | Books page | `https://tim.blog/books/` | Backfill only. |
 | 5-Bullet Friday | Email only | Vini's export, or a forward to the inbox Claude can read. `url` stays null: there is no public copy. |
 
+**Newsletters from Vini's export (how the first run was done, 5 Dec 2026).** Vini exported every 5-Bullet Friday issue from 2020 to 2026 as Markdown, one file per year, and attached them to the chat. `scripts/seed/newsletter_sections.py` reads such a file and prints its product sections. A cloud session can only write to the database through the Supabase connector, where the text has to be typed out, so for the newsletter `raw_text` holds **the sections a candidate is taken from** (each section's heading and first paragraph, link addresses left out), not the whole issue; one `sources` row per issue, `external_id` like `5bf-2026-11-21`. After inserting, compare `md5(private.fold_text(raw_text))` in the database with the same fingerprint computed from the file: they must match, so the stored text is the file's and not a retyping of it. The whole issues stay in Vini's files.
+
 A cloud session's shell cannot reach these sites. Two ways that work: the built-in browser on Vini's computer (reads the page as text), or the database itself fetching the address (Supabase's `http` extension, free; not switched on yet, and untried against tim.blog). Do not use a summarising fetch tool for this: its answer is a model's, not the page's.
 
 ## 3. Extract candidates
@@ -98,6 +100,7 @@ The files sit in the approving admin's own storage folder. Deleting that admin's
 
 ## Not built yet
 
+- The rest of the newsletter backfill: the first run took 22 candidates from the 2026 issues; 2020 to 2025 and the remaining 2026 sections (books under "What I'm reading", apps) are untouched.
 - The weekly run as a scheduled Claude task (and its entry in the Automations Registry).
 - The database fetching sources itself (`http` extension), which would make the weekly run independent of Vini's computer.
 - A way to add or change pictures on an approved curated product afterwards; the claim flow.
