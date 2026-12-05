@@ -181,14 +181,15 @@ function Passage({ text }: { text?: string }) {
   );
 }
 
-/** The two halves of the curation screen: what is waiting, and what is already on a profile. */
-export function CurationTabs({ selected, waiting, published }: { selected: "waiting" | "published"; waiting: number; published: number }) {
+/** The three parts of the curation screen: what is waiting, what is already on a profile, and what has been read. */
+export function CurationTabs({ selected, waiting, published }: { selected: "waiting" | "published" | "sources"; waiting: number; published: number }) {
   return (
     <Tabs
       selected={selected}
       items={[
         { id: "waiting", label: "Waiting", count: waiting, href: "/admin/curation" },
         { id: "published", label: "Published", count: published, href: "/admin/curation/published" },
+        { id: "sources", label: "Sources", href: "/admin/curation/sources" },
       ]}
     />
   );

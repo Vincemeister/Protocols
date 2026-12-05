@@ -331,3 +331,57 @@ test("whole passages: a setting per curated profile, applied at approval and to 
   // The candidate follows its review, so the two never disagree.
   assert.equal((await one<{ quote: string }>(`select quote from candidates where id = $1`, [whole]))?.quote, SHORT);
 });
+
+test("sources read by the app: an issue is stored with its whole sections, and passages are filled from them", async () => {
+  const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
+  const other = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'nosy.creator'`))!.auth_user_id;
+  const claimed = (await one<{ id: string }>(`select id from profiles where username = 'real.creator'`))!.id;
+  // Invented words again, in the shape the newsletter reader hands over.
+  const PRESS = "The Aeropress. I make one cup every morning.\n\nIt has survived four moves and a drop onto concrete.";
+  const fresh = JSON.stringify([
+    { heading: "Tool I’m using", body: PRESS, product: true },
+    { heading: "Quote I’m pondering", body: "Slow is smooth.", product: false },
+  ]);
+  const load = (external: string, sections: string) =>
+    one<{ answer: { stored: boolean; sections?: number; passages?: number; reason?: string } }>(
+      `select seed_import_source($1, 'newsletter', '5-Bullet Friday', $2, '2026-11-28T01:00:00Z', $3::jsonb) as answer`, [tim, external, sections],
+    );
+
+  // Only an admin, and only into a profile the pipeline publishes to.
+  await as(other, async () => {
+    await fails(`select seed_import_source($1, 'newsletter', '5-Bullet Friday', 'x', null, $2::jsonb)`, [tim, fresh], /not allowed/);
+    assert.equal((await db.query(`select * from seed_sources()`)).rows.length, 0);
+  });
+  await as(null, () => fails(`select * from seed_sources()`, [], /permission denied/));
+
+  await as(vini, async () => {
+    await fails(`select seed_import_source($1, 'newsletter', '5-Bullet Friday', 'x', null, $2::jsonb)`, [claimed, fresh], /publishes to/);
+    await fails(`select seed_import_source($1, 'newsletter', '5-Bullet Friday', 'x', null, '[]'::jsonb)`, [tim], /at least one section/);
+
+    // A new issue: stored whole, its sections in order.
+    assert.deepEqual((await load("5bf-2026-11-28", fresh))!.answer, { stored: true, sections: 2, passages: 0 });
+
+    // An issue already stored, with candidates taken from it. A file without their words changes nothing…
+    const without = JSON.stringify([{ heading: "Tool I’m using", body: "The Stagg kettle. It is fine.", product: true }]);
+    assert.equal((await load("msg-kettle", without))!.answer.stored, false);
+    // …and one with them replaces the text and gives each candidate its whole section.
+    const fuller = JSON.stringify([{ heading: "Tool I’m using", body: "The Stagg kettle. It pours as slowly as I want it to.\n\nI have had it for two years. It has never leaked, and the handle stays cool.\n\nI bought a second one for the cabin.", product: true }]);
+    const again = (await load("msg-kettle", fuller))!.answer;
+    assert.equal(again.stored, true);
+    assert.equal(again.passages, 5);
+
+    // Published reviews follow on the next "use the whole passage for all".
+    await db.query(`select * from seed_use_passages(true)`);
+    assert.ok((await db.query<{ review: string }>(`select review from seed_published()`)).rows.some((r) => r.review.endsWith("I bought a second one for the cabin.")));
+
+    const stored = (await one<{ sources: number; with_sections: number }>(`select sources, with_sections from seed_sources() where username = 'tim.ferriss'`))!;
+    assert.ok(stored.sources >= 3 && stored.with_sections === 2);
+  });
+
+  // Visitors and creators cannot read sections; a new candidate needs only its short quote.
+  await as(other, () => fails(`select * from source_sections`, [], /permission denied/));
+  const source = (await one<{ id: string }>(`select id from sources where external_id = '5bf-2026-11-28'`))!.id;
+  const made = (await candidate("I make one cup every morning.", { source_id: source, product_name: "Aeropress", brand: "Aeropress", item_kind: "physical" })).rows[0].id;
+  assert.equal((await one<{ raw_excerpt: string }>(`select raw_excerpt from candidates where id = $1`, [made]))?.raw_excerpt, PRESS);
+  assert.equal((await one<{ raw_text: string }>(`select raw_text from sources where id = $1`, [source]))?.raw_text, "Tool I’m using\n\n" + PRESS + "\n\n\nQuote I’m pondering\n\nSlow is smooth.");
+});
