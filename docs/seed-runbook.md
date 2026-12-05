@@ -6,7 +6,7 @@ How a creator's profile is built from their own public output, step by step, by 
 
 ## The rules the database enforces (so a session cannot get them wrong)
 
-- A candidate's `quote` must be in its source's `raw_text` word for word (only line breaks, runs of spaces and curly quotes are forgiven) and at most 80 words. Otherwise the insert fails. A quote is never cut to fit; choose fewer whole sentences. On a curated profile the quote is what shows as the review.
+- A candidate's `quote` must be in its source's `raw_text` word for word (only line breaks, runs of spaces and curly quotes are forgiven) and at most 5,000 characters (the review's own limit; 80 words until 5 Dec 2026). Otherwise the insert fails. On a curated profile the quote is what shows as the review.
 - Nothing is public until `approve_candidate()` is called, and visitors and signed-in creators cannot call it or see the queue.
 - A guest's words are never approved as the host's review. A profile its creator has claimed is closed to the pipeline.
 - A curated profile has no sign-in and must carry its curated sentence.
@@ -50,7 +50,7 @@ A cloud session's shell cannot reach these sites. Two ways that work: the built-
 Read the source and propose candidates. The rules (seed-pipeline §5), in short:
 
 - Only concrete products, books, apps, services or supplements the speaker recommends or says they use. Not articles, quotes, events, people, or things merely mentioned.
-- `quote`: one to three adjacent sentences in which the speaker says why, copied exactly, whole sentences only, at most 80 words. Never join sentences that are not next to each other; never tidy a word.
+- `quote`: one to three adjacent sentences in which the speaker says why, copied exactly, whole sentences only: keep it short, about 80 words at most. Never join sentences that are not next to each other; never tidy a word. Also store the whole passage (every paragraph of the section, link addresses left out) as `raw_excerpt`, and make sure all of it is in the source's `raw_text`: the curation screen shows it under the review, and whoever approves decides there how much of it the review shows. A session proposes the short quote; it does not paste whole passages into reviews.
 - `speaker`: `sponsor_read` for anything in a sponsorship segment, however it is phrased; `guest` for the guest; `creator` only for the host outside sponsor segments.
 - `code`, `code_url`, `code_terms` only when the source states them; copy exactly.
 - `category`: which of the creator's lists it belongs in. `confidence` below 0.6 is still inserted; it is the approver's cue.

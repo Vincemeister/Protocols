@@ -11,3 +11,6 @@ export async function demoApprove(): Promise<CurationState> {
 export async function demoReject(): Promise<CurationState> {
   return { done: "Rejected." };
 }
+export async function demoSave(): Promise<CurationState> {
+  return { done: "Saved." };
+}

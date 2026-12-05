@@ -8,14 +8,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export interface QueuedCandidate {
   id: string; profileId: string; username: string; creator: string;
   name: string; brand?: string; url?: string; category?: string; speaker: "creator" | "sponsor_read";
-  quote: string; hint?: string; code?: string; codeTerms?: string; confidence?: number;
+  quote: string;
+  /** The whole passage the quote comes from, for whoever approves; never shown publicly. */
+  passage?: string;
+  hint?: string; code?: string; codeTerms?: string; confidence?: number;
   source: { title: string; url?: string; date?: string };
 }
 export interface CurationList { id: string; profileId: string; name: string }
 
 interface QueueRow {
   id: string; profile_id: string; username: string; display_name: string; product_name: string; brand: string | null; product_url: string | null;
-  category: string | null; speaker: string; quote: string; quote_start_hint: string | null; code: string | null; code_terms: string | null;
+  category: string | null; speaker: string; quote: string; passage: string | null; quote_start_hint: string | null; code: string | null; code_terms: string | null;
   confidence: number | null; source_title: string; source_url: string | null; source_published_at: string | null;
 }
 
@@ -33,7 +36,7 @@ export async function getQueue(db: SupabaseClient): Promise<{ candidates: Queued
       id: c.id, profileId: c.profile_id, username: c.username, creator: c.display_name,
       name: c.product_name, brand: c.brand ?? undefined, url: c.product_url ?? undefined, category: c.category ?? undefined,
       speaker: c.speaker === "sponsor_read" ? "sponsor_read" : "creator",
-      quote: c.quote, hint: c.quote_start_hint ?? undefined, code: c.code ?? undefined, codeTerms: c.code_terms ?? undefined,
+      quote: c.quote, passage: c.passage ?? undefined, hint: c.quote_start_hint ?? undefined, code: c.code ?? undefined, codeTerms: c.code_terms ?? undefined,
       confidence: c.confidence ?? undefined,
       source: {
         title: c.source_title, url: c.source_url ?? undefined,
@@ -42,6 +45,27 @@ export async function getQueue(db: SupabaseClient): Promise<{ candidates: Queued
     })),
     lists: ((lists.data ?? []) as { id: string; profile_id: string; name: string }[]).map((l) => ({ id: l.id, profileId: l.profile_id, name: l.name })),
   };
+}
+
+export interface PublishedReview {
+  productId: string; username: string; creator: string; list: string; name: string; brand?: string;
+  review: string; passage?: string; source: { title: string; url?: string; date?: string };
+}
+interface PublishedRow {
+  product_id: string; username: string; display_name: string; list_name: string; product_name: string; brand: string | null;
+  review: string; passage: string | null; source_title: string | null; source_url: string | null; source_published_at: string | null;
+}
+const day = (at: string | null) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : undefined);
+
+/** What the pipeline has published on curated profiles, each review with the passage it was taken from. */
+export async function getPublished(db: SupabaseClient): Promise<PublishedReview[]> {
+  const { data, error } = await db.rpc("seed_published");
+  if (error) throw new Error(`Could not load the published reviews: ${error.message}`);
+  return ((data ?? []) as PublishedRow[]).map((r) => ({
+    productId: r.product_id, username: r.username, creator: r.display_name, list: r.list_name, name: r.product_name, brand: r.brand ?? undefined,
+    review: r.review, passage: r.passage ?? undefined,
+    source: { title: r.source_title ?? "", url: r.source_url ?? undefined, date: day(r.source_published_at) },
+  }));
 }
 
 /** The list a candidate most likely belongs in: the one named like its category, else the profile's first. */

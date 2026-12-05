@@ -41,6 +41,10 @@ meta-learning I know, and I gift it constantly.
 
 2. Gadget I’m enjoying — the Theragun mini. It lives in my carry-on. Use code TIM for 10% off at example.com/tim.`;
 
+// The passage a candidate is taken from (kept for whoever approves), and a longer review made of its words.
+const PASSAGE = "The Art of Learning by Josh Waitzkin. I’ve read this book three times. It is the single best book on meta-learning I know, and I gift it constantly.";
+const LONGER = "I’ve read this book three times.\n\nIt is the single best book on meta-learning I know, and I gift it constantly.";
+
 before(async () => {
   db = new PGlite({ extensions: { citext } });
   await db.exec(SUPABASE_STANDIN);
@@ -80,11 +84,14 @@ test("a quote must be in its source word for word; line breaks and curly quotes 
   await assert.rejects(candidate("   "), /needs a quote/);
 });
 
-test("a quote over 80 words is refused even when it is word for word", async () => {
-  const long = Array.from({ length: 81 }, (_, i) => `word${i}`).join(" ");
-  const source = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, external_id, raw_text) values ($1, 'web', 'Books', 'page-1', $2) returning id`, [tim, long]))!.id;
-  await assert.rejects(candidate(long, { source_id: source }), /longer than 80 words/);
-  await candidate(long.split(" ").slice(0, 80).join(" "), { source_id: source, product_name: "Eighty words" });
+test("a quote may be long, up to 5,000 characters; beyond that it is refused even when it is word for word", async () => {
+  const page = Array.from({ length: 800 }, (_, i) => `word${i}`).join(" ");
+  assert.ok(page.length > 5000);
+  const source = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, external_id, raw_text) values ($1, 'web', 'Books', 'page-1', $2) returning id`, [tim, page]))!.id;
+  await assert.rejects(candidate(page, { source_id: source }), /longer than 5000 characters/);
+  const long = page.split(" ").slice(0, 400).join(" ");
+  assert.ok(long.split(" ").length > 80 && long.length <= 5000);
+  await candidate(long, { source_id: source, product_name: "Four hundred words" });
 });
 
 test("a candidate cannot quote another profile's source", async () => {
@@ -198,7 +205,8 @@ test("the curation queue: only an admin sees it, approves from it, and gives the
   const other = await signIn("other@example.com", "nosy.creator");
   await db.query(`insert into private.admins (profile_id) values ($1)`, [vini.profile]);
 
-  const pending = (await candidate("It is the single best book on meta-learning I know, and I gift it constantly.", { product_name: "The Art of Learning (queue)", category: "Books" })).rows[0].id;
+  const pending = (await candidate("It is the single best book on meta-learning I know, and I gift it constantly.", { product_name: "The Art of Learning (queue)", category: "Books", raw_excerpt: PASSAGE })).rows[0].id;
+  const edited = (await candidate("It lives in my carry-on.", { product_name: "Theragun mini (queue)", brand: "Therabody" })).rows[0].id;
   await candidate("It lives in my carry-on.", { speaker: "guest", product_name: "A guest's pick" });
 
   // Someone else: no queue, no lists, no approving, and they cannot make themselves an admin.
@@ -208,6 +216,8 @@ test("the curation queue: only an admin sees it, approves from it, and gives the
     assert.equal((await db.query(`select * from seed_lists()`)).rows.length, 0);
     await fails(`select seed_approve($1, $2)`, [pending, books], /not allowed/);
     await fails(`select seed_reject($1)`, [pending], /not allowed/);
+    await fails(`select seed_set_review($1, $2)`, [pending, "Anything"], /not allowed/);
+    assert.equal((await db.query(`select * from seed_published()`)).rows.length, 0);
     await fails(`insert into private.admins (profile_id) values ($1)`, [other.profile], /permission denied/);
   });
   await as(null, () => fails(`select * from seed_queue()`, [], /permission denied/));
@@ -218,8 +228,8 @@ test("the curation queue: only an admin sees it, approves from it, and gives the
   // The admin: the creator's pending candidates (never a guest's), with their source.
   await as(vini.user, async () => {
     assert.equal((await one<{ ok: boolean }>(`select am_i_admin() as ok`))?.ok, true);
-    const queue = (await db.query<{ id: string; product_name: string; source_title: string; username: string }>(`select id, product_name, source_title, username from seed_queue()`)).rows;
-    assert.ok(queue.some((q) => q.id === pending && q.source_title === "5-Bullet Friday" && q.username === "tim.ferriss"));
+    const queue = (await db.query<{ id: string; product_name: string; source_title: string; username: string; passage: string | null }>(`select id, product_name, source_title, username, passage from seed_queue()`)).rows;
+    assert.ok(queue.some((q) => q.id === pending && q.source_title === "5-Bullet Friday" && q.username === "tim.ferriss" && q.passage === PASSAGE));
     assert.ok(!queue.some((q) => q.product_name === "A guest's pick"));
     assert.ok((await db.query<{ name: string }>(`select name from seed_lists()`)).rows.some((l) => l.name === "Books"));
 
@@ -230,6 +240,19 @@ test("the curation queue: only an admin sees it, approves from it, and gives the
 
     // Not a creator's own product, even for an admin.
     await fails(`select seed_set_pictures($1, $2)`, [theirs, ["https://x/a.jpg"]], /may change/);
+
+    // A published review can be made longer, with the source's own words only; paragraphs are kept.
+    assert.equal((await one<{ passage: string }>(`select passage from seed_published() where product_id = $1`, [product]))?.passage, PASSAGE);
+    await db.query(`select seed_set_review($1, $2)`, [product, LONGER]);
+    await fails(`select seed_set_review($1, $2)`, [product, "The best book ever written."], /word for word/);
+    await fails(`select seed_set_review($1, $2)`, [theirs, "Anything"], /may change/);
+    assert.equal((await one<{ review: string }>(`select review from seed_published() where product_id = $1`, [product]))?.review, LONGER);
+
+    // Approving with the review edited on the screen: refused unless word for word, and then nothing is approved.
+    await fails(`select seed_approve($1, $2, null, $3)`, [edited, books, "It lives in my suitcase."], /word for word/);
+    const second = (await one<{ id: string }>(`select seed_approve($1, $2, null, $3) as id`, [edited, books, "It lives in my carry-on. Use code TIM for 10% off at example.com/tim."]))!.id;
+    assert.equal((await one<{ review: string }>(`select review from seed_published() where product_id = $1`, [second]))?.review, "It lives in my carry-on. Use code TIM for 10% off at example.com/tim.");
   });
+  assert.equal((await one<{ body_text: string }>(`select r.body_text from reviews r join candidates c on c.matched_product_id = r.product_id where c.id = $1`, [pending]))?.body_text, LONGER);
   assert.equal((await one<{ reviewed_by: string }>(`select reviewed_by from candidates where id = $1`, [pending]))?.reviewed_by, "vini");
 });
