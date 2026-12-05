@@ -6,7 +6,7 @@ How a creator's profile is built from their own public output, step by step, by 
 
 ## The rules the database enforces (so a session cannot get them wrong)
 
-- A candidate's `quote` must be in its source's `raw_text` word for word (only line breaks, runs of spaces and curly quotes are forgiven) and at most 5,000 characters (the review's own limit; 80 words until 5 Dec 2026). Otherwise the insert fails. On a curated profile the quote is what shows as the review.
+- A candidate's `quote` must be in its source's `raw_text` word for word (only line breaks, runs of spaces and curly quotes are forgiven) and at most 20,000 characters (the review's own limit; 80 words until 5 Dec 2026). Otherwise the insert fails. On a curated profile the quote is what shows as the review.
 - Nothing is public until `approve_candidate()` is called, and visitors and signed-in creators cannot call it or see the queue.
 - A guest's words are never approved as the host's review. A profile its creator has claimed is closed to the pipeline.
 - A curated profile has no sign-in and must carry its curated sentence.

@@ -84,13 +84,13 @@ test("a quote must be in its source word for word; line breaks and curly quotes 
   await assert.rejects(candidate("   "), /needs a quote/);
 });
 
-test("a quote may be long, up to 5,000 characters; beyond that it is refused even when it is word for word", async () => {
-  const page = Array.from({ length: 800 }, (_, i) => `word${i}`).join(" ");
-  assert.ok(page.length > 5000);
+test("a quote may be long, up to 20,000 characters; beyond that it is refused even when it is word for word", async () => {
+  const page = Array.from({ length: 3000 }, (_, i) => `word${i}`).join(" ");
+  assert.ok(page.length > 20000);
   const source = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, external_id, raw_text) values ($1, 'web', 'Books', 'page-1', $2) returning id`, [tim, page]))!.id;
-  await assert.rejects(candidate(page, { source_id: source }), /longer than 5000 characters/);
+  await assert.rejects(candidate(page, { source_id: source }), /longer than 20000 characters/);
   const long = page.split(" ").slice(0, 400).join(" ");
-  assert.ok(long.split(" ").length > 80 && long.length <= 5000);
+  assert.ok(long.split(" ").length > 80 && long.length <= 20000);
   await candidate(long, { source_id: source, product_name: "Four hundred words" });
 });
 

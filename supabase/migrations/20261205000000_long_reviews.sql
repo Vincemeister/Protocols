@@ -1,7 +1,7 @@
 -- Reviews may be long (Vini, 5 Dec 2026: "the review texts should be able to
 -- have lots and lots of text on them"). On a curated profile the candidate's
 -- quote is what shows as the review, so the 80-word limit goes; the app's own
--- limit for a creator's review went from 600 to 5,000 characters in the same
+-- limit for a creator's review went from 600 to 20,000 characters (room for an essay) in the same
 -- change (src/lib/creator/limits.ts), and the quote follows it.
 --
 -- What does not change: a quote is word for word in its source or it is refused.
@@ -25,8 +25,8 @@ begin
   if folded = '' then
     raise exception 'a candidate needs a quote';
   end if;
-  if char_length(btrim(new.quote)) > 5000 then
-    raise exception 'quote is longer than 5000 characters';
+  if char_length(btrim(new.quote)) > 20000 then
+    raise exception 'quote is longer than 20000 characters';
   end if;
   if position(folded in private.fold_text(source_text)) = 0 then
     raise exception 'quote is not word for word in its source';
