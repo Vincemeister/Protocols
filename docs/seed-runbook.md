@@ -6,7 +6,7 @@ How a creator's profile is built from their own public output, step by step, by 
 
 ## The rules the database enforces (so a session cannot get them wrong)
 
-- A candidate's `quote` must be in its source's `raw_text` word for word (only line breaks, runs of spaces and curly quotes are forgiven) and at most 80 words. Otherwise the insert fails. A quote is never cut to fit; choose fewer whole sentences. On a curated profile the quote is what shows as the review.
+- A candidate's `quote` must be in its source's `raw_text` word for word (only line breaks, runs of spaces and curly quotes are forgiven) and at most 20,000 characters (the review's own limit; 80 words until 5 Dec 2026). Otherwise the insert fails. On a curated profile the quote is what shows as the review.
 - Nothing is public until `approve_candidate()` is called, and visitors and signed-in creators cannot call it or see the queue.
 - A guest's words are never approved as the host's review. A profile its creator has claimed is closed to the pipeline.
 - A curated profile has no sign-in and must carry its curated sentence.
@@ -50,7 +50,7 @@ A cloud session's shell cannot reach these sites. Two ways that work: the built-
 Read the source and propose candidates. The rules (seed-pipeline §5), in short:
 
 - Only concrete products, books, apps, services or supplements the speaker recommends or says they use. Not articles, quotes, events, people, or things merely mentioned.
-- `quote`: one to three adjacent sentences in which the speaker says why, copied exactly, whole sentences only, at most 80 words. Never join sentences that are not next to each other; never tidy a word.
+- `quote`: one to three adjacent sentences in which the speaker says why, copied exactly, whole sentences only: keep it short, about 80 words at most. Never join sentences that are not next to each other; never tidy a word. Also store the whole passage (every paragraph of the section, link addresses left out) as `raw_excerpt`, and make sure all of it is in the source's `raw_text`: the curation screen shows it under the review, and whoever approves decides there how much of it the review shows. A session proposes the short quote; it does not paste whole passages into reviews.
 - `speaker`: `sponsor_read` for anything in a sponsorship segment, however it is phrased; `guest` for the guest; `creator` only for the host outside sponsor segments.
 - `code`, `code_url`, `code_terms` only when the source states them; copy exactly.
 - `category`: which of the creator's lists it belongs in. `confidence` below 0.6 is still inserted; it is the approver's cue.
@@ -84,6 +84,8 @@ The queue is a screen: **`/admin/curation`**, for whoever is in `private.admins`
 insert into private.admins (profile_id) select id from public.profiles where username = '…';
 ```
 
+**Whole passages.** Each curated profile has a switch at the top of the queue, "Show the whole passage" (`seed_set_whole_passage`). With it on, the review field starts as the candidate's `raw_excerpt` and approving publishes that; "Approve all" approves everything waiting in one tap. On the Published tab, "Use the whole passage for all" lengthens every published review at once and "Use the short quote for all" puts back the quotes the extraction proposed (kept in `candidates.short_quote`). So `raw_excerpt` is what a visitor may end up reading. It must be in the source's `raw_text`, or it is refused and the short quote stays. A session does not type whole sections of someone's newsletter into it: longer passages are to come from the app reading Vini's export itself (see "Not built yet").
+
 By SQL, when a session does it on his word (`approve_candidate` is the function the screen calls underneath):
 
 ```sql
@@ -100,6 +102,7 @@ The files sit in the approving admin's own storage folder. Deleting that admin's
 
 ## Not built yet
 
+- The app reading Vini's newsletter export itself (an upload on the curation screen that stores each issue and its whole sections), so that sources and passages are never typed in by a session. Until then the stored passage of a newsletter candidate is its section's first paragraph.
 - The rest of the newsletter backfill: the first run took 22 candidates from the 2026 issues; 2020 to 2025 and the remaining 2026 sections (books under "What I'm reading", apps) are untouched.
 - The weekly run as a scheduled Claude task (and its entry in the Automations Registry).
 - The database fetching sources itself (`http` extension), which would make the weekly run independent of Vini's computer.

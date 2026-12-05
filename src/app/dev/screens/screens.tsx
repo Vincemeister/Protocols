@@ -17,12 +17,15 @@ import { ProductFeed } from "@/components/public/ProductFeed";
 import { CoverMosaic, EmptyState, ListCard, ProductCard, ProfileHeader, Tabs, TopBar } from "@/components/ui";
 import { Landing } from "@/components/landing/Landing";
 import { SeenCode } from "@/components/public/SeenCode";
-import { CurationQueue } from "@/components/seed/CurationQueue";
+import { CurationQueue, CurationTabs, PublishedReviews } from "@/components/seed/CurationQueue";
 import { SourceLine } from "@/components/public/SourceLine";
 import { TextPage } from "@/components/legal/TextPage";
 import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
-import { demoApprove, demoReject } from "./demo-actions";
+import { demoApplyAll, demoApprove, demoReject, demoSave, demoSetting } from "./demo-actions";
+
+// An invented passage for the curation screens: what a candidate's quote is taken from.
+const RIB_PASSAGE = "Mudtools Sherrill rib. I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.\n\nIt comes in six stiffnesses, colour-coded. Red is the softest, and the one to start with if you throw small. Mine has a nick on one edge from a kiln shelf, and I have come to rely on the nick.";
 import { getCreators, getFeed } from "@/lib/data/public";
 
 // The creator and signed-in screens with made-up data, so they can be looked at (and
@@ -109,14 +112,32 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
     render: () => (
       <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
         <TopBar title="Curation queue" backHref="/dev/screens" />
+        <CurationTabs selected="waiting" waiting={3} published={2} />
         <CurationQueue
           lists={[{ id: "l1", profileId: "p1", name: "Studio tools" }, { id: "l2", profileId: "p1", name: "Books" }]}
           suggested={{ c1: "l1", c2: "l2", c3: "l1" }}
           approve={demoApprove} reject={demoReject}
+          profiles={[{ id: "p1", username: "mira.makes", creator: "Mira Santoso", wholePassage: false }]} saveSetting={demoSetting}
           candidates={[
-            { id: "c1", profileId: "p1", username: "mira.makes", creator: "Mira Santoso", name: "Mudtools Sherrill rib", brand: "Mudtools", url: "https://example.com/rib", category: "Studio tools", speaker: "creator", quote: "I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.", hint: "bullet 3", source: { title: "The Slow Lane", date: "17 Oct 2026" } },
+            { id: "c1", profileId: "p1", username: "mira.makes", creator: "Mira Santoso", name: "Mudtools Sherrill rib", brand: "Mudtools", url: "https://example.com/rib", category: "Studio tools", speaker: "creator", passage: RIB_PASSAGE, quote: "I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.", hint: "bullet 3", source: { title: "The Slow Lane", date: "17 Oct 2026" } },
             { id: "c2", profileId: "p1", username: "mira.makes", creator: "Mira Santoso", name: "The Unknown Craftsman", brand: "Soetsu Yanagi", category: "Books", speaker: "creator", confidence: 0.5, quote: "I reread the first essay every January.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "2 Sep 2026" }, hint: "41:20" },
             { id: "c3", profileId: "p1", username: "mira.makes", creator: "Mira Santoso", name: "Kiln Share", brand: "Kiln Share", url: "https://example.com/kiln", category: "Studio tools", speaker: "sponsor_read", code: "MIRA", codeTerms: "15% off", quote: "I rented kiln space through them for two years before I had my own.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "2 Sep 2026" } },
+          ]}
+        />
+      </div>
+    ),
+  },
+  {
+    name: "curation-published", title: "C18 Curation queue, published (admin)",
+    render: () => (
+      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
+        <TopBar title="Curation queue" backHref="/dev/screens" />
+        <CurationTabs selected="published" waiting={3} published={2} />
+        <PublishedReviews
+          save={demoSave} applyAll={demoApplyAll}
+          reviews={[
+            { productId: "p1", username: "mira.makes", creator: "Mira Santoso", list: "Studio tools", name: "Mudtools Sherrill rib", brand: "Mudtools", passage: RIB_PASSAGE, review: "I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.", source: { title: "The Slow Lane", date: "17 Oct 2026" } },
+            { productId: "p2", username: "mira.makes", creator: "Mira Santoso", list: "Books", name: "The Unknown Craftsman", brand: "Soetsu Yanagi", review: "I reread the first essay every January.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "3 Sep 2026" } },
           ]}
         />
       </div>

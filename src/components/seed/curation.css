@@ -7,10 +7,16 @@
 .curation-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); color: var(--ink-muted); }
 .curation-facts a { color: var(--ink); }
 .curation-facts code { font-family: var(--font-mono); color: var(--ink); }
+/* The row above the items: the profile's setting, and what applies to every item at once. */
+.curation-bar { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--line); }
+.curation-settings { display: flex; flex-direction: column; gap: var(--space-2); }
 .curation-form { display: flex; flex-direction: column; gap: var(--space-3); }
-.curation-actions { display: flex; gap: var(--space-2); }
+.curation-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.curation-passage { display: flex; flex-direction: column; gap: var(--space-2); color: var(--ink-muted); }
+.curation-passage .fv-overline { margin: 0; }
+.curation-choose { display: flex; flex-direction: column; gap: var(--space-3); }
 @media (min-width: 992px) {
-  .curation-item { padding-left: 0; padding-right: 0; }
-  .curation-form { flex-direction: row; align-items: flex-end; }
-  .curation-form .fv-field { flex: 1; }
+  .curation-item, .curation-bar { padding-left: 0; padding-right: 0; }
+  .curation-choose { flex-direction: row; align-items: flex-end; }
+  .curation-choose .fv-field { flex: 1; }
 }
