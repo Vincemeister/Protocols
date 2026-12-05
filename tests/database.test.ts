@@ -80,12 +80,11 @@ test("a quote must be in its source word for word; line breaks and curly quotes 
   await assert.rejects(candidate("   "), /needs a quote/);
 });
 
-test("a quote longer than a review may be (600 characters) is refused even when it is word for word", async () => {
-  const sentence = "This sentence is exactly fifty characters long, ok. "; // 51 with its space
-  const long = sentence.repeat(12).trim();                                  // 611 characters
+test("a quote over 80 words is refused even when it is word for word", async () => {
+  const long = Array.from({ length: 81 }, (_, i) => `word${i}`).join(" ");
   const source = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, external_id, raw_text) values ($1, 'web', 'Books', 'page-1', $2) returning id`, [tim, long]))!.id;
-  await assert.rejects(candidate(long, { source_id: source }), /longer than a review may be/);
-  await candidate(sentence.repeat(11).trim(), { source_id: source, product_name: "Eleven sentences" }); // 560 characters
+  await assert.rejects(candidate(long, { source_id: source }), /longer than 80 words/);
+  await candidate(long.split(" ").slice(0, 80).join(" "), { source_id: source, product_name: "Eighty words" });
 });
 
 test("a candidate cannot quote another profile's source", async () => {
@@ -177,4 +176,60 @@ test("a code its creator typed in has no last-seen date, and the freshness rule 
   await db.query(`insert into referral_codes (product_id, code) values ($1, 'VINCE10')`, [product]);
   await db.query(`select refresh_code_status('2030-01-01T00:00:00Z')`);
   assert.deepEqual(await one(`select status::text, kind::text from referral_codes where product_id = $1`, [product]), { status: "active", kind: "personal" });
+});
+
+// ---------------------------------------------------------------------------
+// The curation queue in the app (20261203000200_seed_admin.sql)
+// ---------------------------------------------------------------------------
+
+/** Run `work` as a signed-in user, the way the API does: the authenticated role, with that user's id in the token. */
+async function as<T>(authUser: string | null, work: () => Promise<T>): Promise<T> {
+  await db.exec(`set role ${authUser ? "authenticated" : "anon"}; select set_config('request.jwt.claim.sub', '${authUser ?? ""}', false);`);
+  try { return await work(); } finally { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`); }
+}
+
+test("the curation queue: only an admin sees it, approves from it, and gives the product its pictures", async () => {
+  const signIn = async (email: string, username: string) => {
+    const user = (await one<{ id: string }>(`insert into auth.users (email) values ($1) returning id`, [email]))!.id;
+    const profile = (await one<{ id: string }>(`insert into profiles (username, display_name, auth_user_id) values ($1, $2, $3) returning id`, [username, username, user]))!.id;
+    return { user, profile };
+  };
+  const vini = await signIn("vini@example.com", "vini");
+  const other = await signIn("other@example.com", "nosy.creator");
+  await db.query(`insert into private.admins (profile_id) values ($1)`, [vini.profile]);
+
+  const pending = (await candidate("It is the single best book on meta-learning I know, and I gift it constantly.", { product_name: "The Art of Learning (queue)", category: "Books" })).rows[0].id;
+  await candidate("It lives in my carry-on.", { speaker: "guest", product_name: "A guest's pick" });
+
+  // Someone else: no queue, no lists, no approving, and they cannot make themselves an admin.
+  await as(other.user, async () => {
+    assert.equal((await one<{ ok: boolean }>(`select am_i_admin() as ok`))?.ok, false);
+    assert.equal((await db.query(`select * from seed_queue()`)).rows.length, 0);
+    assert.equal((await db.query(`select * from seed_lists()`)).rows.length, 0);
+    await fails(`select seed_approve($1, $2)`, [pending, books], /not allowed/);
+    await fails(`select seed_reject($1)`, [pending], /not allowed/);
+    await fails(`insert into private.admins (profile_id) values ($1)`, [other.profile], /permission denied/);
+  });
+  await as(null, () => fails(`select * from seed_queue()`, [], /permission denied/));
+
+  // (a claimed creator's product, looked up as the owner of the database: a draft is invisible to everyone else)
+  const theirs = (await one<{ id: string }>(`select p.id from products p join profiles o on o.id = p.owner_id where o.username = 'real.creator'`))!.id;
+
+  // The admin: the creator's pending candidates (never a guest's), with their source.
+  await as(vini.user, async () => {
+    assert.equal((await one<{ ok: boolean }>(`select am_i_admin() as ok`))?.ok, true);
+    const queue = (await db.query<{ id: string; product_name: string; source_title: string; username: string }>(`select id, product_name, source_title, username from seed_queue()`)).rows;
+    assert.ok(queue.some((q) => q.id === pending && q.source_title === "5-Bullet Friday" && q.username === "tim.ferriss"));
+    assert.ok(!queue.some((q) => q.product_name === "A guest's pick"));
+    assert.ok((await db.query<{ name: string }>(`select name from seed_lists()`)).rows.some((l) => l.name === "Books"));
+
+    const product = (await one<{ id: string }>(`select seed_approve($1, $2) as id`, [pending, books]))!.id;
+    await db.query(`select seed_set_pictures($1, $2, $3)`, [product, ["https://x.supabase.co/storage/v1/object/public/images/u/a.jpg", "https://x.supabase.co/storage/v1/object/public/images/u/b.jpg"], null]);
+    assert.deepEqual(await one(`select image_url, array_length(image_urls, 1) as n from products where id = $1`, [product]), { image_url: "https://x.supabase.co/storage/v1/object/public/images/u/a.jpg", n: 2 });
+    assert.equal((await db.query(`select 1 from seed_queue() where id = $1`, [pending])).rows.length, 0);
+
+    // Not a creator's own product, even for an admin.
+    await fails(`select seed_set_pictures($1, $2)`, [theirs, ["https://x/a.jpg"]], /may change/);
+  });
+  assert.equal((await one<{ reviewed_by: string }>(`select reviewed_by from candidates where id = $1`, [pending]))?.reviewed_by, "vini");
 });

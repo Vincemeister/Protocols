@@ -6,7 +6,7 @@ How a creator's profile is built from their own public output, step by step, by 
 
 ## The rules the database enforces (so a session cannot get them wrong)
 
-- A candidate's `quote` must be in its source's `raw_text` word for word (only line breaks, runs of spaces and curly quotes are forgiven) and at most 600 characters, the length of a review a creator can write themselves. Otherwise the insert fails. A quote is never cut to fit; choose fewer whole sentences.
+- A candidate's `quote` must be in its source's `raw_text` word for word (only line breaks, runs of spaces and curly quotes are forgiven) and at most 80 words. Otherwise the insert fails. A quote is never cut to fit; choose fewer whole sentences. On a curated profile the quote is what shows as the review.
 - Nothing is public until `approve_candidate()` is called, and visitors and signed-in creators cannot call it or see the queue.
 - A guest's words are never approved as the host's review. A profile its creator has claimed is closed to the pipeline.
 - A curated profile has no sign-in and must carry its curated sentence.
@@ -48,7 +48,7 @@ A cloud session's shell cannot reach these sites. Two ways that work: the built-
 Read the source and propose candidates. The rules (seed-pipeline §5), in short:
 
 - Only concrete products, books, apps, services or supplements the speaker recommends or says they use. Not articles, quotes, events, people, or things merely mentioned.
-- `quote`: the adjacent sentences in which the speaker says why, copied exactly, whole sentences only, up to 600 characters. Never join sentences that are not next to each other; never tidy a word.
+- `quote`: one to three adjacent sentences in which the speaker says why, copied exactly, whole sentences only, at most 80 words. Never join sentences that are not next to each other; never tidy a word.
 - `speaker`: `sponsor_read` for anything in a sponsorship segment, however it is phrased; `guest` for the guest; `creator` only for the host outside sponsor segments.
 - `code`, `code_url`, `code_terms` only when the source states them; copy exactly.
 - `category`: which of the creator's lists it belongs in. `confidence` below 0.6 is still inserted; it is the approver's cue.
@@ -74,19 +74,15 @@ select touch_code(:profile, 'TIM', :source, 'athletic greens');  -- the hint: wh
 
 Several sponsors share one code string, so always pass the hint. Monthly, and after reading the sponsor page: `select refresh_code_status();` (six weeks unseen → stale, twelve → expired; seen again → active).
 
-## 5. Approval (Vini decides; the session only shows and executes)
+## 5. Approval (Vini decides, in the app)
 
-Show the pending queue, oldest first, creator and sponsor reads only:
+The queue is a screen: **`/admin/curation`**, for whoever is in `private.admins` (everyone else gets "not found"). Each candidate shows the creator's words, their source, any code, and a list to put it in; Approve publishes it, Reject drops it. To make someone an admin, as the database's owner:
 
 ```sql
-select c.id, c.product_name, c.brand, c.category, c.speaker, c.quote, c.code, c.code_terms, c.confidence,
-       s.title, s.published_at, c.matched_product_id
-from candidates c join sources s on s.id = c.source_id
-where c.profile_id = :profile and c.status = 'pending' and c.speaker <> 'guest'
-order by c.created_at;
+insert into private.admins (profile_id) select id from public.profiles where username = '…';
 ```
 
-For each one, on his word:
+By SQL, when a session does it on his word (`approve_candidate` is the function the screen calls underneath):
 
 ```sql
 select approve_candidate(:candidate, :list, 'vini');                 -- a new product
@@ -94,14 +90,14 @@ select approve_candidate(:candidate, :list, 'vini', :product);      -- replace a
 select reject_candidate(:candidate, 'vini', 'why');
 ```
 
-After a sitting, the site shows the changes within a few minutes (the public data is cached), or at once after a redeploy.
-
 ## 6. Pictures
 
-An approved product has no picture: approval runs in the database, which cannot fetch one. Until that is automated, fill `image_url`, `image_urls` and `brand_logo_url` from the product's own page with the app's link reader (`/api/fetch-product`), copying the files into storage as the app does for creators. A product card without a picture shows an empty frame, so do this before showing the profile to anyone.
+Approving on the screen also gives the product its pictures: the app reads the candidate's `product_url` the way it reads a creator's pasted link, copies the first six pictures and the brand's logo into storage, and saves them (`seed_set_pictures`). So a candidate should carry the address of the product's own page, not of a search or an article. A candidate without one, or whose page cannot be read (Amazon often), is approved without a picture; approving by SQL never fetches any.
+
+The files sit in the approving admin's own storage folder. Deleting that admin's account would empty the folder and take the curated products' pictures with it.
 
 ## Not built yet
 
 - The weekly run as a scheduled Claude task (and its entry in the Automations Registry).
 - The database fetching sources itself (`http` extension), which would make the weekly run independent of Vini's computer.
-- Pictures at approval; the claim flow; the curation queue as a screen (C18).
+- A way to add or change pictures on an approved curated product afterwards; the claim flow.
