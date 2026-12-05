@@ -256,3 +256,78 @@ test("the curation queue: only an admin sees it, approves from it, and gives the
   assert.equal((await one<{ body_text: string }>(`select r.body_text from reviews r join candidates c on c.matched_product_id = r.product_id where c.id = $1`, [pending]))?.body_text, LONGER);
   assert.equal((await one<{ reviewed_by: string }>(`select reviewed_by from candidates where id = $1`, [pending]))?.reviewed_by, "vini");
 });
+
+test("whole passages: a setting per curated profile, applied at approval and to everything published, and undone again", async () => {
+  // Invented words, in two paragraphs, as a newsletter section would be stored.
+  const KETTLE = "Tool I’m using — the Stagg kettle. It pours as slowly as I want it to.\n\nI have had it for two years. It has never leaked, and the handle stays cool.";
+  const SHORT = "It pours as slowly as I want it to.";
+  const source = (await one<{ id: string }>(
+    `insert into sources (profile_id, kind, title, published_at, external_id, raw_text) values ($1, 'newsletter', '5-Bullet Friday', '2026-11-21T12:00:00Z', 'msg-kettle', $2) returning id`,
+    [tim, KETTLE],
+  ))!.id;
+  const make = async (name: string, quote: string, passage?: string) =>
+    (await candidate(quote, { source_id: source, product_name: name, brand: "Fellow", item_kind: "physical", ...(passage ? { raw_excerpt: passage } : {}) })).rows[0].id;
+  const first = await make("Stagg kettle (off)", SHORT, KETTLE);
+  const bare = await make("Stagg kettle (no passage)", "It has never leaked, and the handle stays cool.");
+  const wrong = await make("Stagg kettle (wrong passage)", SHORT, "Something he never wrote.");
+  const whole = await make("Stagg kettle (on)", SHORT, KETTLE);
+  const edited = await make("Stagg kettle (edited)", SHORT, KETTLE);
+
+  // The extraction's short quote is kept from the start.
+  assert.equal((await one<{ short_quote: string }>(`select short_quote from candidates where id = $1`, [first]))?.short_quote, SHORT);
+
+  const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
+  const other = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'nosy.creator'`))!.auth_user_id;
+  const claimed = (await one<{ id: string }>(`select id from profiles where username = 'real.creator'`))!.id;
+  // Approve as the screen does (no review passed unless one was edited), and read a review back as the Published tab does.
+  const approve = async (of: string, text: string | null = null) => (await one<{ id: string }>(`select seed_approve($1, $2, null, $3) as id`, [of, books, text]))!.id;
+  const review = async (product: string) => (await one<{ review: string }>(`select review from seed_published() where product_id = $1`, [product]))?.review;
+
+  // Nobody but an admin sees or changes any of it.
+  await as(other, async () => {
+    assert.equal((await db.query(`select * from seed_profiles()`)).rows.length, 0);
+    await fails(`select seed_set_whole_passage($1, true)`, [tim], /not allowed/);
+    await fails(`select * from seed_use_passages(true)`, [], /not allowed/);
+  });
+  await as(null, () => fails(`select * from seed_profiles()`, [], /permission denied/));
+
+  await as(vini, async () => {
+    // Off to begin with: approving publishes the short quote.
+    assert.deepEqual((await db.query(`select username, whole_passage from seed_profiles()`)).rows, [{ username: "tim.ferriss", whole_passage: false }]);
+    const firstProduct = await approve(first);
+    assert.equal(await review(firstProduct), SHORT);
+
+    // On: approving publishes the passage. Only for profiles the pipeline publishes to.
+    await db.query(`select seed_set_whole_passage($1, true)`, [tim]);
+    await fails(`select seed_set_whole_passage($1, true)`, [claimed], /publishes to/);
+    assert.equal((await one<{ whole_passage: boolean }>(`select whole_passage from seed_profiles()`))?.whole_passage, true);
+    const wholeProduct = await approve(whole);
+    assert.equal(await review(wholeProduct), KETTLE);
+
+    // No passage stored: the short quote. A review edited on the screen still wins over the setting.
+    const bareProduct = await approve(bare);
+    assert.equal(await review(bareProduct), "It has never leaked, and the handle stays cool.");
+    const editedProduct = await approve(edited, SHORT);
+    assert.equal(await review(editedProduct), SHORT);
+
+    // A passage that is not in the source is refused like any other quote, and nothing is approved.
+    await fails(`select seed_approve($1, $2)`, [wrong, books], /word for word/);
+    const wrongProduct = await approve(wrong, SHORT);
+
+    // Everything published, at once: the passage where there is a true one, the rest left alone.
+    const up = (await one<{ changed: number; skipped: number }>(`select * from seed_use_passages(true)`))!;
+    assert.ok(up.changed >= 2 && up.skipped >= 2);
+    assert.equal(await review(firstProduct), KETTLE);
+    assert.equal(await review(editedProduct), KETTLE);
+    assert.equal(await review(bareProduct), "It has never leaked, and the handle stays cool.");
+    assert.equal(await review(wrongProduct), SHORT);
+
+    // And back: the short quotes the extraction proposed.
+    const down = (await one<{ changed: number; skipped: number }>(`select * from seed_use_passages(false)`))!;
+    assert.ok(down.changed >= 3);
+    assert.equal(await review(firstProduct), SHORT);
+    assert.equal(await review(wholeProduct), SHORT);
+  });
+  // The candidate follows its review, so the two never disagree.
+  assert.equal((await one<{ quote: string }>(`select quote from candidates where id = $1`, [whole]))?.quote, SHORT);
+});

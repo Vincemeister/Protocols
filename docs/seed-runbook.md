@@ -84,6 +84,8 @@ The queue is a screen: **`/admin/curation`**, for whoever is in `private.admins`
 insert into private.admins (profile_id) select id from public.profiles where username = '…';
 ```
 
+**Whole passages.** Each curated profile has a switch at the top of the queue, "Show the whole passage" (`seed_set_whole_passage`). With it on, the review field starts as the candidate's `raw_excerpt` and approving publishes that; "Approve all" approves everything waiting in one tap. On the Published tab, "Use the whole passage for all" lengthens every published review at once and "Use the short quote for all" puts back the quotes the extraction proposed (kept in `candidates.short_quote`). So `raw_excerpt` is what a visitor may end up reading. It must be in the source's `raw_text`, or it is refused and the short quote stays. A session does not type whole sections of someone's newsletter into it: longer passages are to come from the app reading Vini's export itself (see "Not built yet").
+
 By SQL, when a session does it on his word (`approve_candidate` is the function the screen calls underneath):
 
 ```sql
@@ -100,6 +102,7 @@ The files sit in the approving admin's own storage folder. Deleting that admin's
 
 ## Not built yet
 
+- The app reading Vini's newsletter export itself (an upload on the curation screen that stores each issue and its whole sections), so that sources and passages are never typed in by a session. Until then the stored passage of a newsletter candidate is its section's first paragraph.
 - The rest of the newsletter backfill: the first run took 22 candidates from the 2026 issues; 2020 to 2025 and the remaining 2026 sections (books under "What I'm reading", apps) are untouched.
 - The weekly run as a scheduled Claude task (and its entry in the Automations Registry).
 - The database fetching sources itself (`http` extension), which would make the weekly run independent of Vini's computer.

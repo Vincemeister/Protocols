@@ -80,6 +80,39 @@ export async function saveReview(_: CurationState, form: FormData): Promise<Cura
   return { done: "Saved." };
 }
 
+/**
+ * The per-profile setting: reviews show the whole passage. Called straight
+ * from the switch (a Server Action is an ordinary async function to the client).
+ */
+export async function setWholePassage(profile: string, whole: boolean): Promise<CurationState> {
+  const me = await requireCreator();
+  if (!isId(profile)) return { error: "That profile is no longer there." };
+  const { error } = await me.db.rpc("seed_set_whole_passage", { profile, whole });
+  if (error) return { error: "We couldn't save that. Try again." };
+  revalidatePath("/admin/curation");
+  revalidatePath("/admin/curation/published");
+  return { done: whole ? "New approvals publish the whole passage." : "New approvals publish the short quote." };
+}
+
+/**
+ * Every published review at once: the whole passage it was taken from, or
+ * back to the short quote. The database does the copying, from what it
+ * already holds; a review with nothing to switch to is left alone.
+ */
+export async function applyPassages(_: CurationState, form: FormData): Promise<CurationState> {
+  const me = await requireCreator();
+  const whole = form.get("show") !== "short";
+  const { data, error } = await me.db.rpc("seed_use_passages", { whole });
+  if (error) return { error: "We couldn't change the reviews. Try again." };
+  const { changed = 0, skipped = 0 } = ((data ?? []) as { changed: number; skipped: number }[])[0] ?? {};
+  updateTag(PUBLIC_DATA);
+  revalidatePath("/admin/curation/published");
+  const what = whole ? "the whole passage" : "the short quote";
+  const count = (n: number) => `${n} ${n === 1 ? "review" : "reviews"}`;
+  if (!changed) return { done: skipped ? `Nothing changed. ${count(skipped)} had nothing to switch to.` : `Every review already shows ${what}.` };
+  return { done: `${count(changed)} now ${changed === 1 ? "shows" : "show"} ${what}.${skipped ? ` ${count(skipped)} left as ${skipped === 1 ? "it was" : "they were"}.` : ""}` };
+}
+
 export async function rejectCandidate(_: CurationState, form: FormData): Promise<CurationState> {
   const me = await requireCreator();
   const candidate = form.get("candidate");
