@@ -68,6 +68,21 @@ export async function getPublished(db: SupabaseClient): Promise<PublishedReview[
   }));
 }
 
+/** A profile the pipeline publishes to, and whether its reviews show the whole passage. */
+export interface CuratedProfile { id: string; username: string; creator: string; wholePassage: boolean }
+
+/**
+ * The curated profiles with their settings. Empty when the database does not
+ * have the setting yet (the code may go live before its migration), so the
+ * screen simply shows no switch.
+ */
+export async function getCuratedProfiles(db: SupabaseClient): Promise<CuratedProfile[]> {
+  const { data, error } = await db.rpc("seed_profiles");
+  if (error) return [];
+  return ((data ?? []) as { profile_id: string; username: string; display_name: string; whole_passage: boolean }[])
+    .map((p) => ({ id: p.profile_id, username: p.username, creator: p.display_name, wholePassage: p.whole_passage }));
+}
+
 /** The list a candidate most likely belongs in: the one named like its category, else the profile's first. */
 export function suggestedList(candidate: { profileId: string; category?: string }, lists: CurationList[]) {
   const own = lists.filter((l) => l.profileId === candidate.profileId);
