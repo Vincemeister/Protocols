@@ -83,6 +83,17 @@ export async function getCuratedProfiles(db: SupabaseClient): Promise<CuratedPro
     .map((p) => ({ id: p.profile_id, username: p.username, creator: p.display_name, wholePassage: p.whole_passage }));
 }
 
+/** What is stored of a curated profile's sources: how many, how many of them with their whole sections, and from when to when. */
+export interface StoredSources { profileId: string; username: string; sources: number; withSections: number; first?: string; last?: string }
+
+/** Empty when the database has no sections yet (the code may go live before its migration). */
+export async function getStoredSources(db: SupabaseClient): Promise<StoredSources[]> {
+  const { data, error } = await db.rpc("seed_sources");
+  if (error) return [];
+  return ((data ?? []) as { profile_id: string; username: string; sources: number; with_sections: number; first_published: string | null; last_published: string | null }[])
+    .map((r) => ({ profileId: r.profile_id, username: r.username, sources: r.sources, withSections: r.with_sections, first: day(r.first_published), last: day(r.last_published) }));
+}
+
 /** The list a candidate most likely belongs in: the one named like its category, else the profile's first. */
 export function suggestedList(candidate: { profileId: string; category?: string }, lists: CurationList[]) {
   const own = lists.filter((l) => l.profileId === candidate.profileId);

@@ -113,6 +113,53 @@ export async function applyPassages(_: CurationState, form: FormData): Promise<C
   return { done: `${count(changed)} now ${changed === 1 ? "shows" : "show"} ${what}.${skipped ? ` ${count(skipped)} left as ${skipped === 1 ? "it was" : "they were"}.` : ""}` };
 }
 
+/** One issue as the newsletter reader hands it over (src/lib/seed/newsletter.ts). */
+export interface IssueUpload { name: string; externalId: string; published: string; sections: { heading: string; body: string; product: boolean }[] }
+/** What became of one issue: stored (with how many sections, and how many products got their whole section), or why not. */
+export interface IssueAnswer { externalId: string; stored: boolean; sections?: number; passages?: number; reason?: string }
+
+/** The most text one issue may carry; a newsletter is a few thousand characters. */
+const MAX_ISSUE = 400_000;
+
+/**
+ * Store a few issues of an uploaded newsletter export. The browser reads the
+ * file and sends its issues here a handful at a time, so no request is large
+ * and the screen can count along. The database decides the rest: who may
+ * (an admin), and that nothing already quoted from an issue is lost.
+ */
+export async function importIssues(profile: string, issues: IssueUpload[]): Promise<IssueAnswer[]> {
+  const me = await requireCreator();
+  if (!isId(profile) || !Array.isArray(issues) || issues.length > 25) return [];
+  const answers: IssueAnswer[] = [];
+  for (const issue of issues) {
+    const externalId = String(issue?.externalId ?? "");
+    const sections = Array.isArray(issue?.sections)
+      ? issue.sections.filter((s) => typeof s?.heading === "string" && typeof s?.body === "string").map((s) => ({ heading: s.heading.slice(0, 300), body: s.body, product: s.product === true }))
+      : [];
+    const size = sections.reduce((sum, s) => sum + s.heading.length + s.body.length, 0);
+    if (!/^[a-z0-9-]{3,80}$/.test(externalId) || !sections.length || sections.length > 200 || size > MAX_ISSUE || Number.isNaN(Date.parse(issue.published))) {
+      answers.push({ externalId, stored: false, reason: "the issue could not be read" });
+      continue;
+    }
+    const { data, error } = await me.db.rpc("seed_import_source", {
+      profile, source_kind: "newsletter", source_title: String(issue.name ?? "").slice(0, 200), external: externalId, published: issue.published, sections,
+    });
+    const answer = (data ?? {}) as { stored?: boolean; sections?: number; passages?: number; reason?: string };
+    answers.push(error
+      ? { externalId, stored: false, reason: /not allowed/.test(error.message) ? "not allowed" : "it could not be saved" }
+      : { externalId, stored: answer.stored === true, sections: answer.sections, passages: answer.passages, reason: answer.reason });
+  }
+  return answers;
+}
+
+/** After an upload: the curation screens read the new passages on their next visit. */
+export async function finishImport(): Promise<void> {
+  await requireCreator();
+  revalidatePath("/admin/curation");
+  revalidatePath("/admin/curation/published");
+  revalidatePath("/admin/curation/sources");
+}
+
 export async function rejectCandidate(_: CurationState, form: FormData): Promise<CurationState> {
   const me = await requireCreator();
   const candidate = form.get("candidate");

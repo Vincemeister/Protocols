@@ -41,16 +41,28 @@ Where the text comes from, for Tim Ferriss (addresses verified 25 Oct 2026):
 | Books page | `https://tim.blog/books/` | Backfill only. |
 | 5-Bullet Friday | Email only | Vini's export, or a forward to the inbox Claude can read. `url` stays null: there is no public copy. |
 
-**Newsletters from Vini's export (how the first run was done, 5 Dec 2026).** Vini exported every 5-Bullet Friday issue from 2020 to 2026 as Markdown, one file per year, and attached them to the chat. `scripts/seed/newsletter_sections.py` reads such a file and prints its product sections. A cloud session can only write to the database through the Supabase connector, where the text has to be typed out, so for the newsletter `raw_text` holds **the sections a candidate is taken from** (each section's heading and first paragraph, link addresses left out), not the whole issue; one `sources` row per issue, `external_id` like `5bf-2026-11-21`. After inserting, compare `md5(private.fold_text(raw_text))` in the database with the same fingerprint computed from the file: they must match, so the stored text is the file's and not a retyping of it. The whole issues stay in Vini's files.
+**Newsletters: the app reads the export (since `20261205020000_source_sections.sql`).** Vini exported every 5-Bullet Friday issue from 2020 to 2026 as Markdown, one file per year: each issue under a `## <date> — 5-Bullet Friday — <title>` heading, each section's heading on a line between two rules of dashes. An admin opens **`/admin/curation/sources`**, chooses the files and stores them. The browser reads them (`src/lib/seed/newsletter.ts`) and `seed_import_source()` stores each issue: one `sources` row (`external_id` like `5bf-2026-11-21`, `raw_text` the whole issue's sections) and one `source_sections` row per section, whole, link addresses left out. Candidates already taken from an issue get their whole section as `raw_excerpt`. An issue is not replaced if a quote already taken from it is missing from the file. **A session never types newsletter text into the database.**
+
+The first run (5 Dec 2026) predates this: a session typed the sections its 22 candidates were taken from (heading and whole section) into `raw_text`, each checked by fingerprint against the file (`scripts/seed/newsletter_sections.py` found them). Storing the same issues from the export replaces that text with every section of the issue.
 
 A cloud session's shell cannot reach these sites. Two ways that work: the built-in browser on Vini's computer (reads the page as text), or the database itself fetching the address (Supabase's `http` extension, free; not switched on yet, and untried against tim.blog). Do not use a summarising fetch tool for this: its answer is a model's, not the page's.
 
 ## 3. Extract candidates
 
-Read the source and propose candidates. The rules (seed-pipeline §5), in short:
+Read the source and propose candidates. For a newsletter stored from the export, the sections are rows; `likely_product` is the reader's guess from the heading and only a place to start:
+
+```sql
+select s.id as source_id, s.external_id, x.position, x.heading, x.body
+from source_sections x join sources s on s.id = x.source_id
+where s.profile_id = :profile and x.likely_product
+  and not exists (select 1 from candidates c where c.source_id = s.id and position(private.fold_text(c.short_quote) in private.fold_text(x.body)) > 0)
+order by s.published_at, x.position;
+```
+
+The rules (seed-pipeline §5), in short:
 
 - Only concrete products, books, apps, services or supplements the speaker recommends or says they use. Not articles, quotes, events, people, or things merely mentioned.
-- `quote`: one to three adjacent sentences in which the speaker says why, copied exactly, whole sentences only: keep it short, about 80 words at most. Never join sentences that are not next to each other; never tidy a word. Also store the whole passage (every paragraph of the section, link addresses left out) as `raw_excerpt`, and make sure all of it is in the source's `raw_text`: the curation screen shows it under the review, and whoever approves decides there how much of it the review shows. A session proposes the short quote; it does not paste whole passages into reviews.
+- `quote`: one to three adjacent sentences in which the speaker says why, copied exactly, whole sentences only: keep it short, about 80 words at most. Never join sentences that are not next to each other; never tidy a word. Leave `raw_excerpt` out when the source has sections: the database fills it with the whole section the quote is in (`candidates_fill_passage`). The curation screen shows it under the review, and the profile's setting or whoever approves decides how much of it the review shows. A session proposes the short quote; it does not paste whole passages anywhere.
 - `speaker`: `sponsor_read` for anything in a sponsorship segment, however it is phrased; `guest` for the guest; `creator` only for the host outside sponsor segments.
 - `code`, `code_url`, `code_terms` only when the source states them; copy exactly.
 - `category`: which of the creator's lists it belongs in. `confidence` below 0.6 is still inserted; it is the approver's cue.
@@ -84,7 +96,7 @@ The queue is a screen: **`/admin/curation`**, for whoever is in `private.admins`
 insert into private.admins (profile_id) select id from public.profiles where username = '…';
 ```
 
-**Whole passages.** Each curated profile has a switch at the top of the queue, "Show the whole passage" (`seed_set_whole_passage`). With it on, the review field starts as the candidate's `raw_excerpt` and approving publishes that; "Approve all" approves everything waiting in one tap. On the Published tab, "Use the whole passage for all" lengthens every published review at once and "Use the short quote for all" puts back the quotes the extraction proposed (kept in `candidates.short_quote`). So `raw_excerpt` is what a visitor may end up reading. It must be in the source's `raw_text`, or it is refused and the short quote stays. A session does not type whole sections of someone's newsletter into it: longer passages are to come from the app reading Vini's export itself (see "Not built yet").
+**Whole passages.** Each curated profile has a switch at the top of the queue, "Show the whole passage" (`seed_set_whole_passage`). With it on, the review field starts as the candidate's `raw_excerpt` and approving publishes that; "Approve all" approves everything waiting in one tap. On the Published tab, "Use the whole passage for all" lengthens every published review at once and "Use the short quote for all" puts back the quotes the extraction proposed (kept in `candidates.short_quote`). So `raw_excerpt` is what a visitor may end up reading. It must be in the source's `raw_text`, or it is refused and the short quote stays. A session does not type whole sections of someone's newsletter into it: the passages come from the export, stored on the Sources tab.
 
 By SQL, when a session does it on his word (`approve_candidate` is the function the screen calls underneath):
 
@@ -102,8 +114,8 @@ The files sit in the approving admin's own storage folder. Deleting that admin's
 
 ## Not built yet
 
-- The app reading Vini's newsletter export itself (an upload on the curation screen that stores each issue and its whole sections), so that sources and passages are never typed in by a session. Until then the stored passage of a newsletter candidate is its section's first paragraph.
-- The rest of the newsletter backfill: the first run took 22 candidates from the 2026 issues; 2020 to 2025 and the remaining 2026 sections (books under "What I'm reading", apps) are untouched.
+- The rest of the newsletter backfill: the first run took 22 candidates from the 2026 issues; 2020 to 2025 and the remaining 2026 sections (books under "What I'm reading", apps) are untouched. It starts with Vini storing the export on the Sources tab.
+- The same upload for podcast transcripts and web pages: the reader only knows the newsletter export's shape.
 - The weekly run as a scheduled Claude task (and its entry in the Automations Registry).
 - The database fetching sources itself (`http` extension), which would make the weekly run independent of Vini's computer.
 - A way to add or change pictures on an approved curated product afterwards; the claim flow.

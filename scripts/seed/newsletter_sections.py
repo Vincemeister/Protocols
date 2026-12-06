@@ -1,5 +1,10 @@
 """Read an exported newsletter file and print its product sections.
 
+Superseded for storing sources: the app now reads the export itself
+(src/lib/seed/newsletter.ts, the Sources tab of the curation screen), keeping
+whole sections. This script stays as the record of how the first run read the
+files, and for looking at an export from a shell.
+
 For the seed pipeline (docs/seed-runbook.md): the first step of extracting
 candidates from 5-Bullet Friday. The exports are Vini's own (one Markdown
 file per year, each issue under a "## <date> — 5-Bullet Friday — <title>"
