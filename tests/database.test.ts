@@ -41,6 +41,10 @@ meta-learning I know, and I gift it constantly.
 
 2. Gadget I’m enjoying — the Theragun mini. It lives in my carry-on. Use code TIM for 10% off at example.com/tim.`;
 
+// The passage a candidate is taken from (kept for whoever approves), and a longer review made of its words.
+const PASSAGE = "The Art of Learning by Josh Waitzkin. I’ve read this book three times. It is the single best book on meta-learning I know, and I gift it constantly.";
+const LONGER = "I’ve read this book three times.\n\nIt is the single best book on meta-learning I know, and I gift it constantly.";
+
 before(async () => {
   db = new PGlite({ extensions: { citext } });
   await db.exec(SUPABASE_STANDIN);
@@ -80,11 +84,14 @@ test("a quote must be in its source word for word; line breaks and curly quotes 
   await assert.rejects(candidate("   "), /needs a quote/);
 });
 
-test("a quote over 80 words is refused even when it is word for word", async () => {
-  const long = Array.from({ length: 81 }, (_, i) => `word${i}`).join(" ");
-  const source = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, external_id, raw_text) values ($1, 'web', 'Books', 'page-1', $2) returning id`, [tim, long]))!.id;
-  await assert.rejects(candidate(long, { source_id: source }), /longer than 80 words/);
-  await candidate(long.split(" ").slice(0, 80).join(" "), { source_id: source, product_name: "Eighty words" });
+test("a quote may be long, up to 20,000 characters; beyond that it is refused even when it is word for word", async () => {
+  const page = Array.from({ length: 3000 }, (_, i) => `word${i}`).join(" ");
+  assert.ok(page.length > 20000);
+  const source = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, external_id, raw_text) values ($1, 'web', 'Books', 'page-1', $2) returning id`, [tim, page]))!.id;
+  await assert.rejects(candidate(page, { source_id: source }), /longer than 20000 characters/);
+  const long = page.split(" ").slice(0, 400).join(" ");
+  assert.ok(long.split(" ").length > 80 && long.length <= 20000);
+  await candidate(long, { source_id: source, product_name: "Four hundred words" });
 });
 
 test("a candidate cannot quote another profile's source", async () => {
@@ -198,7 +205,8 @@ test("the curation queue: only an admin sees it, approves from it, and gives the
   const other = await signIn("other@example.com", "nosy.creator");
   await db.query(`insert into private.admins (profile_id) values ($1)`, [vini.profile]);
 
-  const pending = (await candidate("It is the single best book on meta-learning I know, and I gift it constantly.", { product_name: "The Art of Learning (queue)", category: "Books" })).rows[0].id;
+  const pending = (await candidate("It is the single best book on meta-learning I know, and I gift it constantly.", { product_name: "The Art of Learning (queue)", category: "Books", raw_excerpt: PASSAGE })).rows[0].id;
+  const edited = (await candidate("It lives in my carry-on.", { product_name: "Theragun mini (queue)", brand: "Therabody" })).rows[0].id;
   await candidate("It lives in my carry-on.", { speaker: "guest", product_name: "A guest's pick" });
 
   // Someone else: no queue, no lists, no approving, and they cannot make themselves an admin.
@@ -208,6 +216,8 @@ test("the curation queue: only an admin sees it, approves from it, and gives the
     assert.equal((await db.query(`select * from seed_lists()`)).rows.length, 0);
     await fails(`select seed_approve($1, $2)`, [pending, books], /not allowed/);
     await fails(`select seed_reject($1)`, [pending], /not allowed/);
+    await fails(`select seed_set_review($1, $2)`, [pending, "Anything"], /not allowed/);
+    assert.equal((await db.query(`select * from seed_published()`)).rows.length, 0);
     await fails(`insert into private.admins (profile_id) values ($1)`, [other.profile], /permission denied/);
   });
   await as(null, () => fails(`select * from seed_queue()`, [], /permission denied/));
@@ -218,8 +228,8 @@ test("the curation queue: only an admin sees it, approves from it, and gives the
   // The admin: the creator's pending candidates (never a guest's), with their source.
   await as(vini.user, async () => {
     assert.equal((await one<{ ok: boolean }>(`select am_i_admin() as ok`))?.ok, true);
-    const queue = (await db.query<{ id: string; product_name: string; source_title: string; username: string }>(`select id, product_name, source_title, username from seed_queue()`)).rows;
-    assert.ok(queue.some((q) => q.id === pending && q.source_title === "5-Bullet Friday" && q.username === "tim.ferriss"));
+    const queue = (await db.query<{ id: string; product_name: string; source_title: string; username: string; passage: string | null }>(`select id, product_name, source_title, username, passage from seed_queue()`)).rows;
+    assert.ok(queue.some((q) => q.id === pending && q.source_title === "5-Bullet Friday" && q.username === "tim.ferriss" && q.passage === PASSAGE));
     assert.ok(!queue.some((q) => q.product_name === "A guest's pick"));
     assert.ok((await db.query<{ name: string }>(`select name from seed_lists()`)).rows.some((l) => l.name === "Books"));
 
@@ -230,6 +240,148 @@ test("the curation queue: only an admin sees it, approves from it, and gives the
 
     // Not a creator's own product, even for an admin.
     await fails(`select seed_set_pictures($1, $2)`, [theirs, ["https://x/a.jpg"]], /may change/);
+
+    // A published review can be made longer, with the source's own words only; paragraphs are kept.
+    assert.equal((await one<{ passage: string }>(`select passage from seed_published() where product_id = $1`, [product]))?.passage, PASSAGE);
+    await db.query(`select seed_set_review($1, $2)`, [product, LONGER]);
+    await fails(`select seed_set_review($1, $2)`, [product, "The best book ever written."], /word for word/);
+    await fails(`select seed_set_review($1, $2)`, [theirs, "Anything"], /may change/);
+    assert.equal((await one<{ review: string }>(`select review from seed_published() where product_id = $1`, [product]))?.review, LONGER);
+
+    // Approving with the review edited on the screen: refused unless word for word, and then nothing is approved.
+    await fails(`select seed_approve($1, $2, null, $3)`, [edited, books, "It lives in my suitcase."], /word for word/);
+    const second = (await one<{ id: string }>(`select seed_approve($1, $2, null, $3) as id`, [edited, books, "It lives in my carry-on. Use code TIM for 10% off at example.com/tim."]))!.id;
+    assert.equal((await one<{ review: string }>(`select review from seed_published() where product_id = $1`, [second]))?.review, "It lives in my carry-on. Use code TIM for 10% off at example.com/tim.");
   });
+  assert.equal((await one<{ body_text: string }>(`select r.body_text from reviews r join candidates c on c.matched_product_id = r.product_id where c.id = $1`, [pending]))?.body_text, LONGER);
   assert.equal((await one<{ reviewed_by: string }>(`select reviewed_by from candidates where id = $1`, [pending]))?.reviewed_by, "vini");
+});
+
+test("whole passages: a setting per curated profile, applied at approval and to everything published, and undone again", async () => {
+  // Invented words, in two paragraphs, as a newsletter section would be stored.
+  const KETTLE = "Tool I’m using — the Stagg kettle. It pours as slowly as I want it to.\n\nI have had it for two years. It has never leaked, and the handle stays cool.";
+  const SHORT = "It pours as slowly as I want it to.";
+  const source = (await one<{ id: string }>(
+    `insert into sources (profile_id, kind, title, published_at, external_id, raw_text) values ($1, 'newsletter', '5-Bullet Friday', '2026-11-21T12:00:00Z', 'msg-kettle', $2) returning id`,
+    [tim, KETTLE],
+  ))!.id;
+  const make = async (name: string, quote: string, passage?: string) =>
+    (await candidate(quote, { source_id: source, product_name: name, brand: "Fellow", item_kind: "physical", ...(passage ? { raw_excerpt: passage } : {}) })).rows[0].id;
+  const first = await make("Stagg kettle (off)", SHORT, KETTLE);
+  const bare = await make("Stagg kettle (no passage)", "It has never leaked, and the handle stays cool.");
+  const wrong = await make("Stagg kettle (wrong passage)", SHORT, "Something he never wrote.");
+  const whole = await make("Stagg kettle (on)", SHORT, KETTLE);
+  const edited = await make("Stagg kettle (edited)", SHORT, KETTLE);
+
+  // The extraction's short quote is kept from the start.
+  assert.equal((await one<{ short_quote: string }>(`select short_quote from candidates where id = $1`, [first]))?.short_quote, SHORT);
+
+  const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
+  const other = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'nosy.creator'`))!.auth_user_id;
+  const claimed = (await one<{ id: string }>(`select id from profiles where username = 'real.creator'`))!.id;
+  // Approve as the screen does (no review passed unless one was edited), and read a review back as the Published tab does.
+  const approve = async (of: string, text: string | null = null) => (await one<{ id: string }>(`select seed_approve($1, $2, null, $3) as id`, [of, books, text]))!.id;
+  const review = async (product: string) => (await one<{ review: string }>(`select review from seed_published() where product_id = $1`, [product]))?.review;
+
+  // Nobody but an admin sees or changes any of it.
+  await as(other, async () => {
+    assert.equal((await db.query(`select * from seed_profiles()`)).rows.length, 0);
+    await fails(`select seed_set_whole_passage($1, true)`, [tim], /not allowed/);
+    await fails(`select * from seed_use_passages(true)`, [], /not allowed/);
+  });
+  await as(null, () => fails(`select * from seed_profiles()`, [], /permission denied/));
+
+  await as(vini, async () => {
+    // Off to begin with: approving publishes the short quote.
+    assert.deepEqual((await db.query(`select username, whole_passage from seed_profiles()`)).rows, [{ username: "tim.ferriss", whole_passage: false }]);
+    const firstProduct = await approve(first);
+    assert.equal(await review(firstProduct), SHORT);
+
+    // On: approving publishes the passage. Only for profiles the pipeline publishes to.
+    await db.query(`select seed_set_whole_passage($1, true)`, [tim]);
+    await fails(`select seed_set_whole_passage($1, true)`, [claimed], /publishes to/);
+    assert.equal((await one<{ whole_passage: boolean }>(`select whole_passage from seed_profiles()`))?.whole_passage, true);
+    const wholeProduct = await approve(whole);
+    assert.equal(await review(wholeProduct), KETTLE);
+
+    // No passage stored: the short quote. A review edited on the screen still wins over the setting.
+    const bareProduct = await approve(bare);
+    assert.equal(await review(bareProduct), "It has never leaked, and the handle stays cool.");
+    const editedProduct = await approve(edited, SHORT);
+    assert.equal(await review(editedProduct), SHORT);
+
+    // A passage that is not in the source is refused like any other quote, and nothing is approved.
+    await fails(`select seed_approve($1, $2)`, [wrong, books], /word for word/);
+    const wrongProduct = await approve(wrong, SHORT);
+
+    // Everything published, at once: the passage where there is a true one, the rest left alone.
+    const up = (await one<{ changed: number; skipped: number }>(`select * from seed_use_passages(true)`))!;
+    assert.ok(up.changed >= 2 && up.skipped >= 2);
+    assert.equal(await review(firstProduct), KETTLE);
+    assert.equal(await review(editedProduct), KETTLE);
+    assert.equal(await review(bareProduct), "It has never leaked, and the handle stays cool.");
+    assert.equal(await review(wrongProduct), SHORT);
+
+    // And back: the short quotes the extraction proposed.
+    const down = (await one<{ changed: number; skipped: number }>(`select * from seed_use_passages(false)`))!;
+    assert.ok(down.changed >= 3);
+    assert.equal(await review(firstProduct), SHORT);
+    assert.equal(await review(wholeProduct), SHORT);
+  });
+  // The candidate follows its review, so the two never disagree.
+  assert.equal((await one<{ quote: string }>(`select quote from candidates where id = $1`, [whole]))?.quote, SHORT);
+});
+
+test("sources read by the app: an issue is stored with its whole sections, and passages are filled from them", async () => {
+  const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
+  const other = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'nosy.creator'`))!.auth_user_id;
+  const claimed = (await one<{ id: string }>(`select id from profiles where username = 'real.creator'`))!.id;
+  // Invented words again, in the shape the newsletter reader hands over.
+  const PRESS = "The Aeropress. I make one cup every morning.\n\nIt has survived four moves and a drop onto concrete.";
+  const fresh = JSON.stringify([
+    { heading: "Tool I’m using", body: PRESS, product: true },
+    { heading: "Quote I’m pondering", body: "Slow is smooth.", product: false },
+  ]);
+  const load = (external: string, sections: string) =>
+    one<{ answer: { stored: boolean; sections?: number; passages?: number; reason?: string } }>(
+      `select seed_import_source($1, 'newsletter', '5-Bullet Friday', $2, '2026-11-28T01:00:00Z', $3::jsonb) as answer`, [tim, external, sections],
+    );
+
+  // Only an admin, and only into a profile the pipeline publishes to.
+  await as(other, async () => {
+    await fails(`select seed_import_source($1, 'newsletter', '5-Bullet Friday', 'x', null, $2::jsonb)`, [tim, fresh], /not allowed/);
+    assert.equal((await db.query(`select * from seed_sources()`)).rows.length, 0);
+  });
+  await as(null, () => fails(`select * from seed_sources()`, [], /permission denied/));
+
+  await as(vini, async () => {
+    await fails(`select seed_import_source($1, 'newsletter', '5-Bullet Friday', 'x', null, $2::jsonb)`, [claimed, fresh], /publishes to/);
+    await fails(`select seed_import_source($1, 'newsletter', '5-Bullet Friday', 'x', null, '[]'::jsonb)`, [tim], /at least one section/);
+
+    // A new issue: stored whole, its sections in order.
+    assert.deepEqual((await load("5bf-2026-11-28", fresh))!.answer, { stored: true, sections: 2, passages: 0 });
+
+    // An issue already stored, with candidates taken from it. A file without their words changes nothing…
+    const without = JSON.stringify([{ heading: "Tool I’m using", body: "The Stagg kettle. It is fine.", product: true }]);
+    assert.equal((await load("msg-kettle", without))!.answer.stored, false);
+    // …and one with them replaces the text and gives each candidate its whole section.
+    const fuller = JSON.stringify([{ heading: "Tool I’m using", body: "The Stagg kettle. It pours as slowly as I want it to.\n\nI have had it for two years. It has never leaked, and the handle stays cool.\n\nI bought a second one for the cabin.", product: true }]);
+    const again = (await load("msg-kettle", fuller))!.answer;
+    assert.equal(again.stored, true);
+    assert.equal(again.passages, 5);
+
+    // Published reviews follow on the next "use the whole passage for all".
+    await db.query(`select * from seed_use_passages(true)`);
+    assert.ok((await db.query<{ review: string }>(`select review from seed_published()`)).rows.some((r) => r.review.endsWith("I bought a second one for the cabin.")));
+
+    const stored = (await one<{ sources: number; with_sections: number }>(`select sources, with_sections from seed_sources() where username = 'tim.ferriss'`))!;
+    assert.ok(stored.sources >= 3 && stored.with_sections === 2);
+  });
+
+  // Visitors and creators cannot read sections; a new candidate needs only its short quote.
+  await as(other, () => fails(`select * from source_sections`, [], /permission denied/));
+  const source = (await one<{ id: string }>(`select id from sources where external_id = '5bf-2026-11-28'`))!.id;
+  const made = (await candidate("I make one cup every morning.", { source_id: source, product_name: "Aeropress", brand: "Aeropress", item_kind: "physical" })).rows[0].id;
+  assert.equal((await one<{ raw_excerpt: string }>(`select raw_excerpt from candidates where id = $1`, [made]))?.raw_excerpt, PRESS);
+  assert.equal((await one<{ raw_text: string }>(`select raw_text from sources where id = $1`, [source]))?.raw_text, "Tool I’m using\n\n" + PRESS + "\n\n\nQuote I’m pondering\n\nSlow is smooth.");
 });

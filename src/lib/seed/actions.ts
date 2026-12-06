@@ -2,6 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { storeImageFromUrl } from "@/lib/creator/images";
+import { MAX_REVIEW } from "@/lib/creator/limits";
 import { requireCreator } from "@/lib/creator/session";
 import { PUBLIC_DATA } from "@/lib/data/dataset";
 import { scrapeProduct } from "@/lib/scrape";
@@ -28,8 +29,12 @@ export async function approveCandidate(_: CurationState, form: FormData): Promis
   const url = String(form.get("url") ?? "");
   if (!isId(candidate) || !isId(list)) return { error: "Choose a list first." };
 
-  const { data: product, error } = await me.db.rpc("seed_approve", { candidate, target_list: list });
-  if (error || !isId(product)) return { error: error?.message ?? "We couldn't approve it. Try again." };
+  // The review as edited on the screen. The database takes it only if every word is in the source.
+  const review = String(form.get("review") ?? "").trim();
+  if (review.length > MAX_REVIEW) return { error: `Trim the review to ${MAX_REVIEW} characters.` };
+
+  const { data: product, error } = await me.db.rpc("seed_approve", { candidate, target_list: list, review: review || null });
+  if (error || !isId(product)) return { error: explain(error?.message) ?? "We couldn't approve it. Try again." };
 
   let pictures = 0;
   if (/^https?:\/\//.test(url)) {
@@ -50,6 +55,109 @@ export async function approveCandidate(_: CurationState, form: FormData): Promis
   updateTag(PUBLIC_DATA);
   revalidatePath("/admin/curation");
   return { done: pictures ? `Approved, with ${pictures} ${pictures === 1 ? "picture" : "pictures"}.` : "Approved. No picture could be fetched from its page." };
+}
+
+/** The database's refusals, in the screen's words. */
+function explain(message?: string) {
+  if (!message) return undefined;
+  if (/word for word/.test(message)) return "The review must be the source's own words, in order. Copy from the passage below.";
+  if (/longer than/.test(message)) return `Trim the review to ${MAX_REVIEW} characters.`;
+  return message;
+}
+
+/** Change the review of a product the pipeline has already published. */
+export async function saveReview(_: CurationState, form: FormData): Promise<CurationState> {
+  const me = await requireCreator();
+  const product = form.get("product");
+  const review = String(form.get("review") ?? "").trim();
+  if (!isId(product)) return { error: "That product is no longer there." };
+  if (!review) return { error: "A review needs some text." };
+  if (review.length > MAX_REVIEW) return { error: `Trim the review to ${MAX_REVIEW} characters.` };
+  const { error } = await me.db.rpc("seed_set_review", { product, review });
+  if (error) return { error: explain(error.message) };
+  updateTag(PUBLIC_DATA);
+  revalidatePath("/admin/curation/published");
+  return { done: "Saved." };
+}
+
+/**
+ * The per-profile setting: reviews show the whole passage. Called straight
+ * from the switch (a Server Action is an ordinary async function to the client).
+ */
+export async function setWholePassage(profile: string, whole: boolean): Promise<CurationState> {
+  const me = await requireCreator();
+  if (!isId(profile)) return { error: "That profile is no longer there." };
+  const { error } = await me.db.rpc("seed_set_whole_passage", { profile, whole });
+  if (error) return { error: "We couldn't save that. Try again." };
+  revalidatePath("/admin/curation");
+  revalidatePath("/admin/curation/published");
+  return { done: whole ? "New approvals publish the whole passage." : "New approvals publish the short quote." };
+}
+
+/**
+ * Every published review at once: the whole passage it was taken from, or
+ * back to the short quote. The database does the copying, from what it
+ * already holds; a review with nothing to switch to is left alone.
+ */
+export async function applyPassages(_: CurationState, form: FormData): Promise<CurationState> {
+  const me = await requireCreator();
+  const whole = form.get("show") !== "short";
+  const { data, error } = await me.db.rpc("seed_use_passages", { whole });
+  if (error) return { error: "We couldn't change the reviews. Try again." };
+  const { changed = 0, skipped = 0 } = ((data ?? []) as { changed: number; skipped: number }[])[0] ?? {};
+  updateTag(PUBLIC_DATA);
+  revalidatePath("/admin/curation/published");
+  const what = whole ? "the whole passage" : "the short quote";
+  const count = (n: number) => `${n} ${n === 1 ? "review" : "reviews"}`;
+  if (!changed) return { done: skipped ? `Nothing changed. ${count(skipped)} had nothing to switch to.` : `Every review already shows ${what}.` };
+  return { done: `${count(changed)} now ${changed === 1 ? "shows" : "show"} ${what}.${skipped ? ` ${count(skipped)} left as ${skipped === 1 ? "it was" : "they were"}.` : ""}` };
+}
+
+/** One issue as the newsletter reader hands it over (src/lib/seed/newsletter.ts). */
+export interface IssueUpload { name: string; externalId: string; published: string; sections: { heading: string; body: string; product: boolean }[] }
+/** What became of one issue: stored (with how many sections, and how many products got their whole section), or why not. */
+export interface IssueAnswer { externalId: string; stored: boolean; sections?: number; passages?: number; reason?: string }
+
+/** The most text one issue may carry; a newsletter is a few thousand characters. */
+const MAX_ISSUE = 400_000;
+
+/**
+ * Store a few issues of an uploaded newsletter export. The browser reads the
+ * file and sends its issues here a handful at a time, so no request is large
+ * and the screen can count along. The database decides the rest: who may
+ * (an admin), and that nothing already quoted from an issue is lost.
+ */
+export async function importIssues(profile: string, issues: IssueUpload[]): Promise<IssueAnswer[]> {
+  const me = await requireCreator();
+  if (!isId(profile) || !Array.isArray(issues) || issues.length > 25) return [];
+  const answers: IssueAnswer[] = [];
+  for (const issue of issues) {
+    const externalId = String(issue?.externalId ?? "");
+    const sections = Array.isArray(issue?.sections)
+      ? issue.sections.filter((s) => typeof s?.heading === "string" && typeof s?.body === "string").map((s) => ({ heading: s.heading.slice(0, 300), body: s.body, product: s.product === true }))
+      : [];
+    const size = sections.reduce((sum, s) => sum + s.heading.length + s.body.length, 0);
+    if (!/^[a-z0-9-]{3,80}$/.test(externalId) || !sections.length || sections.length > 200 || size > MAX_ISSUE || Number.isNaN(Date.parse(issue.published))) {
+      answers.push({ externalId, stored: false, reason: "the issue could not be read" });
+      continue;
+    }
+    const { data, error } = await me.db.rpc("seed_import_source", {
+      profile, source_kind: "newsletter", source_title: String(issue.name ?? "").slice(0, 200), external: externalId, published: issue.published, sections,
+    });
+    const answer = (data ?? {}) as { stored?: boolean; sections?: number; passages?: number; reason?: string };
+    answers.push(error
+      ? { externalId, stored: false, reason: /not allowed/.test(error.message) ? "not allowed" : "it could not be saved" }
+      : { externalId, stored: answer.stored === true, sections: answer.sections, passages: answer.passages, reason: answer.reason });
+  }
+  return answers;
+}
+
+/** After an upload: the curation screens read the new passages on their next visit. */
+export async function finishImport(): Promise<void> {
+  await requireCreator();
+  revalidatePath("/admin/curation");
+  revalidatePath("/admin/curation/published");
+  revalidatePath("/admin/curation/sources");
 }
 
 export async function rejectCandidate(_: CurationState, form: FormData): Promise<CurationState> {

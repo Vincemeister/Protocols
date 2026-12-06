@@ -69,7 +69,8 @@ export default async function ProductPage({ params }: { params: Params }) {
           </ForViewer>
         </div>
 
-        <p className="body-lg">{product.review}</p>
+        {/* A long review keeps its paragraphs: a blank line starts a new one. */}
+        {product.review.split(/\n\s*\n/).filter(Boolean).map((paragraph, i) => <p key={i} className="body-lg">{paragraph}</p>)}
         {product.source ? <SourceLine source={product.source} /> : null}
 
         {product.code ? <SeenCode code={product.code} /> : null}
