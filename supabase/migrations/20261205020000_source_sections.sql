@@ -1,9 +1,9 @@
 -- Sources read by the app, not typed in (5 Dec 2026).
 --
 -- Until now a newsletter reached the database through a Claude session typing
--- the parts it needed into the SQL connector: each product section's heading
--- and first paragraph. That is why a candidate's passage was one paragraph,
--- and why longer reviews meant more typing of someone else's text.
+-- the sections it needed into the SQL connector, each checked by fingerprint
+-- against the export. That worked for sixteen issues; it does not for seven
+-- years of them, and it puts a session between the file and the database.
 --
 -- Now an admin uploads the export on the curation screen and the app's own
 -- reader (src/lib/seed/newsletter.ts) splits it into issues and sections.
