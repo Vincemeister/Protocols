@@ -385,3 +385,52 @@ test("sources read by the app: an issue is stored with its whole sections, and p
   assert.equal((await one<{ raw_excerpt: string }>(`select raw_excerpt from candidates where id = $1`, [made]))?.raw_excerpt, PRESS);
   assert.equal((await one<{ raw_text: string }>(`select raw_text from sources where id = $1`, [source]))?.raw_text, "Tool I’m using\n\n" + PRESS + "\n\n\nQuote I’m pondering\n\nSlow is smooth.");
 });
+
+test("links: a quote may leave an address out, but may not show one its source does not show there", async () => {
+  const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
+  // Invented words. The first paragraph has two links, as a newsletter's plain text shows them.
+  const BODY = "The Hario scale (https://example.com/scale?tag=mira-20). I weigh every dose on it, and the beans (https://example.com/beans) too.\n\nIt has a timer.";
+  await as(vini, () => db.query(
+    `select seed_import_source($1, 'newsletter', '5-Bullet Friday', '5bf-2026-12-04', '2026-12-04T01:00:00Z', $2::jsonb)`,
+    [tim, JSON.stringify([{ heading: "Gadget I’m enjoying", body: BODY, product: true }])],
+  ));
+  const source = (await one<{ id: string }>(`select id from sources where external_id = '5bf-2026-12-04'`))!.id;
+  const make = (quote: string, name: string) => candidate(quote, { source_id: source, product_name: name, brand: "Hario", item_kind: "physical" });
+  const passage = async (id: string) => (await one<{ raw_excerpt: string }>(`select raw_excerpt from candidates where id = $1`, [id]))?.raw_excerpt;
+
+  // Words only, across a link: allowed, and the passage it gets has the addresses.
+  const plain = (await make("The Hario scale. I weigh every dose on it, and the beans too.", "Hario scale (plain)")).rows[0].id;
+  assert.equal(await passage(plain), BODY);
+  // One of the two links kept, in its place: allowed. So is everything, exactly as written.
+  await make("The Hario scale (https://example.com/scale?tag=mira-20). I weigh every dose on it, and the beans too.", "Hario scale (one link)");
+  await make(BODY, "Hario scale (all)");
+
+  // A different address, an address moved to other words, a tag taken off: each refused.
+  await fails(insertCandidate("The Hario scale (https://example.com/other). I weigh every dose on it", source), [], /word for word/);
+  await fails(insertCandidate("I weigh every dose on it (https://example.com/scale?tag=mira-20), and the beans", source), [], /word for word/);
+  await fails(insertCandidate("The Hario scale (https://example.com/scale). I weigh every dose on it", source), [], /word for word/);
+  // And a changed word is still a changed word.
+  await fails(insertCandidate("The Hario scale. I weigh every shot on it", source), [], /word for word/);
+
+  // A source typed in without addresses (the first run) is replaced by the file's text with them:
+  // its candidates stay valid and their passage gains the links.
+  const typed = (await one<{ id: string }>(
+    `insert into sources (profile_id, kind, title, published_at, external_id, raw_text) values ($1, 'newsletter', '5-Bullet Friday', '2026-12-11T01:00:00Z', '5bf-2026-12-11', $2) returning id`,
+    [tim, "Tool I’m using\n\nThe Kinto tumbler. It has not leaked once."],
+  ))!.id;
+  const old = (await candidate("It has not leaked once.", { source_id: typed, product_name: "Kinto tumbler", brand: "Kinto", item_kind: "physical", raw_excerpt: "The Kinto tumbler. It has not leaked once." })).rows[0].id;
+  const WITH = "The Kinto tumbler (https://example.com/tumbler). It has not leaked once.";
+  await as(vini, async () => {
+    const answer = (await one<{ a: { stored: boolean; passages: number } }>(
+      `select seed_import_source($1, 'newsletter', '5-Bullet Friday', '5bf-2026-12-11', null, $2::jsonb) as a`,
+      [tim, JSON.stringify([{ heading: "Tool I’m using", body: WITH, product: true }])],
+    ))!.a;
+    assert.deepEqual([answer.stored, answer.passages], [true, 1]);
+  });
+  assert.equal(await passage(old), WITH);
+});
+
+function insertCandidate(quote: string, source: string) {
+  const q = quote.replace(/'/g, "''");
+  return `insert into candidates (profile_id, source_id, product_name, quote) select profile_id, id, 'x', '${q}' from sources where id = '${source}'`;
+}

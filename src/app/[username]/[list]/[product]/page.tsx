@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Gallery } from "@/components/public/Gallery";
+import { ReviewText } from "@/components/public/ReviewText";
 import { SeenCode } from "@/components/public/SeenCode";
 import { SourceLine } from "@/components/public/SourceLine";
 import { AppFrame } from "@/components/frame/AppFrame";
@@ -10,6 +11,7 @@ import { FollowSmall, IconToggle, SaveButton, ShareIcon } from "@/components/soc
 import { Avatar, BrandChip, Button, Icon, TopBar } from "@/components/ui";
 import { getProductPage } from "@/lib/data/public";
 import { ordinal } from "@/lib/format";
+import { withoutLinks } from "@/lib/review-text";
 
 type Params = Promise<{ username: string; list: string; product: string }>;
 
@@ -17,7 +19,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { username, list, product } = await params;
   const page = await getProductPage(username, list, product);
   if (!page) return { title: "Not found" };
-  return { title: `${page.product.name}, reviewed by ${page.profile.name}`, description: page.product.review.slice(0, 160) };
+  return { title: `${page.product.name}, reviewed by ${page.profile.name}`, description: withoutLinks(page.product.review).slice(0, 160) };
 }
 
 // A3 Product page: the full review (never clamped), the image, brand and referral code.
@@ -69,8 +71,8 @@ export default async function ProductPage({ params }: { params: Params }) {
           </ForViewer>
         </div>
 
-        {/* A long review keeps its paragraphs: a blank line starts a new one. */}
-        {product.review.split(/\n\s*\n/).filter(Boolean).map((paragraph, i) => <p key={i} className="body-lg">{paragraph}</p>)}
+        {/* A long review keeps its paragraphs, and its web addresses are links. */}
+        <ReviewText text={product.review} />
         {product.source ? <SourceLine source={product.source} /> : null}
 
         {product.code ? <SeenCode code={product.code} /> : null}

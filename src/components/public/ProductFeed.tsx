@@ -3,6 +3,7 @@ import { IconToggle } from "@/components/social/controls";
 import { Icon, ProductCard } from "@/components/ui";
 import type { PublicProduct, PublicProfile } from "@/lib/data/public";
 import { ordinal } from "@/lib/format";
+import { withoutLinks } from "@/lib/review-text";
 import { SeenCode } from "./SeenCode";
 import { SourceLine } from "./SourceLine";
 
@@ -44,7 +45,7 @@ export function ProductFeed({ products, profile, as, numbered }: { products: Pub
           listName={as === "list" ? undefined : p.list.name}
           number={as === "list" && numbered ? ordinal(p.position) : undefined}
           product={{ name: p.name, image: p.image, brand: p.brand, brandLogo: p.brandLogo }}
-          review={p.review}
+          review={withoutLinks(p.review)}
           reviewNote={p.source ? <SourceLine source={p.source} /> : undefined}
           codeSlot={p.code ? <SeenCode code={p.code} /> : undefined}
           href={p.href}

@@ -6,12 +6,14 @@
 //   ## Saturday, 10 January 2026, 9:05 AM WITA — 5-Bullet Friday — <title>
 // and each of its sections has its heading on a line between two rules of
 // dashes. This is the same reading as scripts/seed/newsletter_sections.py,
-// which the first run used, except that a section is kept whole (every
-// paragraph) instead of only its first paragraph.
+// which the first run used, with two differences: a section is kept whole
+// (every paragraph, where the script printed only the first), and a link's
+// address stays where the export shows it, in brackets after its words, so a
+// review can show the creator's own links (src/lib/review-text.ts).
 
 export interface NewsletterSection {
   heading: string;
-  /** Every paragraph of the section, a blank line between them, link addresses left out. */
+  /** Every paragraph of the section, a blank line between them, each link's address kept in brackets after its words. */
   body: string;
   /** A guess from the heading: something he uses, owns or is reading. A cue for the extraction, nothing more. */
   product: boolean;
@@ -29,8 +31,6 @@ export interface NewsletterIssue {
 export interface NewsletterRead { issues: NewsletterIssue[]; /** Issue headings that could not be read, with why. */ skipped: string[] }
 
 const RULE = /^-{5,}\s*$/;
-// A link's address in brackets after its text: "the kettle (https://example.com/kettle)".
-const LINK = /\s*\(https?:\/\/(?:[^()\s]|\([^()\s]*\))*\)/g;
 const PRODUCT = /using|purchase|gadget|tool|app\b|supplement|gear|wearing|drinking|eating|product|tech|device|favorite|i use|book|audiobook|game|software|bought|trying|testing|snack|coffee|kitchen|travel|gift/i;
 const NOT_PRODUCT = /^P\.?P?\.?S|quote|pondering|article|watching|documentary|podcast episode|profile|poem|video|blog post|series|celebrating|passage|song|track|album|listening to$|what i.m reading$/i;
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -59,10 +59,10 @@ function prefix(name: string) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "newsletter";
 }
 
-/** One paragraph on one line, without link addresses; paragraphs kept apart. */
+/** One paragraph on one line; paragraphs kept apart. Nothing else is touched: the words and the addresses are his. */
 function clean(text: string) {
   return text.trim().split(/\n\s*\n/)
-    .map((paragraph) => paragraph.replace(/\s+/g, " ").trim().replace(LINK, "").trim())
+    .map((paragraph) => paragraph.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join("\n\n");
 }
