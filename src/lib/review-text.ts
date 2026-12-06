@@ -53,3 +53,34 @@ export function reviewParts(text: string): ReviewPart[] {
 export function withoutLinks(text: string): string {
   return text.split("\n").map((line) => reviewParts(line).map((p) => ("text" in p ? p.text : p.bracketed ? "" : p.label)).join("")).join("\n");
 }
+
+/** Words that may be lower-case inside a name: "Wall Mount Charger for Philips Sonicare", "The Art of Memoir by Mary Karr". */
+const SMALL = new Set(["a", "an", "and", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with", "vs"]);
+const wordsOf = (t: string) => t.toLowerCase().replace(/[’']s\b/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean);
+
+/**
+ * A review without a leading repeat of the product's own name. A newsletter
+ * bullet opens with the product as a label, "Brodo Bone Broth. Broth is one
+ * of…", and on a page whose title already is that name the label reads as a
+ * stutter (Vini, 6 Dec 2026). Shown text only: the stored review keeps every
+ * word. The opening is dropped only when it is a label and not a sentence
+ * (names are capitalised, sentences are not) and when it names this product.
+ */
+export function withoutLeadingName(review: string, name: string, brand?: string): string {
+  const end = review.search(/\.(\s|$)/); // the first full stop that ends something; the dots inside an address do not
+  if (end < 0) return review;
+  const rest = review.slice(end + 1).trimStart();
+  const label = withoutLinks(review.slice(0, end)).trim();
+  if (!rest || !label || label.length > 160) return review;
+  // A label: every word capitalised (or a number, or a small joining word), give or take two.
+  const plain = label.split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+/u, "")).filter(Boolean);
+  const lower = plain.filter((w) => /^\p{Ll}/u.test(w) && !SMALL.has(w.toLowerCase().replace(/[^\p{L}]+$/u, ""))).length;
+  if (lower > 2) return review;
+  // About this product: the name (up to a subtitle or a bracket) is in the label, or the label is nothing but name and brand.
+  const inLabel = new Set(wordsOf(label));
+  const core = wordsOf(name.split(/[:(]/)[0]);
+  const known = new Set([...wordsOf(name), ...wordsOf(brand ?? ""), ...SMALL]);
+  const names = core.length > 0 && core.every((w) => inLabel.has(w));
+  const onlyNames = [...inLabel].every((w) => known.has(w));
+  return names || onlyNames ? rest : review;
+}
