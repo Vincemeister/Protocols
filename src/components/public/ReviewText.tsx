@@ -1,0 +1,31 @@
+import { reviewParts } from "@/lib/review-text";
+
+/**
+ * The full review on the product page. A blank line starts a new paragraph,
+ * and a web address in the text is a link, shown by its site's name and
+ * leading to the address exactly as written (see src/lib/review-text.ts).
+ *
+ * Not in the design system yet: body-lg type and the `link` token ("Inline
+ * links… Underline on hover only"), nothing new. Give it a README at the
+ * system's next re-export.
+ */
+export function ReviewText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/\n\s*\n/).filter(Boolean).map((paragraph, i) => (
+        <p key={i} className="body-lg review-text">
+          {reviewParts(paragraph).map((part, j) =>
+            "text" in part ? part.text : (
+              <span key={j}>
+                {part.bracketed ? " (" : ""}
+                {/* nofollow: the link is the creator's, not our recommendation to a search engine. The address is never changed. */}
+                <a href={part.url} target="_blank" rel="noopener nofollow" title={part.url}>{part.label}</a>
+                {part.bracketed ? ")" : ""}
+              </span>
+            ),
+          )}
+        </p>
+      ))}
+    </>
+  );
+}

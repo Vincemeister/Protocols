@@ -60,10 +60,10 @@ test("an issue is filed by its local date and stamped in UTC", () => {
   ]);
 });
 
-test("a section is kept whole: every paragraph, on one line each, without link addresses", () => {
+test("a section is kept whole: every paragraph, on one line each, with its links where he put them", () => {
   const [first, second] = readNewsletter(FILE).issues;
   assert.deepEqual(first.sections, [
-    { heading: "Tool I'm using", body: "The Mudtools Sherrill rib. I have thrown with the same red rib for nine years.\n\nIt comes in six stiffnesses, colour-coded.", product: true },
+    { heading: "Tool I'm using", body: "The Mudtools Sherrill rib (https://example.com/rib). I have thrown with the same red rib for nine years.\n\nIt comes in six stiffnesses (https://example.com/a_(b)), colour-coded.", product: true },
     { heading: "Quote I'm pondering", body: "\"Slow is smooth.\"", product: false },
   ]);
   // The greeting before the first section is not a section, and a heading with nothing under it is dropped.

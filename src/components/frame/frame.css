@@ -107,6 +107,9 @@
 .profile-curated a { color: var(--ink); }
 .source-line { margin: 0; }
 .source-line a { color: inherit; }
+/* Links inside a review (ReviewText): the `link` token, underlined on hover only, and a long site name may break. */
+.review-text a { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
+.review-text a:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
 .fv-product .source-line { margin-top: calc(-1 * var(--space-1)); }
 .seen-code { display: flex; flex-direction: column; gap: var(--space-2); align-self: stretch; }
 .fv-product .seen-code { align-self: flex-start; }
