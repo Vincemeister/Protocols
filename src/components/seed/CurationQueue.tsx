@@ -2,7 +2,7 @@
 
 import { useActionState, useRef, useState, useTransition } from "react";
 import { SourceLine } from "@/components/public/SourceLine";
-import { Alert, Badge, BrandChip, EmptyState, Select, Tabs, TextArea, Toast, Toggle } from "@/components/ui";
+import { Alert, Badge, BrandChip, EmptyState, Select, Tabs, TextArea, TextField, Toast, Toggle } from "@/components/ui";
 import { MAX_REVIEW } from "@/lib/creator/limits";
 import type { CurationState } from "@/lib/seed/actions";
 import type { CuratedProfile, CurationList, PublishedReview, QueuedCandidate } from "@/lib/seed/data";
@@ -199,7 +199,7 @@ export function CurationTabs({ selected, waiting, published }: { selected: "wait
  * Reviews the pipeline has already published, each editable the same way:
  * the review as a field, the passage it comes from underneath.
  */
-export function PublishedReviews({ reviews, save, applyAll }: { reviews: PublishedReview[]; save: Act; applyAll?: Act }) {
+export function PublishedReviews({ reviews, save, applyAll, fetchPictures }: { reviews: PublishedReview[]; save: Act; applyAll?: Act; fetchPictures?: Act }) {
   const [applied, applyAction, applying] = useActionState(applyAll ?? (async () => null), null);
   if (!reviews.length) {
     return <EmptyState icon="check" title="Nothing published yet" message="Approved candidates appear here, where their reviews can still be changed." />;
@@ -217,12 +217,12 @@ export function PublishedReviews({ reviews, save, applyAll }: { reviews: Publish
           {applied?.done ? <Alert tone="success" message={applied.done} /> : null}
         </div>
       ) : null}
-      {reviews.map((r) => <Published key={r.productId} review={r} save={save} />)}
+      {reviews.map((r) => <Published key={r.productId} review={r} save={save} fetchPictures={fetchPictures} />)}
     </div>
   );
 }
 
-function Published({ review: r, save }: { review: PublishedReview; save: Act }) {
+function Published({ review: r, save, fetchPictures }: { review: PublishedReview; save: Act; fetchPictures?: Act }) {
   const [state, saveAction, saving] = useActionState(save, null);
   return (
     <article className="curation-item">
@@ -244,6 +244,36 @@ function Published({ review: r, save }: { review: PublishedReview; save: Act }) 
           <button className="fv-btn fv-btn-tertiary" type="submit" disabled={saving}>{saving ? "Saving" : "Save review"}</button>
         </div>
       </form>
+      {fetchPictures ? <Pictures review={r} fetch={fetchPictures} /> : null}
     </article>
+  );
+}
+
+/**
+ * A published product's pictures: how many it has, and a way to fetch them
+ * again, from its own page or from another page that shows it (a publisher's
+ * page for a book whose newsletter gave no link). Opens by itself when the
+ * product has none.
+ */
+function Pictures({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
+  const [state, fetchAction, fetching] = useActionState(fetch, null);
+  const count = r.pictures ? `${r.pictures} ${r.pictures === 1 ? "picture" : "pictures"}` : "No picture yet";
+  return (
+    <details className="curation-pictures" open={!r.pictures}>
+      <summary className="caption">{count}{r.pictures ? " · fetch again" : ""}</summary>
+      <form className="curation-form" action={fetchAction}>
+        <input type="hidden" name="product" value={r.productId} />
+        <TextField
+          id={`pictures-${r.productId}`} name="url" type="url" inputMode="url" autoCapitalize="none" spellCheck={false}
+          label="Page to fetch pictures from" value={r.url ?? ""} placeholder="https://"
+          help="Its first six pictures replace the ones the product has now."
+        />
+        {state?.error ? <Alert tone="danger" message={state.error} /> : null}
+        {state?.done ? <Alert tone="success" message={state.done} /> : null}
+        <div className="curation-actions">
+          <button className="fv-btn fv-btn-tertiary" type="submit" disabled={fetching}>{fetching ? "Fetching" : "Fetch pictures"}</button>
+        </div>
+      </form>
+    </details>
   );
 }

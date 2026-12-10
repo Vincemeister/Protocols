@@ -14,6 +14,9 @@ export async function demoReject(): Promise<CurationState> {
 export async function demoSave(): Promise<CurationState> {
   return { done: "Saved." };
 }
+export async function demoFetchPictures(): Promise<CurationState> {
+  return { done: "5 pictures from that page." };
+}
 export async function demoSetting(_profile: string, whole: boolean): Promise<CurationState> {
   return { done: whole ? "New approvals publish the whole passage." : "New approvals publish the short quote." };
 }

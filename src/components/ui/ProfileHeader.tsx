@@ -28,9 +28,10 @@ export interface ProfileHeaderProps {
   // --- Beyond index.d.ts (seed pipeline) ---
   /**
    * A profile built from the creator's public output and not yet theirs: the
-   * sentence that says so, shown under the bio, with a way to claim the page.
+   * sentence that says so, shown under the bio, with a way to claim the page
+   * and a way for the creator to ask for it to come down.
    */
-  curated?: { note: string; claimHref?: string };
+  curated?: { note: string; claimHref?: string; removeHref?: string };
 }
 
 export function ProfileHeader({
@@ -59,6 +60,7 @@ export function ProfileHeader({
         <p className="caption profile-curated">
           {curated.note}
           {curated.claimHref ? <> · <a href={curated.claimHref}>Claim this page</a></> : null}
+          {curated.removeHref ? <> · <a href={curated.removeHref}>Ask to take it down</a></> : null}
         </p>
       ) : null}
       {allLinks.length ? (

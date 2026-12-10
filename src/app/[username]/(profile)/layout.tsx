@@ -42,10 +42,19 @@ export default async function ProfileLayout({ children, params }: { children: Re
   };
   const header = {
     profileId: profile.id, name: profile.name, handle: `@${profile.username}`, avatar: profile.avatar, bio: profile.bio,
-    // A curated profile says so, and offers its creator a way to take it over. Until there is a
-    // claim flow (v2) that is an email to whoever runs Favolist.
+    // A curated profile says so, and offers its creator a way to take it over, or to ask for it
+    // (or part of it) to come down. Until there is a claim flow (v2) both are an email to
+    // whoever runs Favolist; "Use the short quote for all" on the curation screen is the
+    // one-tap answer to "show less of my writing".
     curated: profile.curated
-      ? { note: profile.curated, claimHref: CONTACT_EMAIL ? `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Claiming my ${APP_NAME} page (@${profile.username})`)}` : undefined }
+      ? {
+          note: profile.curated,
+          claimHref: mailto(`Claiming my ${APP_NAME} page (@${profile.username})`),
+          removeHref: mailto(
+            `Take down my ${APP_NAME} page (@${profile.username})`,
+            "Tell us what should come down: the whole page, some products, or how much of your writing the reviews quote.",
+          ),
+        }
       : undefined,
   };
 
@@ -107,4 +116,10 @@ export default async function ProfileLayout({ children, params }: { children: Re
       {children}
     </AppFrame>
   );
+}
+
+/** An email to whoever runs Favolist, or nothing while there is no contact address. */
+function mailto(subject: string, body?: string) {
+  if (!CONTACT_EMAIL) return undefined;
+  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ""}`;
 }

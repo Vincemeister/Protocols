@@ -79,7 +79,7 @@ export default async function ProductPage({ params }: { params: Params }) {
 
         <div className="product-cta">
           {product.url ? (
-            <Button variant="primary" size="lg" href={product.url}>
+            <Button variant="primary" size="lg" href={product.url} newTab>
               Go to product <Icon name="external-link" />
             </Button>
           ) : null}

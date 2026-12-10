@@ -50,6 +50,8 @@ export async function getQueue(db: SupabaseClient): Promise<{ candidates: Queued
 export interface PublishedReview {
   productId: string; username: string; creator: string; list: string; name: string; brand?: string;
   review: string; passage?: string; source: { title: string; url?: string; date?: string };
+  /** The product's own page, and how many pictures it shows. */
+  url?: string; pictures: number;
 }
 interface PublishedRow {
   product_id: string; username: string; display_name: string; list_name: string; product_name: string; brand: string | null;
@@ -61,10 +63,17 @@ const day = (at: string | null) => (at ? new Date(at).toLocaleDateString("en-GB"
 export async function getPublished(db: SupabaseClient): Promise<PublishedReview[]> {
   const { data, error } = await db.rpc("seed_published");
   if (error) throw new Error(`Could not load the published reviews: ${error.message}`);
-  return ((data ?? []) as PublishedRow[]).map((r) => ({
+  const rows = (data ?? []) as PublishedRow[];
+  // Each product's address and pictures, read like any visitor reads a published product.
+  const { data: products } = rows.length
+    ? await db.from("products").select("id, source_url, image_urls").in("id", rows.map((r) => r.product_id))
+    : { data: [] };
+  const own = new Map(((products ?? []) as { id: string; source_url: string | null; image_urls: string[] | null }[]).map((p) => [p.id, p]));
+  return rows.map((r) => ({
     productId: r.product_id, username: r.username, creator: r.display_name, list: r.list_name, name: r.product_name, brand: r.brand ?? undefined,
     review: r.review, passage: r.passage ?? undefined,
     source: { title: r.source_title ?? "", url: r.source_url ?? undefined, date: day(r.source_published_at) },
+    url: own.get(r.product_id)?.source_url ?? undefined, pictures: own.get(r.product_id)?.image_urls?.length ?? 0,
   }));
 }
 

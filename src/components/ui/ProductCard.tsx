@@ -79,7 +79,7 @@ export function ProductCard({
             <Icon name="share" />
           </button>
           {product.url ? (
-            <a className="fv-icon-btn fv-icon-btn-right" href={product.url}>
+            <a className="fv-icon-btn fv-icon-btn-right" href={product.url} target="_blank" rel="noopener">
               Go to product <Icon name="external-link" size="sm" />
             </a>
           ) : null}
