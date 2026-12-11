@@ -59,23 +59,15 @@ export async function loadDataset(): Promise<Dataset> {
   if (!hasSupabase()) return demo as Dataset;
 
   const db = createPublicClient();
-  // The seed pipeline's columns (migration 20261203000100). `seed` is false
-  // only on a database that does not have them yet; see below.
-  const read = (seed: boolean) => Promise.all([
-    db.from("profiles").select(`id, username, display_name, avatar_url, bio, about, links, is_public, created_at${seed ? ", curation_status, curated_note" : ""}`),
+  const results = await Promise.all([
+    db.from("profiles").select("id, username, display_name, avatar_url, bio, about, links, is_public, created_at, curation_status, curated_note"),
     db.from("lists").select("id, owner_id, slug, name, intro, cover_url, is_public, numbered, position, created_at, updated_at"),
     db.from("products").select("id, list_id, owner_id, slug, name, brand, brand_logo_url, image_url, image_urls, source_url, source_domain, position, created_at"),
-    db.from("reviews").select(`product_id, body_text, tidied, published_at, updated_at${seed ? ", is_verbatim, source_title, source_url, source_published_at, quote_start_hint" : ""}`),
-    db.from("referral_codes").select(`product_id, code, link, benefit_text, status${seed ? ", kind, last_seen_at" : ""}`),
+    db.from("reviews").select("product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint"),
+    db.from("referral_codes").select("product_id, code, link, benefit_text, status, kind, last_seen_at"),
     db.from("profile_follow_counts").select("profile_id, followers, following"),
     db.from("product_like_counts").select("product_id, likes"),
   ]);
-  let results = await read(true);
-  // The code may be live before the seed migration is applied (or on an older
-  // copy of the database). Postgres then answers "column does not exist"
-  // (42703); read again without those columns rather than take the site down.
-  // Remove this second read once the migration is applied everywhere.
-  if (results.some((r) => r.error?.code === "42703")) results = await read(false);
   const [profiles, lists, products, reviews, codes, follows, likes] = results;
   const failed = results.find((r) => r.error);
   if (failed?.error) throw new Error(`Could not load the public data: ${failed.error.message}`);

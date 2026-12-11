@@ -24,11 +24,14 @@ export interface ButtonProps {
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
+  // --- Beyond index.d.ts ---
+  /** An outside link that opens in a new tab and leaves this page open behind it (no reference back to it). */
+  newTab?: boolean;
 }
 
 export function Button({
   label, variant = "tertiary", size, icon, href, ariaLabel, disabled, block, type = "button",
-  onClick, className, style, children,
+  onClick, className, style, children, newTab,
 }: ButtonProps) {
   const cls = cx(
     "fv-btn",
@@ -51,7 +54,7 @@ export function Button({
     return href.startsWith("/") ? (
       <Link href={href} {...shared}>{content}</Link>
     ) : (
-      <a href={href} {...shared}>{content}</a>
+      <a href={href} {...shared} {...(newTab ? { target: "_blank", rel: "noopener" } : {})}>{content}</a>
     );
   }
   return (
