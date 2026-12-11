@@ -199,8 +199,10 @@ export function CurationTabs({ selected, waiting, published }: { selected: "wait
  * Reviews the pipeline has already published, each editable the same way:
  * the review as a field, the passage it comes from underneath.
  */
-export function PublishedReviews({ reviews, save, applyAll, fetchPictures }: { reviews: PublishedReview[]; save: Act; applyAll?: Act; fetchPictures?: Act }) {
+export function PublishedReviews({ reviews, save, applyAll, fetchPictures, fetchLogo, fillLogos }: { reviews: PublishedReview[]; save: Act; applyAll?: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act }) {
   const [applied, applyAction, applying] = useActionState(applyAll ?? (async () => null), null);
+  const [filled, fillAction, filling] = useActionState(fillLogos ?? (async () => null), null);
+  const needLogo = reviews.filter(wantsLogo).length;
   if (!reviews.length) {
     return <EmptyState icon="check" title="Nothing published yet" message="Approved candidates appear here, where their reviews can still be changed." />;
   }
@@ -215,14 +217,21 @@ export function PublishedReviews({ reviews, save, applyAll, fetchPictures }: { r
           </form>
           {applied?.error ? <Alert tone="danger" message={applied.error} /> : null}
           {applied?.done ? <Alert tone="success" message={applied.done} /> : null}
+          {fillLogos && needLogo ? (
+            <form className="curation-actions" action={fillAction}>
+              <button className="fv-btn fv-btn-tertiary" type="submit" disabled={filling}>{filling ? "Looking for logos" : `Fill ${needLogo} missing ${needLogo === 1 ? "logo" : "logos"}`}</button>
+            </form>
+          ) : null}
+          {filled?.error ? <Alert tone="danger" message={filled.error} /> : null}
+          {filled?.done ? <Alert tone="success" message={filled.done} /> : null}
         </div>
       ) : null}
-      {reviews.map((r) => <Published key={r.productId} review={r} save={save} fetchPictures={fetchPictures} />)}
+      {reviews.map((r) => <Published key={r.productId} review={r} save={save} fetchPictures={fetchPictures} fetchLogo={fetchLogo} />)}
     </div>
   );
 }
 
-function Published({ review: r, save, fetchPictures }: { review: PublishedReview; save: Act; fetchPictures?: Act }) {
+function Published({ review: r, save, fetchPictures, fetchLogo }: { review: PublishedReview; save: Act; fetchPictures?: Act; fetchLogo?: Act }) {
   const [state, saveAction, saving] = useActionState(save, null);
   return (
     <article className="curation-item">
@@ -245,6 +254,7 @@ function Published({ review: r, save, fetchPictures }: { review: PublishedReview
         </div>
       </form>
       {fetchPictures ? <Pictures review={r} fetch={fetchPictures} /> : null}
+      {fetchLogo && wantsLogo(r) ? <Logo review={r} fetch={fetchLogo} /> : null}
     </article>
   );
 }
@@ -272,6 +282,40 @@ function Pictures({ review: r, fetch }: { review: PublishedReview; fetch: Act })
         {state?.done ? <Alert tone="success" message={state.done} /> : null}
         <div className="curation-actions">
           <button className="fv-btn fv-btn-tertiary" type="submit" disabled={fetching}>{fetching ? "Fetching" : "Fetch pictures"}</button>
+        </div>
+      </form>
+    </details>
+  );
+}
+
+/** A book's "brand" is its author, who has no logo; every other product without one could use it. */
+function wantsLogo(r: PublishedReview) {
+  return !r.logo && !!r.brand && !/^books?$/i.test(r.list.trim());
+}
+
+/** Marketplaces show their own logo, never the brand's, so their address is no help here. */
+const MARKETPLACE = /(^|\.)(amazon\.[a-z.]+|a\.co|amzn\.to|ebay\.[a-z.]+|etsy\.com|aliexpress\.com|tokopedia\.com|shopee\.[a-z.]+|lazada\.[a-z.]+|walmart\.com|target\.com|bestbuy\.com)$/i;
+function brandPage(url?: string) {
+  try { return url && !MARKETPLACE.test(new URL(url).hostname) ? url : ""; } catch { return ""; }
+}
+
+/** A published product's missing brand logo, from the brand's own site. */
+function Logo({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
+  const [state, fetchAction, fetching] = useActionState(fetch, null);
+  if (state?.done) return <Alert tone="success" message={state.done} />;
+  return (
+    <details className="curation-pictures">
+      <summary className="caption">No brand logo · add one</summary>
+      <form className="curation-form" action={fetchAction}>
+        <input type="hidden" name="product" value={r.productId} />
+        <TextField
+          id={`logo-${r.productId}`} name="url" type="url" inputMode="url" autoCapitalize="none" spellCheck={false}
+          label={`${r.brand}'s own site`} value={brandPage(r.url)} placeholder="https://"
+          help="The logo is read from this page. A marketplace page shows the shop's logo, not the brand's."
+        />
+        {state?.error ? <Alert tone="danger" message={state.error} /> : null}
+        <div className="curation-actions">
+          <button className="fv-btn fv-btn-tertiary" type="submit" disabled={fetching}>{fetching ? "Fetching" : "Fetch logo"}</button>
         </div>
       </form>
     </details>

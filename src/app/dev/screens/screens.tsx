@@ -24,7 +24,7 @@ import { SourceLine } from "@/components/public/SourceLine";
 import { TextPage } from "@/components/legal/TextPage";
 import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
-import { demoApplyAll, demoApprove, demoFetchPictures, demoFinish, demoReject, demoSave, demoSetting, demoStore } from "./demo-actions";
+import { demoApplyAll, demoApprove, demoFetchLogo, demoFetchPictures, demoFillLogos, demoFinish, demoReject, demoSave, demoSetting, demoStore } from "./demo-actions";
 
 // An invented passage for the curation screens: what a candidate's quote is taken from.
 const RIB_PASSAGE = "Mudtools Sherrill rib. I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.\n\nIt comes in six stiffnesses, colour-coded. Red is the softest, and the one to start with if you throw small. Mine has a nick on one edge from a kiln shelf, and I have come to rely on the nick.";
@@ -136,10 +136,10 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
         <TopBar title="Curation queue" backHref="/dev/screens" />
         <CurationTabs selected="published" waiting={3} published={2} />
         <PublishedReviews
-          save={demoSave} applyAll={demoApplyAll} fetchPictures={demoFetchPictures}
+          save={demoSave} applyAll={demoApplyAll} fetchPictures={demoFetchPictures} fetchLogo={demoFetchLogo} fillLogos={demoFillLogos}
           reviews={[
-            { productId: "p1", username: "mira.makes", creator: "Mira Santoso", list: "Studio tools", name: "Mudtools Sherrill rib", brand: "Mudtools", passage: RIB_PASSAGE, review: "I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.", source: { title: "The Slow Lane", date: "17 Oct 2026" }, url: "https://example.com/rib", pictures: 4 },
-            { productId: "p2", username: "mira.makes", creator: "Mira Santoso", list: "Books", name: "The Unknown Craftsman", brand: "Soetsu Yanagi", review: "I reread the first essay every January.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "3 Sep 2026" }, pictures: 0 },
+            { productId: "p1", username: "mira.makes", creator: "Mira Santoso", list: "Studio tools", name: "Mudtools Sherrill rib", brand: "Mudtools", passage: RIB_PASSAGE, review: "I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.", source: { title: "The Slow Lane", date: "17 Oct 2026" }, url: "https://example.com/rib", pictures: 4, logo: false },
+            { productId: "p2", username: "mira.makes", creator: "Mira Santoso", list: "Books", name: "The Unknown Craftsman", brand: "Soetsu Yanagi", review: "I reread the first essay every January.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "3 Sep 2026" }, pictures: 0, logo: false },
           ]}
         />
       </div>

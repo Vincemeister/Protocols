@@ -84,6 +84,65 @@ export async function fetchPictures(_: CurationState, form: FormData): Promise<C
   return { done: `${pictures} ${pictures === 1 ? "picture" : "pictures"} from that page.` };
 }
 
+/**
+ * Store the brand's logo found on a page (its own site, or the product's page
+ * when that is the brand's shop) and give it to a published product, keeping
+ * its pictures. Answers whether a logo was stored.
+ */
+async function logoFromPage(me: Admin, product: string, url: string): Promise<boolean> {
+  if (!/^https?:\/\/\S+$/.test(url)) return false;
+  const found = await scrapeProduct(url).catch(() => null);
+  if (!found?.ok || !found.product.logo) return false;
+  const logo = await storeImageFromUrl(me.db, me.uid, found.product.logo);
+  if (!logo) return false;
+  // seed_set_pictures sets pictures and logo together: send the pictures it has now, unchanged.
+  const { data } = await me.db.from("products").select("image_urls").eq("id", product).maybeSingle();
+  const pictures = ((data?.image_urls ?? []) as string[]).slice(0, 20);
+  const saved = await me.db.rpc("seed_set_pictures", { product, pictures, logo });
+  return !saved.error;
+}
+
+/** One published product's brand logo, from a page the admin names. */
+export async function fetchLogo(_: CurationState, form: FormData): Promise<CurationState> {
+  const me = await requireCreator();
+  const product = form.get("product");
+  const url = String(form.get("url") ?? "").trim();
+  if (!isId(product)) return { error: "That product is no longer there." };
+  if (!/^https?:\/\/\S+$/.test(url)) return { error: "Paste the address of the brand's own site." };
+  if (!(await logoFromPage(me, product, url))) return { error: "No logo could be found on that page. Try the brand's home page." };
+  updateTag(PUBLIC_DATA);
+  revalidatePath("/admin/curation/published");
+  return { done: "Logo saved." };
+}
+
+/** Marketplaces: their pages show the shop's logo, never the brand's. */
+const MARKETPLACE = /(^|\.)(amazon\.[a-z.]+|a\.co|amzn\.to|ebay\.[a-z.]+|etsy\.com|aliexpress\.com|tokopedia\.com|shopee\.[a-z.]+|lazada\.[a-z.]+|walmart\.com|target\.com|bestbuy\.com)$/i;
+
+/**
+ * Every published product without a logo, at once, from its own page where
+ * that page is the brand's (not a marketplace's). Books are left out: their
+ * "brand" is the author. The rest need the brand's site named one by one.
+ */
+export async function fillLogos(): Promise<CurationState> {
+  const me = await requireCreator();
+  const { data, error } = await me.db.rpc("seed_published");
+  if (error) return { error: "We couldn't read the published products. Try again." };
+  const ids = ((data ?? []) as { product_id: string; list_name: string }[]).filter((r) => !/^books?$/i.test(r.list_name.trim())).map((r) => r.product_id);
+  if (!ids.length) return { done: "Nothing to fill." };
+  const { data: rows } = await me.db.from("products").select("id, source_url, brand_logo_url").in("id", ids);
+  const missing = ((rows ?? []) as { id: string; source_url: string | null; brand_logo_url: string | null }[]).filter((r) => !r.brand_logo_url);
+  const own = missing.filter((r) => {
+    try { return r.source_url && !MARKETPLACE.test(new URL(r.source_url).hostname); } catch { return false; }
+  });
+  let filled = 0;
+  for (const r of own) if (await logoFromPage(me, r.id, r.source_url!)) filled += 1;
+  if (filled) updateTag(PUBLIC_DATA);
+  revalidatePath("/admin/curation/published");
+  const left = missing.length - filled;
+  const many = (n: number) => `${n} ${n === 1 ? "logo" : "logos"}`;
+  return { done: `${filled ? `Filled ${many(filled)}.` : "No logo found on the shops' own pages."}${left ? ` ${left} still need the brand's site, below each product.` : ""}` };
+}
+
 /** The database's refusals, in the screen's words. */
 function explain(message?: string) {
   if (!message) return undefined;
