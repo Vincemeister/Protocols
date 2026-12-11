@@ -1,7 +1,7 @@
 // Links in a review: read as written, shown by their site, never changed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reviewParts, withoutLinks } from "../src/lib/review-text.ts";
+import { reviewParts, withoutLeadingName, withoutLinks } from "../src/lib/review-text.ts";
 
 test("an address in brackets after its words is a link, and the address is left exactly as written", () => {
   const url = "https://www.amazon.com/dp/0062301233?tag=someone-20";
@@ -35,4 +35,33 @@ test("only web addresses are links", () => {
 
 test("without links: a card shows the words, and paragraphs stay apart", () => {
   assert.equal(withoutLinks("The rib (https://example.com/rib). I use it daily.\n\nMore at https://example.com/kettle."), "The rib. I use it daily.\n\nMore at example.com.");
+});
+
+test("an opening that only repeats the product's name is not shown", () => {
+  const cases: [string, string, string | undefined, string][] = [
+    // review, product name, brand, what is shown
+    ["Hario Scale. I weigh every dose on it.", "Hario Scale", "Hario", "I weigh every dose on it."],
+    ["Hario Scale (https://example.com/scale?tag=mira-20). I weigh every dose on it.", "Hario Scale", "Hario", "I weigh every dose on it."],
+    ["Kinto Travel Tumbler. It has not leaked once.", "Travel Tumbler", "Kinto", "It has not leaked once."],
+    ["Kinto’s Travel Tumbler. It has not leaked once.", "Travel Tumbler", "Kinto", "It has not leaked once."],
+    ["Mudtools – Sherrill Rib. Nine years with the same one.", "Sherrill Rib", "Mudtools", "Nine years with the same one."],
+    ["The Unknown Craftsman by Soetsu Yanagi. I reread the first essay every January.", "The Unknown Craftsman", "Soetsu Yanagi", "I reread the first essay every January."],
+    ["The Unknown Craftsman: A Japanese Insight into Beauty by Soetsu Yanagi. Short.", "The Unknown Craftsman", "Soetsu Yanagi", "Short."],
+    ["Wall Mount for the Kiln Timer.\n\nIt keeps the bench clear.", "Wall Mount for the Kiln Timer", undefined, "It keeps the bench clear."],
+    ["Lav Microphone. It plugs straight in.", "Lav Microphone (USB-C)", "Rode", "It plugs straight in."],
+  ];
+  for (const [review, name, brand, shown] of cases) assert.equal(withoutLeadingName(review, name, brand), shown, review);
+});
+
+test("a real first sentence stays, even when it names the product", () => {
+  const stays: [string, string, string | undefined][] = [
+    ["The Hario scale from my studio has become the one tool I use for practically everything. It is exact.", "Hario Scale", "Hario"],
+    ["I weigh every dose on the Hario Scale. It is exact.", "Hario Scale", "Hario"],
+    // capitalised, but not this product
+    ["New York City. I bought it there.", "Hario Scale", "Hario"],
+    // nothing would be left
+    ["Hario Scale.", "Hario Scale", "Hario"],
+    ["No full stop here", "Hario Scale", "Hario"],
+  ];
+  for (const [review, name, brand] of stays) assert.equal(withoutLeadingName(review, name, brand), review, review);
 });

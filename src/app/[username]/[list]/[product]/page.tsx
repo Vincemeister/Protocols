@@ -11,7 +11,7 @@ import { FollowSmall, IconToggle, SaveButton, ShareIcon } from "@/components/soc
 import { Avatar, BrandChip, Button, Icon, TopBar } from "@/components/ui";
 import { getProductPage } from "@/lib/data/public";
 import { ordinal } from "@/lib/format";
-import { withoutLinks } from "@/lib/review-text";
+import { withoutLeadingName, withoutLinks } from "@/lib/review-text";
 
 type Params = Promise<{ username: string; list: string; product: string }>;
 
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { username, list, product } = await params;
   const page = await getProductPage(username, list, product);
   if (!page) return { title: "Not found" };
-  return { title: `${page.product.name}, reviewed by ${page.profile.name}`, description: withoutLinks(page.product.review).slice(0, 160) };
+  return { title: `${page.product.name}, reviewed by ${page.profile.name}`, description: withoutLinks(withoutLeadingName(page.product.review, page.product.name, page.product.brand)).slice(0, 160) };
 }
 
 // A3 Product page: the full review (never clamped), the image, brand and referral code.
@@ -71,8 +71,8 @@ export default async function ProductPage({ params }: { params: Params }) {
           </ForViewer>
         </div>
 
-        {/* A long review keeps its paragraphs, and its web addresses are links. */}
-        <ReviewText text={product.review} />
+        {/* A long review keeps its paragraphs, and its web addresses are links. An opening that only repeats the product's name is not shown: the name is the page's title. */}
+        <ReviewText text={withoutLeadingName(product.review, product.name, product.brand)} />
         {product.source ? <SourceLine source={product.source} /> : null}
 
         {product.code ? <SeenCode code={product.code} /> : null}
