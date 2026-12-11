@@ -386,6 +386,26 @@ test("sources read by the app: an issue is stored with its whole sections, and p
   assert.equal((await one<{ raw_text: string }>(`select raw_text from sources where id = $1`, [source]))?.raw_text, "Tool I’m using\n\n" + PRESS + "\n\n\nQuote I’m pondering\n\nSlow is smooth.");
 });
 
+test("emphasis: asterisks are not words; a quote may carry its source's bold and italics or leave them out", async () => {
+  const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
+  // Invented words, as the export made from the emails' HTML shows them.
+  const BODY = "**Kinto Travel Tumbler** (https://example.com/tumbler?tag=mira-20). It has not leaked once, and I carry it *everywhere*.";
+  await as(vini, () => db.query(
+    `select seed_import_source($1, 'newsletter', '5-Bullet Friday', '5bf-2026-12-18', '2026-12-18T01:00:00Z', $2::jsonb)`,
+    [tim, JSON.stringify([{ heading: "What I’m carrying", body: BODY, product: true }])],
+  ));
+  const source = (await one<{ id: string }>(`select id from sources where external_id = '5bf-2026-12-18'`))!.id;
+  const make = (quote: string, name: string) => candidate(quote, { source_id: source, product_name: name, brand: "Kinto", item_kind: "physical" });
+  // Without emphasis and without the address, with the emphasis, and exactly as stored: all allowed.
+  const plain = (await make("Kinto Travel Tumbler. It has not leaked once, and I carry it everywhere.", "Tumbler (plain)")).rows[0].id;
+  assert.equal((await one<{ raw_excerpt: string }>(`select raw_excerpt from candidates where id = $1`, [plain]))?.raw_excerpt, BODY);
+  await make("It has not leaked once, and I carry it *everywhere*.", "Tumbler (italics)");
+  await make(BODY, "Tumbler (all)");
+  // A changed word is still refused, and so is a changed address.
+  await fails(insertCandidate("It has not leaked twice, and I carry it *everywhere*.", source), [], /word for word/);
+  await fails(insertCandidate("**Kinto Travel Tumbler** (https://example.com/tumbler). It has not leaked once", source), [], /word for word/);
+});
+
 test("links: a quote may leave an address out, but may not show one its source does not show there", async () => {
   const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
   // Invented words. The first paragraph has two links, as a newsletter's plain text shows them.

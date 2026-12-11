@@ -161,11 +161,11 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
     ),
   },
   {
-    // The review block of the product page (A3) with links in it: a newsletter's bracketed addresses, and one typed on its own.
+    // The review block of the product page (A3) with links and emphasis in it: a newsletter's bracketed addresses, one typed on its own, and its bold and italics.
     name: "review-links", title: "A3 Review with links",
     render: () => (
       <div style={{ maxWidth: "var(--content-max)", margin: "0 auto", padding: "var(--space-4)", display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-        <ReviewText text={"The Mudtools Sherrill rib (https://www.example.com/sherrill-rib?tag=mira-20). I have thrown with the same red rib for nine years, and the kiln wash (https://shop.example-ceramics-supply.com/kiln-wash) is the other thing I never run out of.\n\nThe maker explains the stiffnesses at https://example.com/ribs/guide. Read that before you pick one."} />
+        <ReviewText text={"**The Mudtools Sherrill rib** (https://www.example.com/sherrill-rib?tag=mira-20). I have thrown with the same red rib for *nine years*, and the kiln wash (https://shop.example-ceramics-supply.com/kiln-wash) is the other thing I never run out of.\n\nThe maker explains the stiffnesses at https://example.com/ribs/guide. Read that before you pick one. ***Soft is not the same as cheap.***"} />
       </div>
     ),
   },

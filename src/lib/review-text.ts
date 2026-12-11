@@ -7,6 +7,12 @@
 // Two shapes are read:
 //   words (https://example.com/page)   how a newsletter's plain text shows a link
 //   https://example.com/page           an address typed or pasted on its own
+//
+// Emphasis. A newsletter stored from its emails' HTML (scripts/seed/mbox_to_export.py)
+// keeps the creator's own bold and italics as asterisks: **bold**, *italics*,
+// ***both***. The product page shows them as such; cards and descriptions
+// show the words alone. An asterisk that is not one of a pair around words
+// (a footnote's "*") stays an asterisk.
 // Pure, so the product page, the cards and the tests share it.
 
 /** An address may hold one level of brackets, as some real ones do: /wiki/Rib_(tool). */
@@ -14,7 +20,29 @@ const ADDRESS = String.raw`https?:\/\/(?:[^()\s]|\([^()\s]*\))`;
 // 1: an address in brackets, with the space before it. 2: an address on its own.
 const LINK = new RegExp(String.raw`\s*\((${ADDRESS}*)\)|(${ADDRESS}+)`, "g");
 
-export type ReviewPart = { text: string } | { url: string; label: string; bracketed: boolean };
+export type ReviewPart = { text: string; bold?: boolean; italic?: boolean } | { url: string; label: string; bracketed: boolean };
+
+// One to three asterisks, words that neither start nor end with a space, the same asterisks again.
+const EMPHASIS = /(?<!\*)(\*{1,3})(?=[^\s*])([^*\n]*?[^\s*])\1(?!\*)/g;
+
+/** A stretch of text as plain and emphasised runs, in order. */
+function emphasised(text: string): ReviewPart[] {
+  const parts: ReviewPart[] = [];
+  let at = 0;
+  for (const m of text.matchAll(EMPHASIS)) {
+    const start = m.index ?? 0;
+    if (start > at) parts.push({ text: text.slice(at, start) });
+    parts.push({ text: m[2], bold: m[1].length >= 2 || undefined, italic: m[1].length !== 2 || undefined });
+    at = start + m[0].length;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) });
+  return parts;
+}
+
+/** Text without its emphasis marks: the words alone. */
+export function withoutEmphasis(text: string): string {
+  return text.replace(EMPHASIS, "$2");
+}
 
 /** What stands for an address on the page: its site, without "www.". The whole address is where the link goes. */
 function label(url: string) {
@@ -29,7 +57,7 @@ function label(url: string) {
 export function reviewParts(text: string): ReviewPart[] {
   const parts: ReviewPart[] = [];
   let at = 0;
-  const push = (s: string) => { if (s) parts.push({ text: s }); };
+  const push = (s: string) => { if (s) parts.push(...emphasised(s)); };
   for (const m of text.matchAll(LINK)) {
     const start = m.index ?? 0;
     // An address on its own ends before the sentence's own full stop or comma.
@@ -48,7 +76,8 @@ export function reviewParts(text: string): ReviewPart[] {
 /**
  * A review without its addresses, for where a link cannot be one: a card (the
  * whole card is already a link), a page description. An address in brackets
- * goes with its brackets; one on its own leaves its site's name.
+ * goes with its brackets; one on its own leaves its site's name. Emphasis
+ * marks go too: a card shows the words alone.
  */
 export function withoutLinks(text: string): string {
   return text.split("\n").map((line) => reviewParts(line).map((p) => ("text" in p ? p.text : p.bracketed ? "" : p.label)).join("")).join("\n");
@@ -67,10 +96,12 @@ const wordsOf = (t: string) => t.toLowerCase().replace(/[’']s\b/g, "").replace
  * (names are capitalised, sentences are not) and when it names this product.
  */
 export function withoutLeadingName(review: string, name: string, brand?: string): string {
-  const end = review.search(/\.(\s|$)/); // the first full stop that ends something; the dots inside an address do not
-  if (end < 0) return review;
-  const rest = review.slice(end + 1).trimStart();
-  const label = withoutLinks(review.slice(0, end)).trim();
+  // The first full stop that ends something (the dots inside an address do not), with the emphasis that may close on it.
+  const stop = /\.(\**)(\s|$)/.exec(review);
+  if (!stop) return review;
+  const end = stop.index;
+  const rest = review.slice(end + 1 + stop[1].length).trimStart();
+  const label = withoutLinks(review.slice(0, end)).replace(/\*/g, "").trim();
   if (!rest || !label || label.length > 160) return review;
   // A label: every word capitalised (or a number, or a small joining word), give or take two.
   const plain = label.split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+/u, "")).filter(Boolean);
