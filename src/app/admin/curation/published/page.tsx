@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Screen } from "@/components/me/Screen";
 import { CurationTabs, PublishedReviews } from "@/components/seed/CurationQueue";
 import { requireCreator } from "@/lib/creator/session";
-import { applyPassages, fetchPictures, saveReview } from "@/lib/seed/actions";
+import { applyPassages, fetchLogo, fetchPictures, fillLogos, saveReview } from "@/lib/seed/actions";
 import { getPublished, getQueue, isAdmin } from "@/lib/seed/data";
 
 export const metadata: Metadata = { title: "Published reviews", robots: { index: false } };
@@ -25,7 +25,7 @@ async function Published() {
   return (
     <>
       <CurationTabs selected="published" waiting={candidates.length} published={published.length} />
-      <PublishedReviews reviews={published} save={saveReview} applyAll={applyPassages} fetchPictures={fetchPictures} />
+      <PublishedReviews reviews={published} save={saveReview} applyAll={applyPassages} fetchPictures={fetchPictures} fetchLogo={fetchLogo} fillLogos={fillLogos} />
     </>
   );
 }

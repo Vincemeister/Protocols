@@ -17,6 +17,12 @@ export async function demoSave(): Promise<CurationState> {
 export async function demoFetchPictures(): Promise<CurationState> {
   return { done: "5 pictures from that page." };
 }
+export async function demoFetchLogo(): Promise<CurationState> {
+  return { done: "Logo saved." };
+}
+export async function demoFillLogos(): Promise<CurationState> {
+  return { done: "Filled 1 logo. 1 still needs the brand's site, below each product." };
+}
 export async function demoSetting(_profile: string, whole: boolean): Promise<CurationState> {
   return { done: whole ? "New approvals publish the whole passage." : "New approvals publish the short quote." };
 }

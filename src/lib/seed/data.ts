@@ -52,6 +52,8 @@ export interface PublishedReview {
   review: string; passage?: string; source: { title: string; url?: string; date?: string };
   /** The product's own page, and how many pictures it shows. */
   url?: string; pictures: number;
+  /** Whether the brand chip has a logo. */
+  logo: boolean;
 }
 interface PublishedRow {
   product_id: string; username: string; display_name: string; list_name: string; product_name: string; brand: string | null;
@@ -66,14 +68,15 @@ export async function getPublished(db: SupabaseClient): Promise<PublishedReview[
   const rows = (data ?? []) as PublishedRow[];
   // Each product's address and pictures, read like any visitor reads a published product.
   const { data: products } = rows.length
-    ? await db.from("products").select("id, source_url, image_urls").in("id", rows.map((r) => r.product_id))
+    ? await db.from("products").select("id, source_url, image_urls, brand_logo_url").in("id", rows.map((r) => r.product_id))
     : { data: [] };
-  const own = new Map(((products ?? []) as { id: string; source_url: string | null; image_urls: string[] | null }[]).map((p) => [p.id, p]));
+  const own = new Map(((products ?? []) as { id: string; source_url: string | null; image_urls: string[] | null; brand_logo_url: string | null }[]).map((p) => [p.id, p]));
   return rows.map((r) => ({
     productId: r.product_id, username: r.username, creator: r.display_name, list: r.list_name, name: r.product_name, brand: r.brand ?? undefined,
     review: r.review, passage: r.passage ?? undefined,
     source: { title: r.source_title ?? "", url: r.source_url ?? undefined, date: day(r.source_published_at) },
     url: own.get(r.product_id)?.source_url ?? undefined, pictures: own.get(r.product_id)?.image_urls?.length ?? 0,
+    logo: Boolean(own.get(r.product_id)?.brand_logo_url),
   }));
 }
 
