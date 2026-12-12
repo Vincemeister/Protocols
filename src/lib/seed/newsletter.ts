@@ -124,7 +124,9 @@ function sections(body: string, signature: string): NewsletterSection[] {
     const text = paras.filter((p) => !DASHES.test(p)).join("\n\n");
     if (text) out.push({ heading, body: text, product });
   };
-  const closes = (p: string) => CLOSER.test(p) || p === signature;
+  // The export made from the emails' HTML marks bold and italics with asterisks; the closing lines are known without them.
+  const bare = (p: string) => p.replace(/\*/g, "").trim();
+  const closes = (p: string) => CLOSER.test(bare(p)) || bare(p) === signature;
   push("Introduction", paragraphs(intro), false);
   for (const block of blocks) {
     const paras = paragraphs(block.lines);
@@ -133,9 +135,9 @@ function sections(body: string, signature: string): NewsletterSection[] {
     if (cut < 0) continue;
     // After the sign-off: drop its lines, take the dashes off a "---- P.S. ----", keep the rest as one section.
     const after = paras.slice(cut)
-      .filter((p) => !(p === signature || /^(And, as always,|Have a (wonderful|great|lovely|fantastic) weekend|Much love)/.test(p)))
+      .filter((p) => !(bare(p) === signature || /^(And, as always,|Have a (wonderful|great|lovely|fantastic) weekend|Much love)/.test(bare(p))))
       .map((p) => p.replace(/^-{4,}\s*/, "").replace(/\s*-{4,}$/, "").trim())
-      .filter((p) => p && !/^P\.\s?(P\.\s?)*S\.?$/.test(p));
+      .filter((p) => p && !/^P\.\s?(P\.\s?)*S\.?$/.test(bare(p)));
     push("P.S.", after, false);
   }
   return out;

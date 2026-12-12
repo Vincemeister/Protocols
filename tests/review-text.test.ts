@@ -1,7 +1,7 @@
 // Links in a review: read as written, shown by their site, never changed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reviewParts, withoutLeadingName, withoutLinks } from "../src/lib/review-text.ts";
+import { reviewParts, withoutEmphasis, withoutLeadingName, withoutLinks } from "../src/lib/review-text.ts";
 
 test("an address in brackets after its words is a link, and the address is left exactly as written", () => {
   const url = "https://www.amazon.com/dp/0062301233?tag=someone-20";
@@ -64,4 +64,27 @@ test("a real first sentence stays, even when it names the product", () => {
     ["No full stop here", "Hario Scale", "Hario"],
   ];
   for (const [review, name, brand] of stays) assert.equal(withoutLeadingName(review, name, brand), review, review);
+});
+
+test("the creator's bold and italics are read from asterisks around words; a lone asterisk stays", () => {
+  assert.deepEqual(reviewParts("**Kinto Travel Tumbler** (https://example.com/t). I carry it *everywhere*, see ***The Slow Lane***."), [
+    { text: "Kinto Travel Tumbler", bold: true, italic: undefined },
+    { url: "https://example.com/t", label: "example.com", bracketed: true },
+    { text: ". I carry it " },
+    { text: "everywhere", bold: undefined, italic: true },
+    { text: ", see " },
+    { text: "The Slow Lane", bold: true, italic: true },
+    { text: "." },
+  ]);
+  // A footnote's asterisk, and asterisks with spaces inside them, are not emphasis.
+  assert.deepEqual(reviewParts("Individual results may vary.*"), [{ text: "Individual results may vary.*" }]);
+  assert.deepEqual(reviewParts("2 * 3 * 4"), [{ text: "2 * 3 * 4" }]);
+  assert.equal(withoutEmphasis("**Bold**, *italic* and plain.*"), "Bold, italic and plain.*");
+});
+
+test("cards show the words alone, and a bold opening label is still recognised as the product's name", () => {
+  const review = "**Kinto Travel Tumbler** (https://example.com/t). It has *not* leaked once.";
+  assert.equal(withoutLinks(review), "Kinto Travel Tumbler. It has not leaked once.");
+  assert.equal(withoutLeadingName(review, "Travel Tumbler", "Kinto"), "It has *not* leaked once.");
+  assert.equal(withoutLeadingName("**Kinto Travel Tumbler.** It has not leaked once.", "Travel Tumbler", "Kinto"), "It has not leaked once.");
 });

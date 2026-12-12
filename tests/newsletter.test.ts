@@ -185,3 +185,32 @@ test("a special edition is filed with the rest, and two issues on one day stay t
   // The source keeps the issue's own name.
   assert.equal(issues[2].name, "12-Bullet Friday");
 });
+
+test("an export made from the emails' own formatting: emphasis stays in a section, and does not hide the sign-off", () => {
+  const { issues, skipped } = readNewsletter(`## Saturday, 12 December 2026, 9:05 AM WITA — 5-Bullet Friday — A tumbler
+
+- **From:** Mira Santoso <mira@example.com>
+
+Hi all,
+
+-----
+Tumbler I'm using
+-----
+
+**Kinto Travel Tumbler** (https://example.com/tumbler). It has not leaked once, and I carry it *everywhere*.
+
+***And, as always, please give me feedback.***
+
+**Have a wonderful weekend, all.**
+
+*Mira*
+
+**P.S.** The kiln sale is on (https://example.com/sale).
+`);
+  assert.deepEqual(skipped, []);
+  assert.deepEqual(issues[0].sections, [
+    { heading: "Introduction", body: "Hi all,", product: false },
+    { heading: "Tumbler I'm using", body: "**Kinto Travel Tumbler** (https://example.com/tumbler). It has not leaked once, and I carry it *everywhere*.", product: true },
+    { heading: "P.S.", body: "**P.S.** The kiln sale is on (https://example.com/sale).", product: false },
+  ]);
+});
