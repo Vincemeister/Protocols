@@ -63,6 +63,8 @@
 .gallery-arrow:disabled { opacity: var(--opacity-disabled); cursor: default; }
 .gallery-prev { left: var(--space-3); }
 .gallery-next { right: var(--space-3); }
+/* The same gallery on a product card: no strip, arrows only while pointed at (desktop). */
+.card-gallery .gallery-track:focus-visible { box-shadow: none; }
 .gallery-strip { display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-4) 0; overflow-x: auto; scrollbar-width: none; }
 .gallery-strip::-webkit-scrollbar { display: none; }
 .gallery-strip button { position: relative; flex: none; width: 56px; height: 56px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-none); background: var(--surface-sunken); overflow: hidden; cursor: pointer; }
@@ -94,6 +96,9 @@
   .app-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-6) 0 var(--space-12); }
   .list-intro, .product-body, .owner-bar { padding-left: 0; padding-right: 0; }
   .gallery-arrow { display: inline-flex; }
+  .card-gallery .gallery-arrow { opacity: 0; }
+  .card-gallery:hover .gallery-arrow, .card-gallery:focus-within .gallery-arrow { opacity: 1; }
+  .card-gallery:hover .gallery-arrow:disabled { opacity: var(--opacity-disabled); }
   .gallery-strip { padding-left: 0; padding-right: 0; }
 }
 @media (min-width: 1200px) {
