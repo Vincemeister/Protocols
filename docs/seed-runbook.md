@@ -99,7 +99,7 @@ The queue is a screen: **`/admin/curation`**, for whoever is in `private.admins`
 insert into private.admins (profile_id) select id from public.profiles where username = '…';
 ```
 
-**Whole passages.** Each curated profile has a switch at the top of the queue, "Show the whole passage" (`seed_set_whole_passage`). With it on, the review field starts as the candidate's `raw_excerpt` and approving publishes that; "Approve all" approves everything waiting in one tap. On the Published tab, "Use the whole passage for all" lengthens every published review at once and "Use the short quote for all" puts back the quotes the extraction proposed (kept in `candidates.short_quote`). So `raw_excerpt` is what a visitor may end up reading. It must be in the source's `raw_text`, or it is refused and the short quote stays. A session does not type whole sections of someone's newsletter into it: the passages come from the export, stored on the Sources tab.
+**Whole passages (since `20261213010000_always_whole_passage.sql`).** There is no switch and nothing to press. Approving publishes the candidate's `raw_excerpt` (its section, up to `deal_from`), or the short quote when no stored section holds it; the review field on the screen can still shorten it. Storing an issue on the Sources tab brings every review published from it up to date. So `raw_excerpt` is what a visitor reads. A session does not type whole sections of someone's newsletter into it: the passages come from the export, stored on the Sources tab.
 
 By SQL, when a session does it on his word (`approve_candidate` is the function the screen calls underneath):
 

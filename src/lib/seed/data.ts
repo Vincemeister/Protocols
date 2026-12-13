@@ -54,10 +54,12 @@ export interface PublishedReview {
   url?: string; pictures: number;
   /** Whether the brand chip has a logo. */
   logo: boolean;
+  /** Whether a stored section of its source holds the review. */
+  matched: boolean;
 }
 interface PublishedRow {
   product_id: string; username: string; display_name: string; list_name: string; product_name: string; brand: string | null;
-  review: string; passage: string | null; source_title: string | null; source_url: string | null; source_published_at: string | null;
+  review: string; passage: string | null; source_title: string | null; source_url: string | null; source_published_at: string | null; matched: boolean | null;
 }
 const day = (at: string | null) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : undefined);
 
@@ -77,6 +79,7 @@ export async function getPublished(db: SupabaseClient): Promise<PublishedReview[
     source: { title: r.source_title ?? "", url: r.source_url ?? undefined, date: day(r.source_published_at) },
     url: own.get(r.product_id)?.source_url ?? undefined, pictures: own.get(r.product_id)?.image_urls?.length ?? 0,
     logo: Boolean(own.get(r.product_id)?.brand_logo_url),
+    matched: r.matched === true,
   }));
 }
 

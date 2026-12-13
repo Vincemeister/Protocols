@@ -2,73 +2,31 @@
 
 import { useActionState, useRef, useState, useTransition } from "react";
 import { SourceLine } from "@/components/public/SourceLine";
-import { Alert, Badge, BrandChip, EmptyState, Select, Tabs, TextArea, TextField, Toast, Toggle } from "@/components/ui";
+import { Alert, Badge, BrandChip, EmptyState, Select, Tabs, TextArea, TextField } from "@/components/ui";
 import { MAX_REVIEW } from "@/lib/creator/limits";
 import type { CurationState } from "@/lib/seed/actions";
-import type { CuratedProfile, CurationList, PublishedReview, QueuedCandidate } from "@/lib/seed/data";
+import type { CurationList, PublishedReview, QueuedCandidate } from "@/lib/seed/data";
 import "./curation.css";
 
 type Act = (state: CurationState, form: FormData) => Promise<CurationState>;
-type SaveSetting = (profile: string, whole: boolean) => Promise<CurationState>;
-
-/**
- * The setting each curated profile carries: reviews show the whole passage.
- * With it on, the review field of every waiting candidate starts as the whole
- * stored passage instead of the short quote, so approving publishes all of it
- * with no copying by hand. A Toggle saves by itself (design system: "never
- * needs a Save button").
- */
-function PassageSettings({ profiles, save, onChange }: { profiles: CuratedProfile[]; save: SaveSetting; onChange: (profile: string, whole: boolean) => void }) {
-  // One answer at a time; `stamp` gives each its own Toast so a second change shows again.
-  const [answer, setAnswer] = useState<{ state: CurationState; stamp: number }>({ state: null, stamp: 0 });
-  const [, startTransition] = useTransition();
-  if (!profiles.length) return null;
-  return (
-    <div className="curation-settings">
-      {profiles.map((p) => (
-        <Toggle
-          key={p.id}
-          label={profiles.length > 1 ? `Show the whole passage for @${p.username}` : "Show the whole passage"}
-          help="Approving publishes everything stored from the source about a product, not only the short quote."
-          checked={p.wholePassage}
-          onChange={(whole) => {
-            onChange(p.id, whole);
-            // A Server Action called as a plain function; the transition keeps the screen usable while it runs.
-            startTransition(async () => {
-              const state = await save(p.id, whole);
-              setAnswer((last) => ({ state, stamp: last.stamp + 1 }));
-            });
-          }}
-        />
-      ))}
-      {answer.state?.error ? <Alert tone="danger" message={answer.state.error} /> : null}
-      {answer.state?.done ? <div className="app-toast"><Toast key={answer.stamp} tone="success" message={answer.state.done} /></div> : null}
-    </div>
-  );
-}
-
 /**
  * C18 Curation queue: what the seed pipeline proposes for a curated profile,
  * one candidate at a time. Each is the creator's own words from a named
  * source; approving publishes it as that product's review, rejecting drops it.
  * Nothing reaches a profile any other way.
  *
- * The review is a field: it starts as the short quote the extraction chose,
- * and whoever approves decides how much of the passage below it to show. The
- * database refuses anything that is not the source's own words.
+ * The review is a field: it starts as the creator's whole passage about the
+ * product (the short quote the extraction chose, where no stored section holds
+ * it) and can be shortened before approving. The database refuses anything
+ * that is not the source's own words.
  *
  * Built from the system's components on the form-page template (no artboard;
  * the inventory lists it as v2). `approve` and `reject` are Server Actions;
  * `suggested` is the list each candidate most likely belongs in.
  */
-export function CurationQueue({ candidates, lists, suggested, approve, reject, profiles = [], saveSetting }: {
+export function CurationQueue({ candidates, lists, suggested, approve, reject }: {
   candidates: QueuedCandidate[]; lists: CurationList[]; suggested: Record<string, string | undefined>; approve: Act; reject: Act;
-  profiles?: CuratedProfile[]; saveSetting?: SaveSetting;
 }) {
-  // The switch shows its effect at once: what was just chosen here, over what the server last sent.
-  const [chosen, setChosen] = useState<Record<string, boolean>>({});
-  const whole = (profileId: string) => chosen[profileId] ?? profiles.find((p) => p.id === profileId)?.wholePassage ?? false;
-
   // Approve all: every candidate's own form is sent in turn, exactly as its Approve button would send it
   // (the review as it stands in the field, the list chosen), so each still gets its pictures.
   const forms = useRef<HTMLDivElement>(null);
@@ -90,11 +48,6 @@ export function CurationQueue({ candidates, lists, suggested, approve, reject, p
 
   return (
     <div className="curation">
-      {saveSetting && profiles.length ? (
-        <div className="curation-bar">
-          <PassageSettings profiles={profiles} save={saveSetting} onChange={(profile, on) => setChosen((c) => ({ ...c, [profile]: on }))} />
-        </div>
-      ) : null}
       {candidates.length > 1 || run ? (
         <div className="curation-bar">
           {candidates.length > 1 ? (
@@ -114,7 +67,7 @@ export function CurationQueue({ candidates, lists, suggested, approve, reject, p
       {candidates.length ? (
         <div ref={forms}>
           {candidates.map((c) => (
-            <Candidate key={c.id} candidate={c} whole={whole(c.profileId)} locked={running} lists={lists.filter((l) => l.profileId === c.profileId)} suggested={suggested[c.id]} approve={approve} reject={reject} />
+            <Candidate key={c.id} candidate={c} locked={running} lists={lists.filter((l) => l.profileId === c.profileId)} suggested={suggested[c.id]} approve={approve} reject={reject} />
           ))}
         </div>
       ) : (
@@ -124,7 +77,7 @@ export function CurationQueue({ candidates, lists, suggested, approve, reject, p
   );
 }
 
-function Candidate({ candidate: c, whole, locked, lists, suggested, approve, reject }: { candidate: QueuedCandidate; whole: boolean; locked: boolean; lists: CurationList[]; suggested?: string; approve: Act; reject: Act }) {
+function Candidate({ candidate: c, locked, lists, suggested, approve, reject }: { candidate: QueuedCandidate; locked: boolean; lists: CurationList[]; suggested?: string; approve: Act; reject: Act }) {
   // useActionState runs a Server Action from a form and gives back its answer and whether it is still running.
   const [approved, approveAction, approving] = useActionState(approve, null);
   const [rejected, rejectAction, rejecting] = useActionState(reject, null);
@@ -151,9 +104,8 @@ function Candidate({ candidate: c, whole, locked, lists, suggested, approve, rej
         <form className="curation-form" data-name={c.name}>
           <input type="hidden" name="candidate" value={c.id} />
           <input type="hidden" name="url" value={c.url ?? ""} />
-          {/* With the profile's setting on, the field starts as the whole passage; it can still be shortened here. */}
-          <TextArea id={`review-${c.id}`} name="review" label="Review" value={whole && c.passage ? c.passage : c.quote} rows={whole && c.passage ? 8 : 5} maxLength={MAX_REVIEW} />
-          <Passage text={c.passage} />
+          {/* The field starts as the whole passage; it can still be shortened here. */}
+          <TextArea id={`review-${c.id}`} name="review" label="Review" value={c.passage ?? c.quote} rows={c.passage ? 8 : 5} maxLength={MAX_REVIEW} />
           <div className="curation-choose">
             <Select id={`list-${c.id}`} name="list" label="List" value={suggested} options={lists.map((l) => ({ value: l.id, label: l.name }))} />
             <div className="curation-actions">
@@ -170,7 +122,7 @@ function Candidate({ candidate: c, whole, locked, lists, suggested, approve, rej
 }
 
 
-/** The passage a review is taken from, for copying more of it into the review. Never shown publicly. */
+/** The passage a shortened review is taken from, for copying more of it back in. Never shown publicly. */
 function Passage({ text }: { text?: string }) {
   if (!text) return null;
   return (
@@ -196,11 +148,11 @@ export function CurationTabs({ selected, waiting, published }: { selected: "wait
 }
 
 /**
- * Reviews the pipeline has already published, each editable the same way:
- * the review as a field, the passage it comes from underneath.
+ * Reviews the pipeline has already published, each editable the same way.
+ * A review is its whole passage unless it was shortened here; then the
+ * passage shows underneath. One that no stored source holds says so.
  */
-export function PublishedReviews({ reviews, save, applyAll, fetchPictures, fetchLogo, fillLogos, refetchAll }: { reviews: PublishedReview[]; save: Act; applyAll?: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act; refetchAll?: Act }) {
-  const [applied, applyAction, applying] = useActionState(applyAll ?? (async () => null), null);
+export function PublishedReviews({ reviews, save, fetchPictures, fetchLogo, fillLogos, refetchAll }: { reviews: PublishedReview[]; save: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act; refetchAll?: Act }) {
   const [filled, fillAction, filling] = useActionState(fillLogos ?? (async () => null), null);
   const [refetched, refetchAction, refetching] = useActionState(refetchAll ?? (async () => null), null);
   const needLogo = reviews.filter(wantsLogo).length;
@@ -209,15 +161,8 @@ export function PublishedReviews({ reviews, save, applyAll, fetchPictures, fetch
   }
   return (
     <div className="curation">
-      {applyAll ? (
+      {(fillLogos && needLogo) || filled || refetchAll ? (
         <div className="curation-bar">
-          {/* One form, two buttons: the button pressed travels with the form as `show`. */}
-          <form className="curation-actions" action={applyAction}>
-            <button className="fv-btn fv-btn-tertiary" type="submit" name="show" value="whole" disabled={applying}>{applying ? "Changing reviews" : "Use the whole passage for all"}</button>
-            <button className="fv-btn fv-btn-link" type="submit" name="show" value="short" disabled={applying}>Use the short quote for all</button>
-          </form>
-          {applied?.error ? <Alert tone="danger" message={applied.error} /> : null}
-          {applied?.done ? <Alert tone="success" message={applied.done} /> : null}
           {fillLogos && needLogo ? (
             <form className="curation-actions" action={fillAction}>
               <button className="fv-btn fv-btn-tertiary" type="submit" disabled={filling}>{filling ? "Looking for logos" : `Fill ${needLogo} missing ${needLogo === 1 ? "logo" : "logos"}`}</button>
@@ -251,12 +196,13 @@ function Published({ review: r, save, fetchPictures, fetchLogo }: { review: Publ
         {r.brand ? <BrandChip name={r.brand} /> : null}
       </div>
       <SourceLine source={r.source} />
+      {r.matched ? null : <div className="curation-facts caption"><Badge label="No source matched" tone="warning" /><span>Kept as it is until its issue is stored on Sources.</span></div>}
       {state?.error ? <Alert tone="danger" message={state.error} /> : null}
       {state?.done ? <Alert tone="success" message={state.done} /> : null}
       <form className="curation-form" action={saveAction}>
         <input type="hidden" name="product" value={r.productId} />
         <TextArea id={`review-${r.productId}`} name="review" label="Review" value={r.review} rows={5} maxLength={MAX_REVIEW} />
-        <Passage text={r.passage} />
+        {r.passage && r.passage.trim() !== r.review.trim() ? <Passage text={r.passage} /> : null}
         <div className="curation-actions">
           <button className="fv-btn fv-btn-tertiary" type="submit" disabled={saving}>{saving ? "Saving" : "Save review"}</button>
         </div>

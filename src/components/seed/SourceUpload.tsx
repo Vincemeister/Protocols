@@ -11,7 +11,7 @@ import "./curation.css";
 const BATCH = 10;
 
 interface ChosenFile { name: string; issues: number; sections: number }
-interface Outcome { stored: number; sections: number; passages: number; kept: string[] }
+interface Outcome { stored: number; sections: number; reviews: number; kept: string[] }
 
 /**
  * C18, third tab: sources. An admin chooses the Markdown files of a
@@ -55,7 +55,7 @@ export function SourceUpload({ profiles, stored, store, finish }: {
     if (!profile || !issues.length) return;
     setProgress(0);
     startRun(async () => {
-      const result: Outcome = { stored: 0, sections: 0, passages: 0, kept: [] };
+      const result: Outcome = { stored: 0, sections: 0, reviews: 0, kept: [] };
       for (let at = 0; at < issues.length; at += BATCH) {
         const batch = issues.slice(at, at + BATCH);
         const answers = await store(profile, batch).catch(() => [] as IssueAnswer[]);
@@ -64,7 +64,7 @@ export function SourceUpload({ profiles, stored, store, finish }: {
           if (answer?.stored) {
             result.stored += 1;
             result.sections += answer.sections ?? 0;
-            result.passages += answer.passages ?? 0;
+            result.reviews += answer.reviews ?? 0;
           } else {
             result.kept.push(`${issue.externalId}: ${answer?.reason ?? "it could not be saved"}`);
           }
@@ -88,7 +88,7 @@ export function SourceUpload({ profiles, stored, store, finish }: {
           <h2 className="heading-6">Add issues from a file</h2>
         </div>
         <p className="body-sm curation-note">
-          Choose the Markdown files of an export, one or several. Each issue is stored whole and kept private. Products already found in an issue get their whole section as the passage.
+          Choose the Markdown files of an export, one or several. Each issue is stored whole and kept private. Reviews already published from an issue are brought up to date with it.
         </p>
         {profiles.length > 1 ? (
           <Select id="source-profile" label="Creator" value={profile} onChange={setProfile} options={profiles.map((p) => ({ value: p.id, label: `${p.creator} (@${p.username})` }))} />
@@ -112,7 +112,7 @@ export function SourceUpload({ profiles, stored, store, finish }: {
         {outcome?.stored ? (
           <Alert
             tone="success"
-            message={`Stored ${count(outcome.stored, "issue", "issues")} with ${count(outcome.sections, "section", "sections")}.${outcome.passages ? ` ${count(outcome.passages, "product now has", "products now have")} the whole section as ${outcome.passages === 1 ? "its" : "their"} passage. To show it, open Published and use the whole passage for all.` : ""}`}
+            message={`Stored ${count(outcome.stored, "issue", "issues")} with ${count(outcome.sections, "section", "sections")}.${outcome.reviews ? ` ${count(outcome.reviews, "published review was", "published reviews were")} brought up to date.` : ""}`}
           />
         ) : null}
         {outcome?.kept.length ? <Alert tone="warning" message={`${count(outcome.kept.length, "issue", "issues")} left as ${outcome.kept.length === 1 ? "it was" : "they were"}: ${outcome.kept.slice(0, 8).join(" · ")}${outcome.kept.length > 8 ? " …" : ""}`} /> : null}

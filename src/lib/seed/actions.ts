@@ -197,43 +197,10 @@ export async function saveReview(_: CurationState, form: FormData): Promise<Cura
   return { done: "Saved." };
 }
 
-/**
- * The per-profile setting: reviews show the whole passage. Called straight
- * from the switch (a Server Action is an ordinary async function to the client).
- */
-export async function setWholePassage(profile: string, whole: boolean): Promise<CurationState> {
-  const me = await requireCreator();
-  if (!isId(profile)) return { error: "That profile is no longer there." };
-  const { error } = await me.db.rpc("seed_set_whole_passage", { profile, whole });
-  if (error) return { error: "We couldn't save that. Try again." };
-  revalidatePath("/admin/curation");
-  revalidatePath("/admin/curation/published");
-  return { done: whole ? "New approvals publish the whole passage." : "New approvals publish the short quote." };
-}
-
-/**
- * Every published review at once: the whole passage it was taken from, or
- * back to the short quote. The database does the copying, from what it
- * already holds; a review with nothing to switch to is left alone.
- */
-export async function applyPassages(_: CurationState, form: FormData): Promise<CurationState> {
-  const me = await requireCreator();
-  const whole = form.get("show") !== "short";
-  const { data, error } = await me.db.rpc("seed_use_passages", { whole });
-  if (error) return { error: "We couldn't change the reviews. Try again." };
-  const { changed = 0, skipped = 0 } = ((data ?? []) as { changed: number; skipped: number }[])[0] ?? {};
-  updateTag(PUBLIC_DATA);
-  revalidatePath("/admin/curation/published");
-  const what = whole ? "the whole passage" : "the short quote";
-  const count = (n: number) => `${n} ${n === 1 ? "review" : "reviews"}`;
-  if (!changed) return { done: skipped ? `Nothing changed. ${count(skipped)} had nothing to switch to.` : `Every review already shows ${what}.` };
-  return { done: `${count(changed)} now ${changed === 1 ? "shows" : "show"} ${what}.${skipped ? ` ${count(skipped)} left as ${skipped === 1 ? "it was" : "they were"}.` : ""}` };
-}
-
 /** One issue as the newsletter reader hands it over (src/lib/seed/newsletter.ts). */
 export interface IssueUpload { name: string; externalId: string; published: string; sections: { heading: string; body: string; product: boolean }[] }
 /** What became of one issue: stored (with how many sections, and how many products got their whole section), or why not. */
-export interface IssueAnswer { externalId: string; stored: boolean; sections?: number; passages?: number; reason?: string }
+export interface IssueAnswer { externalId: string; stored: boolean; sections?: number; passages?: number; reviews?: number; reason?: string }
 
 /** The most text one issue may carry; a newsletter is a few thousand characters. */
 const MAX_ISSUE = 400_000;
@@ -261,17 +228,18 @@ export async function importIssues(profile: string, issues: IssueUpload[]): Prom
     const { data, error } = await me.db.rpc("seed_import_source", {
       profile, source_kind: "newsletter", source_title: String(issue.name ?? "").slice(0, 200), external: externalId, published: issue.published, sections,
     });
-    const answer = (data ?? {}) as { stored?: boolean; sections?: number; passages?: number; reason?: string };
+    const answer = (data ?? {}) as { stored?: boolean; sections?: number; passages?: number; reviews?: number; reason?: string };
     answers.push(error
       ? { externalId, stored: false, reason: /not allowed/.test(error.message) ? "not allowed" : "it could not be saved" }
-      : { externalId, stored: answer.stored === true, sections: answer.sections, passages: answer.passages, reason: answer.reason });
+      : { externalId, stored: answer.stored === true, sections: answer.sections, passages: answer.passages, reviews: answer.reviews, reason: answer.reason });
   }
   return answers;
 }
 
-/** After an upload: the curation screens read the new passages on their next visit. */
+/** After an upload: published reviews may have changed, so the public pages and the curation screens read afresh. */
 export async function finishImport(): Promise<void> {
   await requireCreator();
+  updateTag(PUBLIC_DATA);
   revalidatePath("/admin/curation");
   revalidatePath("/admin/curation/published");
   revalidatePath("/admin/curation/sources");
