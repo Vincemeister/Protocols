@@ -257,7 +257,7 @@ test("the curation queue: only an admin sees it, approves from it, and gives the
   assert.equal((await one<{ reviewed_by: string }>(`select reviewed_by from candidates where id = $1`, [pending]))?.reviewed_by, "vini");
 });
 
-test("whole passages: a setting per curated profile, applied at approval and to everything published, and undone again", async () => {
+test("whole passages: approving publishes the passage whatever the old setting says; the old switches still work", async () => {
   // Invented words, in two paragraphs, as a newsletter section would be stored.
   const KETTLE = "Tool I’m using — the Stagg kettle. It pours as slowly as I want it to.\n\nI have had it for two years. It has never leaked, and the handle stays cool.";
   const SHORT = "It pours as slowly as I want it to.";
@@ -292,12 +292,12 @@ test("whole passages: a setting per curated profile, applied at approval and to 
   await as(null, () => fails(`select * from seed_profiles()`, [], /permission denied/));
 
   await as(vini, async () => {
-    // Off to begin with: approving publishes the short quote.
+    // The old setting is off to begin with, and no longer matters: approving publishes the passage.
     assert.deepEqual((await db.query(`select username, whole_passage from seed_profiles()`)).rows, [{ username: "tim.ferriss", whole_passage: false }]);
     const firstProduct = await approve(first);
-    assert.equal(await review(firstProduct), SHORT);
+    assert.equal(await review(firstProduct), KETTLE);
 
-    // On: approving publishes the passage. Only for profiles the pipeline publishes to.
+    // The setting itself can still be stored, only for profiles the pipeline publishes to.
     await db.query(`select seed_set_whole_passage($1, true)`, [tim]);
     await fails(`select seed_set_whole_passage($1, true)`, [claimed], /publishes to/);
     assert.equal((await one<{ whole_passage: boolean }>(`select whole_passage from seed_profiles()`))?.whole_passage, true);
@@ -316,7 +316,7 @@ test("whole passages: a setting per curated profile, applied at approval and to 
 
     // Everything published, at once: the passage where there is a true one, the rest left alone.
     const up = (await one<{ changed: number; skipped: number }>(`select * from seed_use_passages(true)`))!;
-    assert.ok(up.changed >= 2 && up.skipped >= 2);
+    assert.ok(up.changed >= 1 && up.skipped >= 2);
     assert.equal(await review(firstProduct), KETTLE);
     assert.equal(await review(editedProduct), KETTLE);
     assert.equal(await review(bareProduct), "It has never leaked, and the handle stays cool.");
@@ -359,7 +359,7 @@ test("sources read by the app: an issue is stored with its whole sections, and p
     await fails(`select seed_import_source($1, 'newsletter', '5-Bullet Friday', 'x', null, '[]'::jsonb)`, [tim], /at least one section/);
 
     // A new issue: stored whole, its sections in order.
-    assert.deepEqual((await load("5bf-2026-11-28", fresh))!.answer, { stored: true, sections: 2, passages: 0 });
+    assert.deepEqual((await load("5bf-2026-11-28", fresh))!.answer, { stored: true, sections: 2, passages: 0, reviews: 0 });
 
     // An issue already stored, with candidates taken from it. A file without their words changes nothing…
     const without = JSON.stringify([{ heading: "Tool I’m using", body: "The Stagg kettle. It is fine.", product: true }]);
@@ -436,6 +436,50 @@ test("a sponsor's passage ends where the deal starts; the rest stays word for wo
   await fails(`update candidates set deal_from = 'Head over to Kilnworks' where id = $1`, [later], /start of the deal/);
   // What the cut leaves is one stretch of the source, so it passes as a review.
   await db.query(`update candidates set quote = raw_excerpt where id = $1`, [cut]);
+});
+
+test("storing an issue brings its published reviews up to date: a fuller copy replaces a poorer one, a shortened review is left alone", async () => {
+  const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
+  // Invented words. The first copy of the issue lost what followed a "<"; the second has it, with emphasis and a deal at the end.
+  const POOR = "Loop Quiet earplugs. I wear them on every flight. They cost and they are worth it.";
+  const FULL = "**Loop Quiet earplugs** (https://example.com/loop). I wear them on *every* flight. They cost <$40 and they are worth it.";
+  const DEAL = "Use code MIRA for 15% off through Friday.";
+  const store = (body: string) => as(vini, async () => (await one<{ a: { stored: boolean; reviews?: number } }>(
+    `select seed_import_source($1, 'newsletter', '5-Bullet Friday', '5bf-2027-01-08', '2027-01-08T01:00:00Z', $2::jsonb) as a`,
+    [tim, JSON.stringify([{ heading: "What I’m wearing", body, product: true }, { heading: "Quote I’m pondering", body: "Slow is smooth.", product: false }])],
+  ))!.a);
+  await store(POOR);
+  const source = (await one<{ id: string }>(`select id from sources where external_id = '5bf-2027-01-08'`))!.id;
+  const row = { source_id: source, brand: "Loop", item_kind: "physical" };
+  const followed = (await candidate("I wear them on every flight.", { ...row, product_name: "Quiet earplugs" })).rows[0].id;
+  const shortened = (await candidate("I wear them on every flight.", { ...row, product_name: "Quiet earplugs (shortened)" })).rows[0].id;
+  const review = async (product: string) => (await one<{ review: string; matched: boolean }>(`select review, matched from seed_published() where product_id = $1`, [product]))!;
+  const [a, b] = await as(vini, async () => {
+    const a = (await one<{ id: string }>(`select seed_approve($1, $2) as id`, [followed, books]))!.id;
+    const b = (await one<{ id: string }>(`select seed_approve($1, $2, null, $3) as id`, [shortened, books, "I wear them on every flight."]))!.id;
+    return [a, b];
+  });
+  await as(vini, async () => {
+    assert.deepEqual(await review(a), { review: POOR, matched: true });
+    assert.equal((await review(b)).review, "I wear them on every flight.");
+  });
+
+  // The fuller copy: the poorer review's words are not all in it, and it is stored all the same, because the short quote places it.
+  const answer = await store(FULL + " " + DEAL);
+  assert.equal(answer.stored, true);
+  assert.equal(answer.reviews, 1);
+  await as(vini, async () => {
+    assert.equal((await review(a)).review, FULL + " " + DEAL);
+    assert.equal((await review(b)).review, "I wear them on every flight.");
+  });
+  // Naming where the deal starts and storing again: the review follows, without the offer.
+  await db.query(`update candidates set deal_from = 'Use code MIRA' where id = $1`, [followed]);
+  assert.equal((await store(FULL + " " + DEAL)).reviews, 1);
+  await as(vini, async () => assert.equal((await review(a)).review, FULL));
+  // Stored once more, nothing changes; a copy without the quoted words is refused and leaves everything as it was.
+  assert.equal((await store(FULL + " " + DEAL)).reviews, 0);
+  assert.equal((await store("Something else entirely.")).stored, false);
+  await as(vini, async () => assert.equal((await review(a)).review, FULL));
 });
 
 test("links: a quote may leave an address out, but may not show one its source does not show there", async () => {
