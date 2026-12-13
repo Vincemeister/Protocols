@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { APP_NAME } from "@/lib/config";
+import { productViewInitScript } from "@/lib/product-view";
 import { themeInitScript } from "@/lib/theme";
 import "@/styles/tokens.css";
 import "../../design-system/components/bundle.css";
@@ -37,11 +38,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // The inline script sets data-theme before paint, so the attribute
+    // The inline script sets data-theme (and data-products) before paint, so the attribute
     // differs from what the server sent: suppressHydrationWarning covers it.
     <html lang="en" className={outfit.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + productViewInitScript }} />
       </head>
       <body>{children}</body>
     </html>

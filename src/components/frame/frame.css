@@ -34,6 +34,17 @@
 .fv-icon-btn[aria-pressed="true"] { color: var(--ink); }
 .fv-icon-btn[aria-pressed="true"] .fv-icon, .fv-btn.is-on .fv-icon { fill: currentColor; }
 
+/* Products as cards or as a compact grid (ProductViews): both are in the page,
+   the attribute set from the visitor's choice shows one. */
+.view-switch { display: flex; justify-content: flex-end; gap: var(--space-3); padding: var(--space-2) var(--space-4) 0; }
+.view-switch .fv-icon-btn[aria-pressed="true"] .fv-icon { fill: none; }
+:root:not([data-products="grid"]) .product-grid, :root[data-products="grid"] .product-rows { display: none; }
+.product-grid.app-grid { padding-top: var(--space-2); }
+.product-tile { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; color: var(--ink); text-decoration: none; }
+.product-tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.product-tile:hover .product-tile-name { color: var(--accent); }
+.product-tile:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
 /* The creator's own controls on a public page of theirs (add, edit). */
 .owner-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
 
@@ -94,6 +105,8 @@
   .app-column .fv-topbar { padding: 0; margin: 0 calc(var(--space-3) * -1); border-bottom: 0; }
   .app-pad { padding: var(--space-6) 0; }
   .app-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-6) 0 var(--space-12); }
+  .view-switch { padding: var(--space-4) 0 0; }
+  .product-grid.app-grid { padding-top: var(--space-3); }
   .list-intro, .product-body, .owner-bar { padding-left: 0; padding-right: 0; }
   .gallery-arrow { display: inline-flex; }
   .card-gallery .gallery-arrow { opacity: 0; }
