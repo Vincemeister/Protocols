@@ -4,6 +4,7 @@ import { Icon, ProductCard } from "@/components/ui";
 import type { PublicProduct, PublicProfile } from "@/lib/data/public";
 import { ordinal } from "@/lib/format";
 import { withoutLeadingName, withoutLinks } from "@/lib/review-text";
+import { CardGallery } from "./CardGallery";
 import { SeenCode } from "./SeenCode";
 import { SourceLine } from "./SourceLine";
 
@@ -50,6 +51,7 @@ export function ProductFeed({ products, profile, as, numbered }: { products: Pub
           codeSlot={p.code ? <SeenCode code={p.code} /> : undefined}
           href={p.href}
           imageRatio="4 / 3"
+          media={p.images.length > 1 ? <CardGallery images={p.images} name={p.name} href={p.href} ratio="4 / 3" /> : undefined}
           actions={<ProductActions product={p} />}
         />
       ))}

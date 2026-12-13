@@ -31,10 +31,12 @@ export interface ProductCardProps {
   reviewNote?: ReactNode;
   /** Replaces the plain code frame, for a code that says more about itself (sponsor, last seen). */
   codeSlot?: ReactNode;
+  /** Replaces the single picture, for a product with several: the public pages pass a swipeable gallery (`CardGallery`). */
+  media?: ReactNode;
 }
 
 export function ProductCard({
-  creator, listName, product, review, code, codeLabel, likes, comments, number, href, imageRatio, actions, reviewNote, codeSlot,
+  creator, listName, product, review, code, codeLabel, likes, comments, number, href, imageRatio, actions, reviewNote, codeSlot, media,
 }: ProductCardProps) {
   const image = product.image ? <img src={product.image} alt={product.name || ""} /> : <Icon name="image" size="lg" />;
   const frameStyle = imageRatio ? { aspectRatio: imageRatio } : undefined;
@@ -54,11 +56,11 @@ export function ProductCard({
         )}
         {product.brand ? <BrandChip name={product.brand} logo={product.brandLogo} /> : null}
       </div>
-      {href ? (
+      {media ?? (href ? (
         <Link className="fv-product-image" href={href} aria-label={product.name} style={frameStyle}>{image}</Link>
       ) : (
         <div className="fv-product-image" style={frameStyle}>{image}</div>
-      )}
+      ))}
       <h3 className="fv-product-title">
         {href ? <Link href={href} style={{ color: "inherit", textDecoration: "none" }}>{product.name}</Link> : product.name}
       </h3>

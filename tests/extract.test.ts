@@ -16,7 +16,8 @@ test("JSON-LD product wins over tags", () => {
   const p = extractProduct(html, "https://www.peakdesign.com/products/everyday-sling?utm_source=x");
   assert.deepEqual(p, {
     name: "Everyday Sling 6L", brand: "Peak Design",
-    images: ["https://cdn.peak.com/a.jpg", "https://cdn.peak.com/b.jpg", "https://cdn.peak.com/og.jpg?v=1"],
+    // The sharing picture is left out when the product data names its own pictures.
+    images: ["https://cdn.peak.com/a.jpg", "https://cdn.peak.com/b.jpg"],
     url: "https://www.peakdesign.com/products/everyday-sling", domain: "peakdesign.com",
   });
 });
@@ -62,8 +63,28 @@ test("Shopify JSON", () => {
   assert.equal(shopifyJsonUrl("https://www.peakdesign.com/collections/bags/products/everyday-sling?variant=1"), "https://www.peakdesign.com/products/everyday-sling.js");
   assert.equal(shopifyJsonUrl("https://example.com/about"), null);
   const p = fromShopifyJson(JSON.stringify({ title: "Everyday Sling", vendor: "Peak Design", featured_image: "//cdn.shopify.com/s/a.jpg", images: ["//cdn.shopify.com/s/a.jpg", "//cdn.shopify.com/s/b.jpg"] }), "https://www.peakdesign.com/products/everyday-sling?variant=1");
-  assert.deepEqual(p, { name: "Everyday Sling", brand: "Peak Design", images: ["https://cdn.shopify.com/s/a.jpg", "https://cdn.shopify.com/s/b.jpg"], url: "https://www.peakdesign.com/products/everyday-sling", domain: "peakdesign.com" });
+  assert.deepEqual(p, { name: "Everyday Sling", brand: "Peak Design", images: ["https://cdn.shopify.com/s/a.jpg?width=1600", "https://cdn.shopify.com/s/b.jpg?width=1600"], url: "https://www.peakdesign.com/products/everyday-sling", domain: "peakdesign.com" });
   assert.equal(fromShopifyJson("<html>", "https://x.com/products/y"), null);
+});
+
+test("Shop galleries: WooCommerce and Shopify theme JSON, at their large size", () => {
+  const woo = `<title>Brodo Starter Box – Brodo</title><meta property="og:image" content="https://brodo.com/wp-content/uploads/2024/01/social-banner.jpg">
+  <div class="woocommerce-product-gallery__image"><a href="#"><img src="https://brodo.com/wp-content/uploads/2024/01/box-300x300.jpg" data-large_image="https://brodo.com/wp-content/uploads/2024/01/box.jpg"></a></div>
+  <div class="woocommerce-product-gallery__image"><img src="https://brodo.com/wp-content/uploads/2024/01/cup-300x300.jpg" data-large_image="https://brodo.com/wp-content/uploads/2024/01/cup-1024x1024.jpg"></div>`;
+  assert.deepEqual(extractProduct(woo, "https://www.brodo.com/product/brodo-starter-box/")?.images, [
+    "https://brodo.com/wp-content/uploads/2024/01/box.jpg", "https://brodo.com/wp-content/uploads/2024/01/cup.jpg",
+  ]);
+  const shop = `<title>Soy Sauce</title><meta property="og:image" content="https://shop.momofuku.com/cdn/shop/files/share.jpg">
+  <script type="application/ld+json">{"@type":"Product","name":"Soy Sauce","image":"https://shop.momofuku.com/cdn/shop/files/bottle_600x.png?v=1"}</script>
+  <script type="application/json" data-product-json>{"media":[{"media_type":"image","src":"//shop.momofuku.com/cdn/shop/files/bottle.png?v=1"},{"media_type":"video","src":"//x/v.mp4"},{"media_type":"image","src":"//shop.momofuku.com/cdn/shop/files/pour.jpg"}]}</script>`;
+  assert.deepEqual(extractProduct(shop, "https://shop.momofuku.com/products/soy-sauce")?.images, [
+    "https://shop.momofuku.com/cdn/shop/files/bottle.png?v=1&width=1600", "https://shop.momofuku.com/cdn/shop/files/pour.jpg?width=1600",
+  ]);
+});
+
+test("The sharing picture is still used when it is all a page has", () => {
+  const html = `<title>Thing</title><meta property="og:image" content="https://x.com/og.jpg"><img src="https://x.com/placeholder.png" data-zoom-image="https://x.com/placeholder.png">`;
+  assert.deepEqual(extractProduct(html, "https://x.com/thing")?.images, ["https://x.com/og.jpg"]);
 });
 
 test("App Store", () => {
