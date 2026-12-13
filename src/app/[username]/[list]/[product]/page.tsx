@@ -100,7 +100,8 @@ export default async function ProductPage({ params }: { params: Params }) {
             )}
           </ForViewer>
           <span className="caption app-muted" title={product.addedExact}>
-            Added {product.added}
+            {/* A curated review is dated by the issue or episode it comes from: "added" would be about us, not the creator. */}
+            {product.addedFromSource ? "Recommended" : "Added"} {product.added}
             {product.edited ? ` · edited ${product.edited}` : ""}
           </span>
         </div>
