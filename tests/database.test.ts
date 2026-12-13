@@ -406,6 +406,38 @@ test("emphasis: asterisks are not words; a quote may carry its source's bold and
   await fails(insertCandidate("**Kinto Travel Tumbler** (https://example.com/tumbler). It has not leaked once", source), [], /word for word/);
 });
 
+test("a sponsor's passage ends where the deal starts; the rest stays word for word", async () => {
+  const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
+  // Invented words in the shape of a sponsor's bullet: why, then the offer.
+  const WHY = "**Kilnworks Shelf Set** (https://example.com/shelves). I have fired on these shelves for two years, and not one has warped.\n\nThey are lighter than they look.";
+  const DEAL = "**Go to** Kilnworks.com/Mira (https://example.com/mira) to save 20% with code MIRA. This offer is valid through November 30.*";
+  const sections = JSON.stringify([{ heading: "Sponsor", body: WHY + " " + DEAL, product: true }]);
+  const store = () => as(vini, () => db.query(
+    `select seed_import_source($1, 'newsletter', '5-Bullet Friday', '5bf-2026-12-25', '2026-12-25T01:00:00Z', $2::jsonb)`, [tim, sections]));
+  await store();
+  const source = (await one<{ id: string }>(`select id from sources where external_id = '5bf-2026-12-25'`))!.id;
+  const passage = async (id: string) => (await one<{ raw_excerpt: string }>(`select raw_excerpt from candidates where id = $1`, [id]))?.raw_excerpt;
+  const row = { source_id: source, product_name: "Shelf Set", brand: "Kilnworks", item_kind: "physical", speaker: "sponsor_read" };
+
+  // Named at the start: the passage is the section up to the offer. The marker is written plain, the source has it in bold with an address.
+  const cut = (await candidate("I have fired on these shelves for two years", { ...row, deal_from: "Go to Kilnworks.com/Mira to save" })).rows[0].id;
+  assert.equal(await passage(cut), WHY);
+  // Named afterwards: the passage it already has is cut; storing the issue again keeps it cut.
+  const later = (await candidate("not one has warped", { ...row, product_name: "Shelf Set (later)" })).rows[0].id;
+  assert.equal(await passage(later), WHY + " " + DEAL);
+  await db.query(`update candidates set deal_from = 'Go to Kilnworks.com/Mira' where id = $1`, [later]);
+  assert.equal(await passage(later), WHY);
+  await store();
+  assert.equal(await passage(later), WHY);
+  // Taken back: the whole section again.
+  await db.query(`update candidates set deal_from = null where id = $1`, [later]);
+  assert.equal(await passage(later), WHY + " " + DEAL);
+  // The marker is the source's own words, or it is refused; one that is in the source but not in this passage changes nothing.
+  await fails(`update candidates set deal_from = 'Head over to Kilnworks' where id = $1`, [later], /start of the deal/);
+  // What the cut leaves is one stretch of the source, so it passes as a review.
+  await db.query(`update candidates set quote = raw_excerpt where id = $1`, [cut]);
+});
+
 test("links: a quote may leave an address out, but may not show one its source does not show there", async () => {
   const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
   // Invented words. The first paragraph has two links, as a newsletter's plain text shows them.
