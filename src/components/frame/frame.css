@@ -41,7 +41,7 @@
 :root:not([data-products="grid"]) .product-grid, :root[data-products="grid"] .product-rows { display: none; }
 .product-grid.app-grid { padding-top: var(--space-2); }
 .product-tile { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; color: var(--ink); text-decoration: none; }
-.product-tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.product-tile-name { text-align: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .product-tile:hover .product-tile-name { color: var(--accent); }
 .product-tile:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
