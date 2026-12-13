@@ -199,9 +199,10 @@ export function CurationTabs({ selected, waiting, published }: { selected: "wait
  * Reviews the pipeline has already published, each editable the same way:
  * the review as a field, the passage it comes from underneath.
  */
-export function PublishedReviews({ reviews, save, applyAll, fetchPictures, fetchLogo, fillLogos }: { reviews: PublishedReview[]; save: Act; applyAll?: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act }) {
+export function PublishedReviews({ reviews, save, applyAll, fetchPictures, fetchLogo, fillLogos, refetchAll }: { reviews: PublishedReview[]; save: Act; applyAll?: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act; refetchAll?: Act }) {
   const [applied, applyAction, applying] = useActionState(applyAll ?? (async () => null), null);
   const [filled, fillAction, filling] = useActionState(fillLogos ?? (async () => null), null);
+  const [refetched, refetchAction, refetching] = useActionState(refetchAll ?? (async () => null), null);
   const needLogo = reviews.filter(wantsLogo).length;
   if (!reviews.length) {
     return <EmptyState icon="check" title="Nothing published yet" message="Approved candidates appear here, where their reviews can still be changed." />;
@@ -224,6 +225,13 @@ export function PublishedReviews({ reviews, save, applyAll, fetchPictures, fetch
           ) : null}
           {filled?.error ? <Alert tone="danger" message={filled.error} /> : null}
           {filled?.done ? <Alert tone="success" message={filled.done} /> : null}
+          {refetchAll ? (
+            <form className="curation-actions" action={refetchAction}>
+              <button className="fv-btn fv-btn-tertiary" type="submit" disabled={refetching}>{refetching ? "Fetching pictures" : "Fetch more pictures for all"}</button>
+            </form>
+          ) : null}
+          {refetched?.error ? <Alert tone="danger" message={refetched.error} /> : null}
+          {refetched?.done ? <Alert tone="success" message={refetched.done} /> : null}
         </div>
       ) : null}
       {reviews.map((r) => <Published key={r.productId} review={r} save={save} fetchPictures={fetchPictures} fetchLogo={fetchLogo} />)}
@@ -276,7 +284,7 @@ function Pictures({ review: r, fetch }: { review: PublishedReview; fetch: Act })
         <TextField
           id={`pictures-${r.productId}`} name="url" type="url" inputMode="url" autoCapitalize="none" spellCheck={false}
           label="Page to fetch pictures from" value={r.url ?? ""} placeholder="https://"
-          help="Its first six pictures replace the ones the product has now."
+          help="Its first ten pictures replace the ones the product has now."
         />
         {state?.error ? <Alert tone="danger" message={state.error} /> : null}
         {state?.done ? <Alert tone="success" message={state.done} /> : null}

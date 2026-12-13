@@ -83,13 +83,23 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
       asinAtStart && isIsbn10(asinAtStart) ? book(asinAtStart) : Promise.resolve(null),
     ]);
 
-    const fromJson = shopJson.status === "fulfilled" && shopJson.value.status === 200 && shopJson.value.contentType.includes("json")
+    let fromJson = shopJson.status === "fulfilled" && shopJson.value.status === 200 && shopJson.value.contentType.includes("json")
       ? fromShopifyJson(text(shopJson.value.body), address)
       : null;
 
     const read = (res: PromiseSettledResult<SafeResponse>) =>
       res.status === "fulfilled" && res.value.status < 400 ? extractProduct(text(res.value.body), res.value.url) : null;
     const fromPage = read(page) ?? read(preview);
+
+    // A Shopify shop reached by another address (a referral link, a short link, a collection
+    // page) still has its product's JSON twin, with the shop's whole gallery in order: ask for
+    // it once the page has said, by its canonical address, which product it is.
+    const pageText = page.status === "fulfilled" && page.value.status < 400 ? text(page.value.body) : "";
+    const lateShopify = !fromJson && fromPage && /cdn\.shopify\.com|\/cdn\/shop\/|Shopify\.shop\b/.test(pageText) ? shopifyJsonUrl(fromPage.url) : null;
+    if (lateShopify && lateShopify !== shopify) {
+      const body = await json(lateShopify);
+      fromJson = body ? fromShopifyJson(body, fromPage!.url) : null;
+    }
 
     if (fromJson) {
       // Shopify's JSON has the cleanest name, vendor and full picture set; the page adds its canonical address and the logo.

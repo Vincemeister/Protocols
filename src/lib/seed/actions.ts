@@ -14,8 +14,8 @@ import { scrapeProduct } from "@/lib/scrape";
 export type CurationState = { error?: string; done?: string } | null;
 
 const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
-/** How many of a product page's pictures an approved product starts with. */
-const PICTURES = 6;
+/** How many of a product page's pictures an approved product starts with: a store's gallery, not just its first shot. */
+const PICTURES = 10;
 
 /**
  * Approve one candidate into the chosen list, then give the new product its
@@ -52,16 +52,16 @@ type Admin = Awaited<ReturnType<typeof requireCreator>>;
  * product's brand). Answers how many pictures it now has from that page (0 when the
  * page could not be read or showed none; the product is then left as it was).
  */
-async function picturesFromPage(me: Admin, product: string, url: string, withLogo = true): Promise<number> {
+async function picturesFromPage(me: Admin, product: string, url: string, withLogo = true, moreThan = 0): Promise<number> {
   if (!/^https?:\/\//.test(url)) return 0;
   const found = await scrapeProduct(url).catch(() => null);
-  if (!found?.ok) return 0;
+  if (!found?.ok || Math.min(found.product.images.length, PICTURES) <= moreThan) return 0;
   const [stored, logo] = await Promise.all([
     Promise.all(found.product.images.slice(0, PICTURES).map((image) => storeImageFromUrl(me.db, me.uid, image))),
     withLogo && found.product.logo ? storeImageFromUrl(me.db, me.uid, found.product.logo) : null,
   ]);
   const kept = stored.filter((address): address is string => Boolean(address));
-  if (!kept.length) return 0;
+  if (!kept.length || kept.length <= moreThan) return 0;
   const saved = await me.db.rpc("seed_set_pictures", { product, pictures: kept, logo });
   return saved.error ? 0 : kept.length;
 }
@@ -82,6 +82,37 @@ export async function fetchPictures(_: CurationState, form: FormData): Promise<C
   updateTag(PUBLIC_DATA);
   revalidatePath("/admin/curation/published");
   return { done: `${pictures} ${pictures === 1 ? "picture" : "pictures"} from that page.` };
+}
+
+/**
+ * Every published product's pictures again, from its own page, read the way
+ * pasted links are read now (the shop's gallery first, its sharing banner
+ * only as a last resort, up to ten). A product's pictures are replaced only
+ * when its page now gives more than it has, so nothing ends up with fewer.
+ * Amazon pages mostly turn servers away, so a book or an Amazon product
+ * usually stays as it is: "Fetch from another page" below it takes a shop's
+ * or publisher's page instead.
+ */
+export async function refetchAllPictures(): Promise<CurationState> {
+  const me = await requireCreator();
+  const { data, error } = await me.db.rpc("seed_published");
+  if (error) return { error: "We couldn't read the published products. Try again." };
+  const ids = ((data ?? []) as { product_id: string }[]).map((r) => r.product_id);
+  if (!ids.length) return { done: "Nothing to fetch." };
+  const { data: rows } = await me.db.from("products").select("id, source_url, image_urls").in("id", ids);
+  const all = (rows ?? []) as { id: string; source_url: string | null; image_urls: string[] | null }[];
+  const todo = all.filter((r) => r.source_url && (r.image_urls?.length ?? 0) < PICTURES);
+  let better = 0;
+  // A few at a time: each reads a page and copies up to ten pictures.
+  for (let i = 0; i < todo.length; i += 4) {
+    const got = await Promise.all(todo.slice(i, i + 4).map((r) => picturesFromPage(me, r.id, r.source_url!, false, r.image_urls?.length ?? 0)));
+    better += got.filter(Boolean).length;
+  }
+  if (better) updateTag(PUBLIC_DATA);
+  revalidatePath("/admin/curation/published");
+  const many = (n: number) => `${n} ${n === 1 ? "product" : "products"}`;
+  const same = todo.length - better;
+  return { done: `${better ? `${many(better)} got more pictures.` : "No product's page gave more pictures than it has."}${same ? ` ${many(same)} left as ${same === 1 ? "it was" : "they were"}; try another page below each one.` : ""}` };
 }
 
 /**

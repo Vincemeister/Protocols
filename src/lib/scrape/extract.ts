@@ -107,6 +107,53 @@ function imagesOf(value: unknown): string[] {
   return [];
 }
 
+/** Files a page shows that are never a picture of the product. */
+const NOT_A_PICTURE = /(^|[/_.-])(placeholder|spacer|sprite|blank|pixel|loading|lazy-?load)([/_.-]|$)/i;
+
+/**
+ * The large version of a picture a shop serves at many sizes, asked for at a
+ * sensible size: a store's gallery picture rather than its thumbnail, and
+ * never a 6000px original that would be slow to copy.
+ * - Shopify (cdn.shopify.com, or a shop's own /cdn/shop/): the size goes in
+ *   the name ("_300x300", "_grande") or the query; `width=1600` asks for it.
+ * - WordPress / WooCommerce: "-300x300.jpg" is a thumbnail of ".jpg".
+ */
+export function largeVersion(url: URL) {
+  const out = new URL(url);
+  if (out.hostname === "cdn.shopify.com" || out.pathname.includes("/cdn/shop/")) {
+    out.pathname = out.pathname.replace(/_(\d+x\d*|x\d+|pico|icon|thumb|small|compact|medium|large|grande|original|master)(_crop_[a-z]+)?(@\dx)?(?=\.[a-z]+$)/i, "");
+    for (const key of ["width", "height", "crop", "w", "h"]) out.searchParams.delete(key);
+    out.searchParams.set("width", "1600");
+  } else if (out.pathname.includes("/wp-content/uploads/")) {
+    out.pathname = out.pathname.replace(/-\d{2,4}x\d{2,4}(?=\.(jpe?g|png|webp)$)/i, "");
+  }
+  return out;
+}
+
+/**
+ * A shop's own product gallery, from the markup its theme writes, for pages
+ * whose structured data names one picture only:
+ * - WooCommerce: every gallery picture carries `data-large_image`.
+ * - Zoomable galleries (many themes): `data-zoom-image`.
+ * - Shopify themes: the product as JSON in `<script data-product-json>` or
+ *   `id="ProductJson-…"`, with its `images` (or `media`) in the shop's order.
+ */
+export function galleryImages(html: string): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/\sdata-(?:large_image|zoom-image)\s*=\s*["']([^"']+)["']/gi)) out.push(m[1]);
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (!/data-product-json|id=["']?ProductJson/i.test(m[1])) continue;
+    try {
+      const p = JSON.parse(m[2]) as { images?: unknown[]; media?: { src?: string; preview_image?: { src?: string }; media_type?: string }[] };
+      const fromMedia = (p.media ?? []).filter((x) => !x.media_type || x.media_type === "image").map((x) => x.src ?? x.preview_image?.src ?? "");
+      out.push(...(fromMedia.length ? fromMedia : (p.images ?? []).map((x) => (typeof x === "string" ? x : String((x as Json)?.src ?? "")))));
+    } catch {
+      // a theme's script that is not plain JSON
+    }
+  }
+  return out.filter(Boolean);
+}
+
 /** Absolute https addresses, in order, without repeats, data: links or tracking pixels. */
 export function tidyImages(candidates: string[], base: string, max = 20) {
   const seen = new Set<string>();
@@ -121,6 +168,8 @@ export function tidyImages(candidates: string[], base: string, max = 20) {
     if (url.protocol === "http:") url.protocol = "https:";
     if (url.protocol !== "https:") continue;
     if (/\.(svg|ico)(\?|$)/i.test(url.pathname)) continue;
+    if (NOT_A_PICTURE.test(url.pathname)) continue;
+    url = largeVersion(url);
     const key = url.origin + url.pathname;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -248,17 +297,21 @@ export function extractProduct(html: string, pageUrl: string): ProductDetails | 
   ).slice(0, 60);
   const logo = NOT_A_BRAND.test(host) ? undefined : findLogo(html, meta, ld, product, pageUrl);
 
-  const images = tidyImages(
-    [
-      ...(amz?.images ?? []),
-      ...imagesOf(product?.image),
-      ...(meta.get("og:image:secure_url") ?? []),
-      ...(meta.get("og:image") ?? []),
-      ...(meta.get("twitter:image") ?? []),
-      ...(meta.get("twitter:image:src") ?? []),
-    ],
-    pageUrl,
-  );
+  // The shop's own product pictures first: Amazon's gallery, the product's structured data, the theme's gallery.
+  // The sharing picture (og:image) only when there is nothing else: shops often make it a banner, a
+  // lifestyle shot or a picture with words on it, where a store's category page shows the product itself.
+  const productImages = tidyImages([...(amz?.images ?? []), ...imagesOf(product?.image), ...galleryImages(html)], pageUrl);
+  const images = productImages.length
+    ? productImages
+    : tidyImages(
+      [
+        ...(meta.get("og:image:secure_url") ?? []),
+        ...(meta.get("og:image") ?? []),
+        ...(meta.get("twitter:image") ?? []),
+        ...(meta.get("twitter:image:src") ?? []),
+      ],
+      pageUrl,
+    );
 
   const canonicalTag = html.match(/<link\b[^>]*rel\s*=\s*["']?canonical["']?[^>]*>/i)?.[0];
   let url = pageUrl;
