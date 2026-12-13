@@ -1,0 +1,29 @@
+// When a product counts as recommended: a creator's own review by its publication here, a quoted one by its source.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { datedAt, fromSource, wasEdited } from "../src/lib/data/dated.ts";
+
+test("a curated review is dated by its source, and is never called edited", () => {
+  const quoted = { published_at: "2026-12-05T03:30:00Z", updated_at: "2026-12-13T07:00:00Z", is_verbatim: true, source_published_at: "2026-11-20T22:12:00Z" };
+  assert.equal(fromSource(quoted), true);
+  assert.equal(datedAt(quoted), "2026-11-20T22:12:00Z");
+  assert.equal(wasEdited(quoted), false);
+});
+
+test("a creator's own review keeps its own date, and says so when it was changed later", () => {
+  const own = { published_at: "2026-11-27T09:00:00Z", updated_at: "2026-11-27T09:05:00Z", is_verbatim: false, source_published_at: null };
+  assert.equal(fromSource(own), false);
+  assert.equal(datedAt(own), "2026-11-27T09:00:00Z");
+  assert.equal(wasEdited(own), false);
+  assert.equal(wasEdited({ ...own, updated_at: "2026-12-02T09:00:00Z" }), true);
+  // A quoted review whose source has no date falls back to when it was published here.
+  assert.equal(datedAt({ ...own, is_verbatim: true }), "2026-11-27T09:00:00Z");
+});
+
+test("ordering by that date puts an older issue below a newer one, whenever each was approved", () => {
+  const rows = [
+    { name: "from January", published_at: "2026-12-06T00:00:00Z", updated_at: "2026-12-06T00:00:00Z", is_verbatim: true, source_published_at: "2026-01-10T01:00:00Z" },
+    { name: "from November", published_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", is_verbatim: true, source_published_at: "2026-11-21T01:00:00Z" },
+  ];
+  assert.deepEqual(rows.sort((a, b) => datedAt(b).localeCompare(datedAt(a))).map((r) => r.name), ["from November", "from January"]);
+});

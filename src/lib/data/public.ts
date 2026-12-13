@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
+import { datedAt, fromSource, wasEdited } from "./dated";
 import { PUBLIC_DATA, loadDataset, type Dataset, type ListRow, type ProductRow, type ProfileRow } from "./dataset";
 
 // What the public pages show, shaped for the screens. Each function is cached
@@ -40,6 +41,8 @@ export interface PublicProduct {
   image?: string; images: string[];
   review: string; source?: ReviewSource; code?: PublicCode; likes: number;
   added: string; addedExact: string; edited?: string;
+  /** The date is the source's (a curated review), not when it was added here. */
+  addedFromSource?: boolean;
   list: { name: string; slug: string; href: string }; position: number; href: string;
   /** Who recommends it: needed wherever products of several creators are shown together (feed, saved, search). */
   creator: { id: string; username: string; name: string; avatar?: string };
@@ -76,8 +79,8 @@ function toProduct(pr: ProductRow, list: ListRow, owner: ProfileRow, position: n
   const review = ix.reviewOf.get(pr.id)!;
   const code = ix.codeOf.get(pr.id);
   const listHref = `/${owner.username}/${list.slug}`;
-  // "edited <when>" only when the review changed after it was published (more than a day later).
-  const edited = new Date(review.updated_at).getTime() - new Date(review.published_at!).getTime() > 86_400_000;
+  // "edited <when>" only when a creator changed their own review after publishing it; a quoted review is dated by its source (dated.ts).
+  const edited = wasEdited(review);
   return {
     id: pr.id, slug: pr.slug, name: pr.name, brand: pr.brand ?? undefined, brandLogo: pr.brand_logo_url ?? undefined, image: pr.image_url ?? undefined,
     images: pr.image_urls?.length ? pr.image_urls : pr.image_url ? [pr.image_url] : [],
@@ -94,7 +97,7 @@ function toProduct(pr: ProductRow, list: ListRow, owner: ProfileRow, position: n
         }
       : undefined,
     likes: ix.likesOf.get(pr.id) ?? 0,
-    added: ago(review.published_at!, now), addedExact: exactDate(review.published_at!),
+    added: ago(datedAt(review), now), addedExact: exactDate(datedAt(review)), addedFromSource: fromSource(review) || undefined,
     edited: edited ? ago(review.updated_at, now) : undefined,
     list: { name: list.name, slug: list.slug, href: listHref }, position, href: `${listHref}/${pr.slug}`,
     creator: { id: owner.id, username: owner.username, name: owner.display_name, avatar: owner.avatar_url ?? undefined },
@@ -127,7 +130,7 @@ export async function getProfilePage(username: string) {
   const now = new Date();
   const lists = listsOf(ds, owner);
   const byList = lists.map((l) => ({ list: l, products: productsOf(ds, l, owner, ix, now) }));
-  const products = byList.flatMap((x) => x.products.map((p) => ({ p, at: ix.reviewOf.get(p.id)!.published_at! })))
+  const products = byList.flatMap((x) => x.products.map((p) => ({ p, at: datedAt(ix.reviewOf.get(p.id)!) })))
     .sort((a, b) => b.at.localeCompare(a.at)).map((x) => x.p);
   return {
     profile: toProfile(owner, ix),
@@ -200,7 +203,7 @@ export async function getCreators() {
 /** Every public product with its publication time, newest first. */
 function allProducts(ds: Dataset, ix: ReturnType<typeof index>, now: Date) {
   return ds.profiles.filter((o) => o.is_public).flatMap((owner) =>
-    listsOf(ds, owner).flatMap((l) => productsOf(ds, l, owner, ix, now).map((p) => ({ p, at: ix.reviewOf.get(p.id)!.published_at! }))),
+    listsOf(ds, owner).flatMap((l) => productsOf(ds, l, owner, ix, now).map((p) => ({ p, at: datedAt(ix.reviewOf.get(p.id)!) }))),
   ).sort((a, b) => b.at.localeCompare(a.at));
 }
 
