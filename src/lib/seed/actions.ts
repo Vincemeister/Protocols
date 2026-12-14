@@ -116,24 +116,23 @@ export async function refetchAllPictures(): Promise<CurationState> {
 }
 
 /**
- * Choose which of a published product's pictures comes first: the one cards,
- * feeds and list covers show. For a shop whose first picture is a lifestyle
- * shot (a dinner table) rather than the product itself. The others keep
- * their order; the logo is left as it is.
+ * A published product's pictures in a new order, as dragged on Published:
+ * the first is the one cards, feeds and list covers show (for a shop whose
+ * first picture is a lifestyle shot rather than the product). Only the order
+ * changes: the same pictures must come back, and the logo is left as it is.
+ * Called straight from the screen when a picture is let go.
  */
-export async function setCover(_: CurationState, form: FormData): Promise<CurationState> {
+export async function setPictureOrder(product: string, order: string[]): Promise<CurationState> {
   const me = await requireCreator();
-  const product = form.get("product");
-  const cover = String(form.get("cover") ?? "");
   if (!isId(product)) return { error: "That product is no longer there." };
   const { data } = await me.db.from("products").select("image_urls").eq("id", product).maybeSingle();
   const pictures = ((data?.image_urls ?? []) as string[]).slice(0, 20);
-  if (!pictures.includes(cover)) return { error: "That picture is no longer on the product." };
-  const { error } = await me.db.rpc("seed_set_pictures", { product, pictures: [cover, ...pictures.filter((p) => p !== cover)], logo: null });
-  if (error) return { error: "We couldn't change the order. Try again." };
+  const same = order.length === pictures.length && order.every((p) => pictures.includes(p));
+  if (!same) return { error: "The pictures changed meanwhile. Reload the page." };
+  const { error } = await me.db.rpc("seed_set_pictures", { product, pictures: order, logo: null });
+  if (error) return { error: "We couldn't save the order. Try again." };
   updateTag(PUBLIC_DATA);
-  revalidatePath("/admin/curation/published");
-  return { done: "That picture now comes first." };
+  return { done: "Order saved." };
 }
 
 /**

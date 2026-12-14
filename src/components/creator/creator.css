@@ -46,6 +46,9 @@
 .creator-picture-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: var(--opacity-disabled); }
 .creator-picture-tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .creator-picture-tile[aria-pressed="true"] img { opacity: 1; }
+.creator-picture-tile[data-drag-key] { cursor: grab; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+/* The picture being dragged: lifted above the others, following the finger (useDragOrder). */
+[data-held="true"] { position: relative; z-index: 2; cursor: grabbing; box-shadow: var(--shadow-lg); }
 .creator-picture-tile:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .creator-picture-n { position: absolute; top: 0; left: 0; min-width: var(--space-6); padding: var(--space-1) var(--space-2); box-sizing: border-box; background: var(--accent); color: var(--on-accent); font-weight: 600; text-align: center; }
 .creator-avatar { display: flex; align-items: center; gap: var(--space-4); }

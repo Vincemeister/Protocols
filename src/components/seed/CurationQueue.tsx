@@ -3,12 +3,14 @@
 import { useActionState, useRef, useState, useTransition } from "react";
 import { SourceLine } from "@/components/public/SourceLine";
 import { Alert, Badge, BrandChip, EmptyState, Select, Tabs, TextArea, TextField } from "@/components/ui";
+import { useDragOrder } from "@/components/creator/useDragOrder";
 import { MAX_REVIEW } from "@/lib/creator/limits";
 import type { CurationState } from "@/lib/seed/actions";
 import type { CurationList, PublishedReview, QueuedCandidate } from "@/lib/seed/data";
 import "./curation.css";
 
 type Act = (state: CurationState, form: FormData) => Promise<CurationState>;
+type SetOrder = (product: string, order: string[]) => Promise<CurationState>;
 /**
  * C18 Curation queue: what the seed pipeline proposes for a curated profile,
  * one candidate at a time. Each is the creator's own words from a named
@@ -152,7 +154,7 @@ export function CurationTabs({ selected, waiting, published }: { selected: "wait
  * A review is its whole passage unless it was shortened here; then the
  * passage shows underneath. One that no stored source holds says so.
  */
-export function PublishedReviews({ reviews, save, fetchPictures, fetchLogo, fillLogos, refetchAll, setCover }: { reviews: PublishedReview[]; save: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act; refetchAll?: Act; setCover?: Act }) {
+export function PublishedReviews({ reviews, save, fetchPictures, fetchLogo, fillLogos, refetchAll, setOrder }: { reviews: PublishedReview[]; save: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act; refetchAll?: Act; setOrder?: SetOrder }) {
   const [filled, fillAction, filling] = useActionState(fillLogos ?? (async () => null), null);
   const [refetched, refetchAction, refetching] = useActionState(refetchAll ?? (async () => null), null);
   const needLogo = reviews.filter(wantsLogo).length;
@@ -179,12 +181,12 @@ export function PublishedReviews({ reviews, save, fetchPictures, fetchLogo, fill
           {refetched?.done ? <Alert tone="success" message={refetched.done} /> : null}
         </div>
       ) : null}
-      {reviews.map((r) => <Published key={r.productId} review={r} save={save} fetchPictures={fetchPictures} fetchLogo={fetchLogo} setCover={setCover} />)}
+      {reviews.map((r) => <Published key={r.productId} review={r} save={save} fetchPictures={fetchPictures} fetchLogo={fetchLogo} setOrder={setOrder} />)}
     </div>
   );
 }
 
-function Published({ review: r, save, fetchPictures, fetchLogo, setCover }: { review: PublishedReview; save: Act; fetchPictures?: Act; fetchLogo?: Act; setCover?: Act }) {
+function Published({ review: r, save, fetchPictures, fetchLogo, setOrder }: { review: PublishedReview; save: Act; fetchPictures?: Act; fetchLogo?: Act; setOrder?: SetOrder }) {
   const [state, saveAction, saving] = useActionState(save, null);
   return (
     <article className="curation-item">
@@ -207,7 +209,7 @@ function Published({ review: r, save, fetchPictures, fetchLogo, setCover }: { re
           <button className="fv-btn fv-btn-tertiary" type="submit" disabled={saving}>{saving ? "Saving" : "Save review"}</button>
         </div>
       </form>
-      {fetchPictures ? <Pictures review={r} fetch={fetchPictures} setCover={setCover} /> : null}
+      {fetchPictures ? <Pictures review={r} fetch={fetchPictures} setOrder={setOrder} /> : null}
       {fetchLogo && takesLogo(r) ? <Logo review={r} fetch={fetchLogo} /> : null}
     </article>
   );
@@ -219,30 +221,13 @@ function Published({ review: r, save, fetchPictures, fetchLogo, setCover }: { re
  * page for a book whose newsletter gave no link). Opens by itself when the
  * product has none.
  */
-function Pictures({ review: r, fetch, setCover }: { review: PublishedReview; fetch: Act; setCover?: Act }) {
+function Pictures({ review: r, fetch, setOrder }: { review: PublishedReview; fetch: Act; setOrder?: SetOrder }) {
   const [state, fetchAction, fetching] = useActionState(fetch, null);
-  const [covered, coverAction, covering] = useActionState(setCover ?? (async () => null), null);
   const count = r.pictures ? `${r.pictures} ${r.pictures === 1 ? "picture" : "pictures"}` : "No picture yet";
   return (
     <details className="curation-pictures" open={!r.pictures}>
-      <summary className="caption">{count}{r.pictures ? " · choose the first or fetch again" : ""}</summary>
-      {setCover && r.images.length > 1 ? (
-        // One form, a button per picture: the button pressed sends its address as `cover`.
-        <form action={coverAction}>
-          <input type="hidden" name="product" value={r.productId} />
-          <div className="gallery-strip curation-covers">
-            {r.images.map((src, i) => (
-              <button key={src} type="submit" name="cover" value={src} disabled={covering || i === 0} aria-current={i === 0 ? "true" : undefined} aria-label={i === 0 ? "The first picture" : `Make picture ${i + 1} the first`}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- a stored picture, shown small */}
-                <img src={src} alt="" loading="lazy" />
-              </button>
-            ))}
-          </div>
-          <p className="caption curation-hint">Tap a picture to show it first on cards and list covers.</p>
-          {covered?.error ? <Alert tone="danger" message={covered.error} /> : null}
-          {covered?.done ? <Alert tone="success" message={covered.done} /> : null}
-        </form>
-      ) : null}
+      <summary className="caption">{count}{r.pictures ? " · reorder or fetch again" : ""}</summary>
+      {setOrder && r.images.length > 1 ? <PictureOrder product={r.productId} images={r.images} save={setOrder} /> : null}
       <form className="curation-form" action={fetchAction}>
         <input type="hidden" name="product" value={r.productId} />
         <TextField
@@ -257,6 +242,41 @@ function Pictures({ review: r, fetch, setCover }: { review: PublishedReview; fet
         </div>
       </form>
     </details>
+  );
+}
+
+/**
+ * A published product's pictures as a strip of squares, reordered by holding
+ * one and dragging it into place (useDragOrder). The order saves by itself
+ * when a picture is let go, as a list's products do.
+ */
+function PictureOrder({ product, images, save }: { product: string; images: string[]; save: SetOrder }) {
+  const [order, setOrder] = useState(images);
+  const [saved, setSaved] = useState<CurationState>(null);
+  const [saving, startSaving] = useTransition();
+  const drop = (final: string[]) => {
+    if (final.join() === images.join() && !saved) return;
+    startSaving(async () => {
+      const answer = await save(product, final);
+      setSaved(answer);
+      if (answer?.error) setOrder(images); // put back
+    });
+  };
+  const dragging = useDragOrder({ keys: order, move: setOrder, drop, disabled: saving });
+  return (
+    <div className="curation-order">
+      <div className="curation-covers" role="list" aria-label="Pictures, in order">
+        {order.map((src, i) => (
+          <div key={src} role="listitem" className="curation-cover" aria-label={i === 0 ? "The first picture" : `Picture ${i + 1}`} {...dragging.bind(src)}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a stored picture, shown small */}
+            <img src={src} alt="" loading="lazy" draggable={false} />
+            {i === 0 ? <span className="curation-cover-n caption">Cover</span> : null}
+          </div>
+        ))}
+      </div>
+      <p className="caption curation-hint">{saving ? "Saving the order…" : "Hold a picture and drag it into place. The first is the one cards and list covers show."}</p>
+      {saved?.error ? <Alert tone="danger" message={saved.error} /> : null}
+    </div>
   );
 }
 
