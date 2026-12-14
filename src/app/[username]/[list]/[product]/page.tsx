@@ -10,7 +10,6 @@ import { ForViewer } from "@/components/frame/ForViewer";
 import { FollowSmall, IconToggle, SaveButton, ShareIcon } from "@/components/social/controls";
 import { Avatar, BrandChip, Button, Icon, TopBar } from "@/components/ui";
 import { getProductPage } from "@/lib/data/public";
-import { ordinal } from "@/lib/format";
 import { withoutLeadingName, withoutLinks } from "@/lib/review-text";
 
 type Params = Promise<{ username: string; list: string; product: string }>;
@@ -27,7 +26,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   const { username, list: listSlug, product: productSlug } = await params;
   const page = await getProductPage(username, listSlug, productSlug);
   if (!page) notFound();
-  const { profile, list, product, total } = page;
+  const { profile, list, product } = page;
 
   return (
     <AppFrame except={profile.username}>
@@ -61,7 +60,8 @@ export default async function ProductPage({ params }: { params: Params }) {
               {profile.name}
             </Link>
             <div className="caption app-muted">
-              In {list.name} · {ordinal(product.position)} of {total}
+              {/* Where it sits ("02 of 3") was dropped on 14 Dec: the list's own page shows the order. */}
+              In {list.name}
             </div>
           </div>
           <ForViewer>

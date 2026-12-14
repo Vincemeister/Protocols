@@ -21,6 +21,20 @@ const outfit = localFont({
   ],
 });
 
+// Source Serif 4, for long reading only: the text of a review on the product
+// page (see .review-text in frame.css). Outfit stays the voice of everything
+// else; a geometric sans tires the eye over several paragraphs. Self-hosted
+// for the same reason as Outfit. Its italic is loaded too: reviews keep the
+// creator's italics.
+const reading = localFont({
+  variable: "--font-reading",
+  display: "swap",
+  src: [
+    { path: "../../node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2", weight: "200 900", style: "normal" },
+    { path: "../../node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-italic.woff2", weight: "200 900", style: "italic" },
+  ],
+});
+
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: "The products people actually use, reviewed in their own words.",
@@ -40,7 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     // The inline script sets data-theme (and data-products) before paint, so the attribute
     // differs from what the server sent: suppressHydrationWarning covers it.
-    <html lang="en" className={outfit.variable} suppressHydrationWarning>
+    <html lang="en" className={`${outfit.variable} ${reading.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript + productViewInitScript }} />
       </head>
