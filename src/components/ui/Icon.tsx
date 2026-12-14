@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
-import { LogOut, Settings, type LucideIcon } from "lucide-react";
+import { LayoutGrid, LogOut, Rows3, Settings, type LucideIcon } from "lucide-react";
 import { cx } from "./cx";
 import { DS_ICONS, type DsIconName } from "./icons.generated";
 
 // Icons the brand book names that the design system's bundle does not carry
 // yet. They come straight from lucide-react; add a name here when a screen
 // needs one, and to the design system when it is re-exported.
-const EXTRA = { settings: Settings, "log-out": LogOut } satisfies Record<string, LucideIcon>;
+const EXTRA = { settings: Settings, "log-out": LogOut, "layout-grid": LayoutGrid, "rows-3": Rows3 } satisfies Record<string, LucideIcon>;
 
 /** Lucide names, classic kebab-case (home, plus-square, alert-triangle, …). */
 export type IconName = DsIconName | keyof typeof EXTRA;

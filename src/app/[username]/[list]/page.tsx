@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppFrame } from "@/components/frame/AppFrame";
 import { ForViewer } from "@/components/frame/ForViewer";
-import { ProductFeed } from "@/components/public/ProductFeed";
+import { ProductViews } from "@/components/public/ProductViews";
 import { FollowSmall, SaveButton, ShareIcon } from "@/components/social/controls";
 import { Avatar, Button, CoverMosaic, EmptyState, TopBar } from "@/components/ui";
 import { getListPage } from "@/lib/data/public";
@@ -73,7 +73,7 @@ export default async function ListPage({ params }: { params: Params }) {
         </div>
       </div>
       {products.length ? (
-        <ProductFeed products={products} profile={profile} as="list" numbered={list.numbered} />
+        <ProductViews products={products} profile={profile} as="list" numbered={list.numbered} />
       ) : (
         <EmptyState icon="image" title="Nothing in this list yet" message="Products show up here once they have a review." />
       )}

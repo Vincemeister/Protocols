@@ -1,4 +1,4 @@
-import { ProductFeed } from "@/components/public/ProductFeed";
+import { ProductViews } from "@/components/public/ProductViews";
 import { EmptyState } from "@/components/ui";
 import { getProfilePage } from "@/lib/data/public";
 
@@ -9,5 +9,5 @@ export default async function ProductsTab({ params }: { params: Promise<{ userna
   if (!page.products.length) {
     return <EmptyState icon="image" title="No products yet" message="Products show up here once they have a review." />;
   }
-  return <ProductFeed products={page.products} profile={page.profile} as="profile" />;
+  return <ProductViews products={page.products} profile={page.profile} as="profile" />;
 }
