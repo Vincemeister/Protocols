@@ -82,6 +82,8 @@ An insert that fails with "quote is not word for word in its source" is the rule
 
 Before inserting, look for the same product already on the profile (`select id, name from products where owner_id = :profile`) or already in the queue (`dedupe_key`), and set `matched_product_id` when it is there.
 
+A product the creator recommends again in another issue is worth queueing again, **with the same name and brand as the first time**: on approval it joins the product already there and the page cites both issues ("From 5-Bullet Friday, 16 Aug 2024 · also 18 Sep 2020"). The newest mention's passage is the review. This is for the creator's own mentions only; queue a sponsor once, from its latest read.
+
 ## 4. Codes seen again
 
 For every code a source mentions, whether or not it produced a candidate:

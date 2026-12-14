@@ -18,7 +18,11 @@ export interface PublicProfile {
   curated?: string;
 }
 /** Where a quoted review comes from: "From 5-Bullet Friday, 17 Oct 2026 · bullet 3". */
-export interface ReviewSource { title: string; url?: string; date?: string; hint?: string }
+export interface ReviewSource {
+  title: string; url?: string; date?: string; hint?: string;
+  /** Other issues or episodes that recommend the same product, newest first: "also 18 Sep 2020". */
+  also?: { title?: string; url?: string; date: string }[];
+}
 export interface PublicCode {
   code: string; label: string;
   /** A sponsor's code, disclosed as such. */
@@ -90,7 +94,8 @@ function toProduct(pr: ProductRow, list: ListRow, owner: ProfileRow, position: n
     images: pr.image_urls?.length ? pr.image_urls : pr.image_url ? [pr.image_url] : [],
     url: code?.link ?? pr.source_url ?? undefined, domain: pr.source_domain ?? undefined, review: review.body_text,
     source: review.is_verbatim && review.source_title
-      ? { title: review.source_title, url: review.source_url ?? undefined, date: review.source_published_at ? shortDate(review.source_published_at) : undefined, hint: review.quote_start_hint ?? undefined }
+      ? { title: review.source_title, url: review.source_url ?? undefined, date: review.source_published_at ? shortDate(review.source_published_at) : undefined, hint: review.quote_start_hint ?? undefined,
+          also: (review.also_sources ?? []).filter((m) => m.published_at).map((m) => ({ title: m.title ?? undefined, url: m.url ?? undefined, date: shortDate(m.published_at!) })) }
       : undefined,
     code: code?.code
       ? {

@@ -32,6 +32,8 @@ export interface ReviewRow {
   product_id: string; body_text: string; tidied: boolean; published_at: string | null; updated_at: string;
   /** Seed pipeline: a quotation from a source, and which one. */
   is_verbatim?: boolean | null; source_title?: string | null; source_url?: string | null; source_published_at?: string | null; quote_start_hint?: string | null;
+  /** The other sources that recommend the product, newest first (20261214000000_more_mentions.sql). */
+  also_sources?: { title?: string | null; url?: string | null; published_at?: string | null }[] | null;
 }
 export interface CodeRow {
   product_id: string; code: string | null; link: string | null; benefit_text: string | null; status: string;
@@ -63,7 +65,7 @@ export async function loadDataset(): Promise<Dataset> {
     db.from("profiles").select("id, username, display_name, avatar_url, bio, about, links, is_public, created_at, curation_status, curated_note"),
     db.from("lists").select("id, owner_id, slug, name, intro, cover_url, is_public, numbered, position, created_at, updated_at"),
     db.from("products").select("id, list_id, owner_id, slug, name, brand, brand_logo_url, image_url, image_urls, source_url, source_domain, position, created_at"),
-    db.from("reviews").select("product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint"),
+    db.from("reviews").select("product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint, also_sources"),
     db.from("referral_codes").select("product_id, code, link, benefit_text, status, kind, last_seen_at"),
     db.from("profile_follow_counts").select("profile_id, followers, following"),
     db.from("product_like_counts").select("product_id, likes"),
