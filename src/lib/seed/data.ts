@@ -52,6 +52,8 @@ export interface PublishedReview {
   review: string; passage?: string; source: { title: string; url?: string; date?: string };
   /** The product's own page, and how many pictures it shows. */
   url?: string; pictures: number;
+  /** Those pictures, the cover first. */
+  images: string[];
   /** Whether the brand chip has a logo. */
   logo: boolean;
   /** Whether a stored section of its source holds the review. */
@@ -78,6 +80,7 @@ export async function getPublished(db: SupabaseClient): Promise<PublishedReview[
     review: r.review, passage: r.passage ?? undefined,
     source: { title: r.source_title ?? "", url: r.source_url ?? undefined, date: day(r.source_published_at) },
     url: own.get(r.product_id)?.source_url ?? undefined, pictures: own.get(r.product_id)?.image_urls?.length ?? 0,
+    images: own.get(r.product_id)?.image_urls ?? [],
     logo: Boolean(own.get(r.product_id)?.brand_logo_url),
     matched: r.matched === true,
   }));

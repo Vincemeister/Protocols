@@ -152,7 +152,7 @@ export function CurationTabs({ selected, waiting, published }: { selected: "wait
  * A review is its whole passage unless it was shortened here; then the
  * passage shows underneath. One that no stored source holds says so.
  */
-export function PublishedReviews({ reviews, save, fetchPictures, fetchLogo, fillLogos, refetchAll }: { reviews: PublishedReview[]; save: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act; refetchAll?: Act }) {
+export function PublishedReviews({ reviews, save, fetchPictures, fetchLogo, fillLogos, refetchAll, setCover }: { reviews: PublishedReview[]; save: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act; refetchAll?: Act; setCover?: Act }) {
   const [filled, fillAction, filling] = useActionState(fillLogos ?? (async () => null), null);
   const [refetched, refetchAction, refetching] = useActionState(refetchAll ?? (async () => null), null);
   const needLogo = reviews.filter(wantsLogo).length;
@@ -179,12 +179,12 @@ export function PublishedReviews({ reviews, save, fetchPictures, fetchLogo, fill
           {refetched?.done ? <Alert tone="success" message={refetched.done} /> : null}
         </div>
       ) : null}
-      {reviews.map((r) => <Published key={r.productId} review={r} save={save} fetchPictures={fetchPictures} fetchLogo={fetchLogo} />)}
+      {reviews.map((r) => <Published key={r.productId} review={r} save={save} fetchPictures={fetchPictures} fetchLogo={fetchLogo} setCover={setCover} />)}
     </div>
   );
 }
 
-function Published({ review: r, save, fetchPictures, fetchLogo }: { review: PublishedReview; save: Act; fetchPictures?: Act; fetchLogo?: Act }) {
+function Published({ review: r, save, fetchPictures, fetchLogo, setCover }: { review: PublishedReview; save: Act; fetchPictures?: Act; fetchLogo?: Act; setCover?: Act }) {
   const [state, saveAction, saving] = useActionState(save, null);
   return (
     <article className="curation-item">
@@ -207,8 +207,8 @@ function Published({ review: r, save, fetchPictures, fetchLogo }: { review: Publ
           <button className="fv-btn fv-btn-tertiary" type="submit" disabled={saving}>{saving ? "Saving" : "Save review"}</button>
         </div>
       </form>
-      {fetchPictures ? <Pictures review={r} fetch={fetchPictures} /> : null}
-      {fetchLogo && wantsLogo(r) ? <Logo review={r} fetch={fetchLogo} /> : null}
+      {fetchPictures ? <Pictures review={r} fetch={fetchPictures} setCover={setCover} /> : null}
+      {fetchLogo && takesLogo(r) ? <Logo review={r} fetch={fetchLogo} /> : null}
     </article>
   );
 }
@@ -219,12 +219,30 @@ function Published({ review: r, save, fetchPictures, fetchLogo }: { review: Publ
  * page for a book whose newsletter gave no link). Opens by itself when the
  * product has none.
  */
-function Pictures({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
+function Pictures({ review: r, fetch, setCover }: { review: PublishedReview; fetch: Act; setCover?: Act }) {
   const [state, fetchAction, fetching] = useActionState(fetch, null);
+  const [covered, coverAction, covering] = useActionState(setCover ?? (async () => null), null);
   const count = r.pictures ? `${r.pictures} ${r.pictures === 1 ? "picture" : "pictures"}` : "No picture yet";
   return (
     <details className="curation-pictures" open={!r.pictures}>
-      <summary className="caption">{count}{r.pictures ? " · fetch again" : ""}</summary>
+      <summary className="caption">{count}{r.pictures ? " · choose the first or fetch again" : ""}</summary>
+      {setCover && r.images.length > 1 ? (
+        // One form, a button per picture: the button pressed sends its address as `cover`.
+        <form action={coverAction}>
+          <input type="hidden" name="product" value={r.productId} />
+          <div className="gallery-strip curation-covers">
+            {r.images.map((src, i) => (
+              <button key={src} type="submit" name="cover" value={src} disabled={covering || i === 0} aria-current={i === 0 ? "true" : undefined} aria-label={i === 0 ? "The first picture" : `Make picture ${i + 1} the first`}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- a stored picture, shown small */}
+                <img src={src} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+          <p className="caption curation-hint">Tap a picture to show it first on cards and list covers.</p>
+          {covered?.error ? <Alert tone="danger" message={covered.error} /> : null}
+          {covered?.done ? <Alert tone="success" message={covered.done} /> : null}
+        </form>
+      ) : null}
       <form className="curation-form" action={fetchAction}>
         <input type="hidden" name="product" value={r.productId} />
         <TextField
@@ -242,9 +260,13 @@ function Pictures({ review: r, fetch }: { review: PublishedReview; fetch: Act })
   );
 }
 
-/** A book's "brand" is its author, who has no logo; every other product without one could use it. */
+/** A book's "brand" is its author, who has no logo; every other product could have one. */
+function takesLogo(r: PublishedReview) {
+  return !!r.brand && !/^books?$/i.test(r.list.trim());
+}
+/** Products still without a logo, for "Fill N missing logos". */
 function wantsLogo(r: PublishedReview) {
-  return !r.logo && !!r.brand && !/^books?$/i.test(r.list.trim());
+  return !r.logo && takesLogo(r);
 }
 
 /** Marketplaces show their own logo, never the brand's, so their address is no help here. */
@@ -259,7 +281,7 @@ function Logo({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
   if (state?.done) return <Alert tone="success" message={state.done} />;
   return (
     <details className="curation-pictures">
-      <summary className="caption">No brand logo · add one</summary>
+      <summary className="caption">{r.logo ? "Brand logo · replace it" : "No brand logo · add one"}</summary>
       <form className="curation-form" action={fetchAction}>
         <input type="hidden" name="product" value={r.productId} />
         <TextField

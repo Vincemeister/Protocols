@@ -116,6 +116,27 @@ export async function refetchAllPictures(): Promise<CurationState> {
 }
 
 /**
+ * Choose which of a published product's pictures comes first: the one cards,
+ * feeds and list covers show. For a shop whose first picture is a lifestyle
+ * shot (a dinner table) rather than the product itself. The others keep
+ * their order; the logo is left as it is.
+ */
+export async function setCover(_: CurationState, form: FormData): Promise<CurationState> {
+  const me = await requireCreator();
+  const product = form.get("product");
+  const cover = String(form.get("cover") ?? "");
+  if (!isId(product)) return { error: "That product is no longer there." };
+  const { data } = await me.db.from("products").select("image_urls").eq("id", product).maybeSingle();
+  const pictures = ((data?.image_urls ?? []) as string[]).slice(0, 20);
+  if (!pictures.includes(cover)) return { error: "That picture is no longer on the product." };
+  const { error } = await me.db.rpc("seed_set_pictures", { product, pictures: [cover, ...pictures.filter((p) => p !== cover)], logo: null });
+  if (error) return { error: "We couldn't change the order. Try again." };
+  updateTag(PUBLIC_DATA);
+  revalidatePath("/admin/curation/published");
+  return { done: "That picture now comes first." };
+}
+
+/**
  * Store the brand's logo found on a page (its own site, or the product's page
  * when that is the brand's shop) and give it to a published product, keeping
  * its pictures. Answers whether a logo was stored.

@@ -1,8 +1,9 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Icon } from "@/components/ui";
+import { useSlides } from "./useSlides";
 
 /**
  * A product's pictures on its page (A3): swipe sideways through them, with a
@@ -14,13 +15,12 @@ import { Icon } from "@/components/ui";
  * (`.gallery`); give it a component README at the next re-export.
  *
  * The sideways scrolling is the browser's own (CSS scroll snapping), so
- * swiping, trackpads and keyboards work without any gesture code; the script
- * only reads where the track has got to.
+ * fingers, trackpads and keyboards work without gesture code; `useSlides`
+ * adds dragging with a mouse.
  */
 export function Gallery({ images, name }: { images: string[]; name: string }) {
-  const track = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
+  const { track, at, go, onScroll: settle } = useSlides(images.length);
 
   if (images.length < 2) {
     return (
@@ -30,19 +30,12 @@ export function Gallery({ images, name }: { images: string[]; name: string }) {
     );
   }
 
-  function go(i: number) {
-    const el = track.current;
-    if (!el) return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ left: Math.max(0, Math.min(images.length - 1, i)) * el.clientWidth, behavior: calm ? "auto" : "smooth" });
-  }
-
   function onScroll() {
+    settle();
     const el = track.current;
     if (!el) return;
     const now = Math.round(el.scrollLeft / el.clientWidth);
     if (now === at) return;
-    setAt(now);
     // Keep the current thumbnail in sight, moving only the strip (never the page).
     const thumb = strip.current?.children[now] as HTMLElement | undefined;
     if (thumb && strip.current) strip.current.scrollTo({ left: thumb.offsetLeft - strip.current.clientWidth / 2 + thumb.clientWidth / 2 });
@@ -54,7 +47,7 @@ export function Gallery({ images, name }: { images: string[]; name: string }) {
         <div className="gallery-track" ref={track} onScroll={onScroll} tabIndex={0} aria-label={`Pictures of ${name}`}>
           {images.map((src, i) => (
             <div className="fv-product-image product-hero gallery-slide" key={src}>
-              <img src={src} alt={i === 0 ? name : `${name}, picture ${i + 1}`} loading={i === 0 ? undefined : "lazy"} />
+              <img src={src} alt={i === 0 ? name : `${name}, picture ${i + 1}`} loading={i === 0 ? undefined : "lazy"} draggable={false} />
             </div>
           ))}
         </div>

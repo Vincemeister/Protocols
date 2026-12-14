@@ -23,6 +23,9 @@ export async function demoFetchLogo(): Promise<CurationState> {
 export async function demoFillLogos(): Promise<CurationState> {
   return { done: "Filled 1 logo. 1 still needs the brand's site, below each product." };
 }
+export async function demoSetCover(): Promise<CurationState> {
+  return { done: "That picture now comes first." };
+}
 export async function demoRefetchAll(): Promise<CurationState> {
   return { done: "1 product got more pictures. 1 product left as it was; try another page below each one." };
 }
