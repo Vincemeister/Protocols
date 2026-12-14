@@ -1,7 +1,8 @@
 /**
  * A book has no brand: its "brand" is the author, who has no logo. The chip
- * then shows the mark of the shop its link leads to, beside the author
- * (Vini, 14 Dec 2026: "for books, the logo should be the marketplace").
+ * then shows the mark of the shop its link leads to and nothing else
+ * (Vini, 14 Dec 2026: "just for books, show the amazon logo… and not the
+ * author's name at all").
  *
  * Only shops whose mark we carry are named here. A product counts as a book
  * when it sits in a list called "Books" (how curated profiles file them) or

@@ -5,7 +5,7 @@ export interface BrandChipProps {
   name: string;
   /** 20px-tall logo. Shown with the name beside it: most logos found on a product's page are icons, which need the name to be read. (The design system shows the logo alone; fold this in at the next re-export.) */
   logo?: string;
-  /** Beyond index.d.ts: for a book (no brand, so no logo), the mark of the shop its link leads to, shown where the logo would be. */
+  /** Beyond index.d.ts: for a book (no brand, so no logo), the mark of the shop its link leads to. It stands alone: the author's name is not shown in the chip (Vini, 14 Dec 2026). */
   mark?: ShopMark;
 }
 
@@ -15,9 +15,10 @@ const MARKS: Record<ShopMark, string> = {
 };
 
 export function BrandChip({ name, logo, mark }: BrandChipProps) {
-  const gap = name ? "var(--space-2)" : 0;
+  const alone = Boolean(mark && !logo);
+  const gap = name && !alone ? "var(--space-2)" : 0;
   return (
-    <span className="fv-brand-chip" title={mark && !logo ? [name, `on ${SHOP_NAMES[mark]}`].filter(Boolean).join(", ") : name}>
+    <span className="fv-brand-chip" title={alone && mark ? SHOP_NAMES[mark] : name}>
       {logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- brand logos are tiny and vary in aspect ratio
         <img src={logo} alt="" style={{ height: 20, maxWidth: 64, objectFit: "contain", marginRight: gap }} />
@@ -26,7 +27,7 @@ export function BrandChip({ name, logo, mark }: BrandChipProps) {
           <path d={MARKS[mark]} />
         </svg>
       ) : null}
-      {String(name || "").toUpperCase()}
+      {alone ? null : String(name || "").toUpperCase()}
     </span>
   );
 }
