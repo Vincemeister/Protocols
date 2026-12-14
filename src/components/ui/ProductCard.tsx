@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Avatar } from "./Avatar";
+import type { ShopMark } from "@/lib/shop-mark";
 import { BrandChip } from "./BrandChip";
 import { CodeFrame } from "./CodeFrame";
 import { Icon } from "./Icon";
@@ -10,7 +11,7 @@ export interface ProductCardProps {
   /** Shown top left with the list name. Leave out on a list page, where `number` takes its place. */
   creator?: { name: string; avatar?: string };
   listName?: string;
-  product: { name: string; image?: string; brand?: string; brandLogo?: string; url?: string };
+  product: { name: string; image?: string; brand?: string; brandLogo?: string; brandMark?: ShopMark; url?: string };
   /** The creator's own words. Mandatory: a product without a review is not shown. Clamped to 3 lines here, full on the product page. */
   review: string;
   code?: string;
@@ -54,7 +55,7 @@ export function ProductCard({
         ) : (
           <div className="fv-overline">{number}</div>
         )}
-        {product.brand ? <BrandChip name={product.brand} logo={product.brandLogo} /> : null}
+        {product.brand || product.brandMark ? <BrandChip name={product.brand ?? ""} logo={product.brandLogo} mark={product.brandMark} /> : null}
       </div>
       {media ?? (href ? (
         <Link className="fv-product-image" href={href} aria-label={product.name} style={frameStyle}>{image}</Link>
