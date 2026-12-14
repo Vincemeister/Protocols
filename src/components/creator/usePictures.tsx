@@ -20,7 +20,8 @@ export interface PictureTile {
  *
  * Starts with everything chosen: the pictures the product already has, then
  * the ones found on its page. Tapping a chosen picture drops it; tapping it
- * again adds it back at the end, which is also how the order is changed.
+ * again adds it back at the end. The order is changed by dragging (`reorder`,
+ * with `useDragOrder`): the chosen pictures come first, in their order.
  */
 export function usePictures({ saved, found }: { saved: string[]; found: string[] }) {
   const [tiles, setTiles] = useState<PictureTile[]>(() => [
@@ -118,7 +119,12 @@ export function usePictures({ saved, found }: { saved: string[]; found: string[]
   }
 
   return {
-    tiles,
+    /** Every picture on offer: the chosen ones first, in their order, then the rest. */
+    tiles: [...order.flatMap((key) => tiles.filter((t) => t.key === key)), ...tiles.filter((t) => !order.includes(t.key))],
+    /** The chosen pictures' keys, in order. */
+    order,
+    /** A new order for the chosen pictures (from dragging). */
+    reorder: (next: string[]) => setOrder(next.filter((k) => tiles.some((t) => t.key === k))),
     /** A tile's place among the chosen, from 1; 0 when it is not chosen. */
     place: (key: string) => order.indexOf(key) + 1,
     chosen: order.length,

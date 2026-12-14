@@ -2,18 +2,20 @@
 
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { useRef, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { Icon } from "@/components/ui";
+import { useSlides } from "./useSlides";
 
 /**
  * A product card's pictures, swipeable where the card is (profile, list, feed),
  * so a visitor can look a product over the way a shop's category page lets
- * them, before opening it for the whole review (Vini, 13 Dec 2026).
+ * them, before opening it for the whole review (Vini, 13 Dec 2026). Fingers,
+ * trackpads and a mouse drag all swipe (`useSlides`); the arrows stay for a
+ * mouse that would rather click.
  *
  * Every picture is a link to the product page, as the single picture was: a
  * tap opens the product, a sideways swipe moves to the next picture (the
- * browser never turns a scroll into a click). The scrolling is the browser's
- * own CSS scroll snapping, as in the product page's Gallery; arrows appear on
+ * browser never turns a scroll or a drag into a click). Arrows appear on
  * desktop while the pointer is over the picture.
  *
  * Not in the design system (its ProductCard shows one picture): the same
@@ -21,23 +23,8 @@ import { Icon } from "@/components/ui";
  * it a README at the next re-export.
  */
 export function CardGallery({ images, name, href, ratio }: { images: string[]; name: string; href?: string; ratio?: CSSProperties["aspectRatio"] }) {
-  const track = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
+  const { track, at, go, onScroll } = useSlides(images.length);
   const frame = ratio ? { aspectRatio: ratio } : undefined;
-
-  function go(i: number) {
-    const el = track.current;
-    if (!el) return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ left: Math.max(0, Math.min(images.length - 1, i)) * el.clientWidth, behavior: calm ? "auto" : "smooth" });
-  }
-
-  function onScroll() {
-    const el = track.current;
-    if (!el) return;
-    const now = Math.round(el.scrollLeft / el.clientWidth);
-    if (now !== at) setAt(now);
-  }
 
   return (
     <div className="gallery-stage card-gallery">

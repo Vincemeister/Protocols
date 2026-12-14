@@ -25,3 +25,11 @@
   .curation-choose { flex-direction: row; align-items: flex-end; }
   .curation-choose .fv-field { flex: 1; }
 }
+/* A published product's pictures, reordered by dragging (useDragOrder): a wrapping row of squares. */
+.curation-order { display: flex; flex-direction: column; gap: var(--space-2); }
+.curation-covers { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.curation-cover { position: relative; width: 72px; height: 72px; border: 1px solid var(--line); background: var(--surface-sunken); overflow: hidden; cursor: grab; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.curation-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.curation-cover[data-held="true"] { z-index: 2; cursor: grabbing; box-shadow: var(--shadow-lg); }
+.curation-cover-n { position: absolute; top: 0; left: 0; padding: 0 var(--space-1); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.curation-hint { margin: 0; color: var(--ink-muted); }

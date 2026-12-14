@@ -116,6 +116,26 @@ export async function refetchAllPictures(): Promise<CurationState> {
 }
 
 /**
+ * A published product's pictures in a new order, as dragged on Published:
+ * the first is the one cards, feeds and list covers show (for a shop whose
+ * first picture is a lifestyle shot rather than the product). Only the order
+ * changes: the same pictures must come back, and the logo is left as it is.
+ * Called straight from the screen when a picture is let go.
+ */
+export async function setPictureOrder(product: string, order: string[]): Promise<CurationState> {
+  const me = await requireCreator();
+  if (!isId(product)) return { error: "That product is no longer there." };
+  const { data } = await me.db.from("products").select("image_urls").eq("id", product).maybeSingle();
+  const pictures = ((data?.image_urls ?? []) as string[]).slice(0, 20);
+  const same = order.length === pictures.length && order.every((p) => pictures.includes(p));
+  if (!same) return { error: "The pictures changed meanwhile. Reload the page." };
+  const { error } = await me.db.rpc("seed_set_pictures", { product, pictures: order, logo: null });
+  if (error) return { error: "We couldn't save the order. Try again." };
+  updateTag(PUBLIC_DATA);
+  return { done: "Order saved." };
+}
+
+/**
  * Store the brand's logo found on a page (its own site, or the product's page
  * when that is the brand's shop) and give it to a published product, keeping
  * its pictures. Answers whether a logo was stored.

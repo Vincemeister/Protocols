@@ -6,6 +6,7 @@ import { Alert, BrandChip, Button, Icon, Select, TextField } from "@/components/
 import { FieldShell } from "@/components/ui/Field";
 import { saveProduct, type FormState } from "@/lib/creator/actions";
 import type { MyList } from "@/lib/creator/data";
+import { useDragOrder } from "./useDragOrder";
 import { usePictures } from "./usePictures";
 
 export interface DetailsValues {
@@ -54,6 +55,7 @@ export function DetailsForm({ lists, values, found }: DetailsFormProps) {
     },
     {},
   );
+  const dragging = useDragOrder({ keys: pictures.order, move: pictures.reorder, disabled: pending });
 
   const codeHelp = code.trim()
     ? `Shown as "${benefit.trim() ? `${benefit.trim()} with ${code.trim()}` : `Code ${code.trim()}`}" under your review.`
@@ -85,6 +87,7 @@ export function DetailsForm({ lists, values, found }: DetailsFormProps) {
             return (
               <button
                 key={t.key} type="button" className="creator-picture-tile" aria-pressed={place > 0} disabled={pending}
+                {...(place ? dragging.bind(t.key) : {})}
                 aria-label={place ? `Picture ${i + 1}, ${place === 1 ? "the cover" : `number ${place}`}. Tap to drop it.` : `Picture ${i + 1}, not used. Tap to add it.`}
                 onClick={() => pictures.toggle(t.key)}
               >
@@ -103,7 +106,7 @@ export function DetailsForm({ lists, values, found }: DetailsFormProps) {
         </div>
         <p className="caption creator-muted">
           {pictures.notice ?? (pictures.tiles.length
-            ? `${pictures.chosen} of ${pictures.tiles.length} chosen. Number 1 is the cover. Tap a picture to drop it or add it back.`
+            ? `${pictures.chosen} of ${pictures.tiles.length} chosen. The first is the cover. Hold and drag to reorder; tap to drop or add back.`
             : "Add pictures: the product's, and your own of it in use. Square ones look best.")}
         </p>
       </div>
