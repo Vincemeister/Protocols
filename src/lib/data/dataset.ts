@@ -32,6 +32,8 @@ export interface ReviewRow {
   product_id: string; body_text: string; tidied: boolean; published_at: string | null; updated_at: string;
   /** Seed pipeline: a quotation from a source, and which one. */
   is_verbatim?: boolean | null; source_title?: string | null; source_url?: string | null; source_published_at?: string | null; quote_start_hint?: string | null;
+  /** The other sources that recommend the product, newest first (20261214000000_more_mentions.sql). */
+  also_sources?: { title?: string | null; url?: string | null; published_at?: string | null }[] | null;
 }
 export interface CodeRow {
   product_id: string; code: string | null; link: string | null; benefit_text: string | null; status: string;
@@ -68,6 +70,11 @@ export async function loadDataset(): Promise<Dataset> {
     db.from("profile_follow_counts").select("profile_id, followers, following"),
     db.from("product_like_counts").select("product_id, likes"),
   ]);
+  // The other issues a product was recommended in. Asked for on its own and allowed to fail, so the
+  // site builds whether or not 20261214000000_more_mentions.sql is applied yet; fold it into the
+  // reviews read above once it is.
+  const mentions = await db.from("reviews").select("product_id, also_sources");
+  const also = new Map(((mentions.error ? [] : mentions.data) as unknown as Pick<ReviewRow, "product_id" | "also_sources">[] ?? []).map((m) => [m.product_id, m.also_sources]));
   const [profiles, lists, products, reviews, codes, follows, likes] = results;
   const failed = results.find((r) => r.error);
   if (failed?.error) throw new Error(`Could not load the public data: ${failed.error.message}`);
@@ -76,7 +83,7 @@ export async function loadDataset(): Promise<Dataset> {
     profiles: (profiles.data ?? []) as unknown as ProfileRow[],
     lists: (lists.data ?? []) as ListRow[],
     products: (products.data ?? []) as ProductRow[],
-    reviews: (reviews.data ?? []) as unknown as ReviewRow[],
+    reviews: ((reviews.data ?? []) as unknown as ReviewRow[]).map((r) => ({ ...r, also_sources: also.get(r.product_id) ?? [] })),
     referral_codes: (codes.data ?? []) as unknown as CodeRow[],
     follow_counts: (follows.data ?? []) as Dataset["follow_counts"],
     like_counts: (likes.data ?? []) as Dataset["like_counts"],

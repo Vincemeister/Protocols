@@ -125,8 +125,8 @@ test("approving publishes the quote as the review, with its source; nothing else
   });
   assert.equal(curated?.curation_status, "curated");
 
-  // A second product of the same name in the same list gets its own address.
-  const again = (await candidate("I gift it constantly.")).rows[0].id;
+  // A second product of the same name in the same list gets its own address (another author's: the same book would join the first).
+  const again = (await candidate("I gift it constantly.", { brand: "Another Author" })).rows[0].id;
   const second = (await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [again, books]))!.id;
   assert.equal((await one<{ slug: string }>(`select slug from products where id = $1`, [second]))?.slug, "the-art-of-learning-2");
 });
@@ -530,3 +530,41 @@ function insertCandidate(quote: string, source: string) {
   const q = quote.replace(/'/g, "''");
   return `insert into candidates (profile_id, source_id, product_name, quote) select profile_id, id, 'x', '${q}' from sources where id = '${source}'`;
 }
+
+test("a product recommended in two issues is one product that cites both; a sponsor's repeat is not cited", async () => {
+  const text = "Draft No. 4 by John McPhee. One of the best books about writing. I am rereading it now.";
+  const src = async (ext: string, at: string) => (await one<{ id: string }>(
+    `insert into sources (profile_id, kind, title, published_at, external_id, raw_text) values ($1, 'newsletter', '5-Bullet Friday', $2, $3, $4) returning id`, [tim, at, ext, text]))!.id;
+  const y2024 = await src("m-2024", "2024-08-16T12:00:00Z");
+  const y2020 = await src("m-2020", "2020-09-18T12:00:00Z");
+  const y2026 = await src("m-2026", "2026-03-06T12:00:00Z");
+  const book = { product_name: "Draft No. 4", brand: "John McPhee" };
+  const add = async (source_id: string, quote: string, extra = {}) => (await candidate(quote, { ...book, source_id, ...extra })).rows[0].id;
+  const review = (product: string) => one<{ body_text: string; at: string; also: string[] }>(
+    `select body_text, to_char(source_published_at, 'YYYY') as at,
+            array(select to_char((e->>'published_at')::timestamptz, 'YYYY') from jsonb_array_elements(also_sources) e) as also
+     from reviews where product_id = $1`, [product]);
+
+  const product = (await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [await add(y2024, "One of the best books about writing."), books]))!.id;
+  assert.deepEqual((await review(product))?.also, []);
+
+  // An older mention approved afterwards joins by itself: the words stay, the source is added.
+  const older = await add(y2020, "I am rereading it now.");
+  assert.equal((await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [older, books]))!.id, product);
+  assert.deepEqual(await review(product), { body_text: "One of the best books about writing.", at: "2024", also: ["2020"] });
+  assert.equal((await one<{ status: string }>(`select status from candidates where id = $1`, [older]))?.status, "merged");
+
+  // A newer one takes over the review; what it replaces is kept, newest first.
+  assert.equal((await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [await add(y2026, "I am rereading it now."), books]))!.id, product);
+  assert.deepEqual(await review(product), { body_text: "I am rereading it now.", at: "2026", also: ["2024", "2020"] });
+  assert.equal((await db.query(`select 1 from products where name = 'Draft No. 4'`)).rows.length, 1);
+
+  // Visitors read the other sources with the review.
+  await db.exec("set role anon");
+  assert.equal((await one<{ n: number }>(`select jsonb_array_length(also_sources) as n from reviews where product_id = $1`, [product]))?.n, 2);
+  await db.exec("reset role");
+
+  // A sponsor's read of the same product does not join on its own.
+  const sponsor = (await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [await add(y2020, "One of the best books about writing.", { speaker: "sponsor_read" }), books]))!.id;
+  assert.notEqual(sponsor, product);
+});
