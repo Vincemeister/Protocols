@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
 import { datedAt, fromSource, wasEdited } from "./dated";
+import { shopMarkOf, type ShopMark } from "@/lib/shop-mark";
 import { PUBLIC_DATA, loadDataset, type Dataset, type ListRow, type ProductRow, type ProfileRow } from "./dataset";
 
 // What the public pages show, shaped for the screens. Each function is cached
@@ -37,6 +38,8 @@ export interface PublicList {
 }
 export interface PublicProduct {
   id: string; slug: string; name: string; brand?: string; brandLogo?: string; url?: string; domain?: string;
+  /** A book without a logo: the mark of the shop its link leads to (shop-mark.ts). */
+  brandMark?: ShopMark;
   /** The cover picture (the first), for cards and list covers; and all of them, in order, for the product page. */
   image?: string; images: string[];
   review: string; source?: ReviewSource; code?: PublicCode; likes: number;
@@ -83,6 +86,7 @@ function toProduct(pr: ProductRow, list: ListRow, owner: ProfileRow, position: n
   const edited = wasEdited(review);
   return {
     id: pr.id, slug: pr.slug, name: pr.name, brand: pr.brand ?? undefined, brandLogo: pr.brand_logo_url ?? undefined, image: pr.image_url ?? undefined,
+    brandMark: pr.brand_logo_url ? undefined : shopMarkOf(pr.source_url, list.name),
     images: pr.image_urls?.length ? pr.image_urls : pr.image_url ? [pr.image_url] : [],
     url: code?.link ?? pr.source_url ?? undefined, domain: pr.source_domain ?? undefined, review: review.body_text,
     source: review.is_verbatim && review.source_title
