@@ -21,33 +21,20 @@ const outfit = localFont({
   ],
 });
 
-// Fraunces, for the creator's own words only: the text of a review on the
-// product page and on cards (see .review-text in frame.css). Outfit stays the
-// voice of everything the app says. Fraunces is a soft, rounded serif that
-// echoes Outfit's curves; the "full" files carry its SOFT axis, set in CSS.
-// Self-hosted for the same reason as Outfit. Its italic is loaded too:
-// reviews keep the creator's italics.
+// Atkinson Hyperlegible Next, for the creator's own words only: the text of
+// a review on the product page and on cards (see .review-text in frame.css).
+// Outfit stays the voice of everything the app says. Chosen by Vince on 16 Dec
+// over Source Serif 4, Fraunces and Literata: a sans drawn for legibility, so
+// reviews read easily and still sit with Outfit. Self-hosted for the same
+// reason as Outfit; its italic is loaded too, as reviews keep the creator's italics.
 const reading = localFont({
   variable: "--font-reading",
-  display: "swap",
-  src: [
-    { path: "../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2", weight: "100 900", style: "normal" },
-    { path: "../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-italic.woff2", weight: "100 900", style: "italic" },
-  ],
-});
-
-// PREVIEW ONLY, to compare with Fraunces on real pages (16 Dec): add
-// ?font=atkinson (or ?font=fraunces) to any address; the choice is kept for
-// the tab. Remove this font, the script below and the CSS rule before merging.
-const atkinson = localFont({
-  variable: "--font-atkinson",
   display: "swap",
   src: [
     { path: "../../node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2", weight: "200 800", style: "normal" },
     { path: "../../node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-italic.woff2", weight: "200 800", style: "italic" },
   ],
 });
-const reviewFontPreviewScript = `try{var f=new URLSearchParams(location.search).get("font");if(f)sessionStorage.setItem("fv-review-font",f);f=sessionStorage.getItem("fv-review-font");if(f)document.documentElement.setAttribute("data-review-font",f)}catch(e){}`;
 
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
@@ -68,9 +55,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     // The inline script sets data-theme (and data-products) before paint, so the attribute
     // differs from what the server sent: suppressHydrationWarning covers it.
-    <html lang="en" className={`${outfit.variable} ${reading.variable} ${atkinson.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${outfit.variable} ${reading.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript + productViewInitScript + reviewFontPreviewScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + productViewInitScript }} />
       </head>
       <body>{children}</body>
     </html>

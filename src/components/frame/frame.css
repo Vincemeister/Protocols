@@ -125,38 +125,22 @@
 .profile-curated a { color: var(--ink); }
 .source-line { margin: 0; }
 .source-line a { color: inherit; }
-/* The review on the product page, set for reading (Vince, 14 Dec: "dense, and
-   too contrasty"). Not in the design system yet; fold it in at the next re-export:
-   - a serif reading face (Fraunces since 16 Dec, Source Serif 4 before); Outfit stays for names, titles, buttons;
-   - a column of about 65 characters, where 640px of Outfit ran near 90;
-   - 30px lines for 18px type (body-lg has 28px);
-   - text softer than --ink, mixed from the theme's own ink and surface,
+/* The creator's own words, set for reading (Vince, 14 and 16 Dec: "dense, and
+   too contrasty", then "incoherent" between the product page and cards).
+   The rule: a review is in the reading face wherever it appears, everything the
+   app says is in Outfit. Not in the design system yet; fold it in at the next re-export:
+   - the reading face is Atkinson Hyperlegible Next (Vince's pick, 16 Dec);
+   - on the product page a column of about 65 characters, where 640px of Outfit
+     ran near 90, and 30px lines for 18px type (body-lg has 28px);
+   - cards keep their three-line clamp and 16px, with 26px lines;
+   - text a step softer than --ink, mixed from the theme's own ink and surface,
      so it follows both themes with no new colour. */
 .review-text, .fv-product-review {
-  font-family: var(--font-reading), Georgia, "Times New Roman", serif;
-  font-variation-settings: "SOFT" 100, "WONK" 0; /* Fraunces at its softest, without the wonky letters */
+  font-family: var(--font-reading), system-ui, sans-serif;
   color: color-mix(in srgb, var(--ink) 84%, var(--surface));
 }
-.review-text {
-  font-size: 18px; line-height: 30px;
-  max-width: 60ch; /* about 65 characters a line in this face */
-}
-/* The same voice on every card (16 Dec, Vince: the product page and the list
-   "looked a tad incoherent"). The rule: the creator's own words are in the
-   reading face, everything the app says is in Outfit. Cards keep their
-   three-line clamp and 16px; lines open up a little to match the page. */
+.review-text { font-size: 18px; line-height: 30px; max-width: 60ch; }
 .fv-product-review { line-height: 26px; }
-/* Fraunces only: a touch lighter, more open and softer in colour (16 Dec, Vince on
-   desktop: "too condensed", "too dark"). Atkinson keeps the values above, as he liked it. */
-html:not([data-review-font="atkinson"]) :is(.review-text, .fv-product-review) {
-  font-weight: 360; letter-spacing: 0.01em;
-  color: color-mix(in srgb, var(--ink) 74%, var(--surface)); /* about #594a4e on white */
-}
-html:not([data-review-font="atkinson"]) .fv-product-review { line-height: 28px; }
-/* PREVIEW ONLY (see layout.tsx): ?font=atkinson sets reviews in Atkinson Hyperlegible Next. */
-html[data-review-font="atkinson"] .review-text, html[data-review-font="atkinson"] .fv-product-review {
-  font-family: var(--font-atkinson), system-ui, sans-serif; font-variation-settings: normal;
-}
 /* Links inside a review (ReviewText): the `link` token, underlined on hover only, and a long site name may break. */
 .review-text a { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
 .review-text a:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
