@@ -2,7 +2,7 @@
 
 How a creator's profile is built from their own public output, step by step, by a Claude session with the Supabase connector. No n8n, no paid API: the reading and extracting are done by the session, and the database refuses anything that breaks the rules. The why is in the project doc `favolist/seed-pipeline.md`; the tables and functions are in `supabase/migrations/20261203000100_seed_pipeline.sql`; the rules are tested in `tests/database.test.ts`.
 
-**Before the first run:** the two migrations of 3 Dec 2026 must be applied to the live project (Vini's go). Until then none of the tables below exist.
+Every migration up to `20261214000000_more_mentions.sql` is applied to the live project.
 
 ## The rules the database enforces (so a session cannot get them wrong)
 
@@ -20,10 +20,14 @@ values ('tim.ferriss', 'Tim Ferriss', '…', 'curated',
 returning id;
 
 insert into lists (owner_id, name, slug, position) values
-  (:profile, 'Books', 'books', 0), (:profile, 'Gadgets', 'gadgets', 1),
-  (:profile, 'Apps & software', 'apps-software', 2), (:profile, 'Health & supplements', 'health-supplements', 3),
-  (:profile, 'Audio', 'audio', 4);
+  (:profile, 'Books', 'books', 0), (:profile, 'Food & drink', 'food-drink', 1),
+  (:profile, 'Kitchen & coffee', 'kitchen-coffee', 2), (:profile, 'Supplements', 'supplements', 3),
+  (:profile, 'Fitness & recovery', 'fitness-recovery', 4), (:profile, 'Home & sleep', 'home-sleep', 5),
+  (:profile, 'Outdoors & clothing', 'outdoors-clothing', 6), (:profile, 'Tech & audio', 'tech-audio', 7),
+  (:profile, 'Apps & software', 'apps-software', 8), (:profile, 'Games & fun', 'games-fun', 9);
 ```
+
+**The ten categories** (Vini, 15 Dec 2026, chosen once Tim's page passed 200 products; the first seven had become lopsided, with "Gadgets" a catch-all). Start a new creator from the same ten and drop what stays empty. What goes where: consumables in Food & drink, the tools that make them in Kitchen & coffee; pills, powders and drink mixes in Supplements; training and bodywork tools in Fitness & recovery; bed, air, grooming, pets and things for the house in Home & sleep; anything worn or carried outdoors in Outdoors & clothing; microphones, headphones, chargers and desk gear in Tech & audio; board games, puzzles and toys in Games & fun. A candidate's `category` must be one of the list names exactly: the Waiting screen preselects the list called the same. Moving a product afterwards is `update products set list_id = …` (there is no screen for it on Published yet), and its address changes with its list.
 
 The bio is the creator's own one-liner from their site, not ours. No avatar unless we have the right to the picture.
 
@@ -71,12 +75,24 @@ The rules (seed-pipeline §5), in short:
 - `code`, `code_url`, `code_terms` only when the source states them; copy exactly.
 - `category`: which of the creator's lists it belongs in. `confidence` below 0.6 is still inserted; it is the approver's cue.
 - Return nothing rather than guess.
+- **What was left out on purpose in the 2020 to 2026 backfill**, and should be again: articles, essays, podcasts, films and music; people, charities and events; tips and recipes; things he says he is only looking into; giveaways (the passage is about the giveaway); an item whose section is only the shop's description with no word of his own; his own products (the Coyote game); a sponsor whose read has no first-person sentence (Incogni, Gusto, Harbor).
 
 ```sql
 insert into candidates (profile_id, source_id, product_name, brand, product_url, category, item_kind,
                         speaker, quote, raw_excerpt, quote_start_hint, code, code_url, code_terms, confidence)
 values (…);
 ```
+
+**How the backfill was done (14 Dec 2026, 189 candidates in one session).** The quote is never typed: it is cut out of the stored section by SQL between two markers, so it cannot differ from the source.
+
+1. List a year's sections, with each link's address replaced by a mark so the text can be read: sections where `likely_product`, or the body has an Amazon address, or the body opens with a bold name and a link (`^\*\*[^*“”]+\*\*\s*\(https?://`), leaving out `Introduction`, `P.S.` and headings that say quote, article, podcast, video and the like. In the 2020 and 2021 issues a heading ends in a dash.
+2. Choose the items by the rules above. For each, pick a start marker and an end marker: a few words of his own sentence(s) saying why. A marker must not run across a link (the address sits inside the text there); the cut may contain links.
+3. Insert from a `values` list of (first 8 characters of the source id, heading prefix, name, brand, category, kind, speaker, start marker, end marker, deal marker, confidence, own-paragraph flag): join it to `sources` and `source_sections`, take `substring(body from <start> for <end>)` as the quote, the first link of the section as `product_url`, and have the same statement answer how many were wanted and how many went in, with the body of each miss.
+4. In a section that holds several products, set `raw_excerpt` to the item's own paragraph (the one the start marker is in); otherwise leave it to the database.
+5. **Sponsors** come from the `P.S.` of their most recent issue, once each, `speaker = 'sponsor_read'`, `raw_excerpt` the paragraph where he speaks for himself, `deal_from` the first words of the offer, `product_url` the first link of the section.
+6. Afterwards check the queue: the same `dedupe_key` twice (make a repeat's name and brand match the first mention's, see below), two candidates with one address, a passage that still holds "code", "% off" or "offer" (set `deal_from`), a candidate with no address or no passage.
+
+Through the Supabase connector, inserts and updates run at once; a `delete` and anything that alters a table makes Supabase ask Vini to confirm on his screen within a minute, which has only worked from his computer, not his phone.
 
 An insert that fails with "quote is not word for word in its source" is the rule working: fix the quote from the source, or drop the candidate. Never edit `raw_text` to make a quote fit.
 
@@ -114,14 +130,23 @@ select reject_candidate(:candidate, 'vini', 'why');
 
 ## 6. Pictures
 
-Approving on the screen also gives the product its pictures: the app reads the candidate's `product_url` the way it reads a creator's pasted link, copies the first six pictures and the brand's logo into storage, and saves them (`seed_set_pictures`). So a candidate should carry the address of the product's own page, not of a search or an article. A candidate without one, or whose page cannot be read (Amazon often), is approved without a picture; approving by SQL never fetches any.
+Approving on the screen also gives the product its pictures: the app reads the candidate's `product_url` the way it reads a creator's pasted link, copies up to ten pictures (the shop's own gallery first, its sharing picture last) and the brand's logo into storage, and saves them (`seed_set_pictures`). So a candidate should carry the address of the product's own page, not of a search or an article. A candidate without one, or whose page cannot be read (Amazon often), is approved without a picture; approving by SQL never fetches any.
 
 The files sit in the approving admin's own storage folder. Deleting that admin's account would empty the folder and take the curated products' pictures with it.
 
+## What needs Vini's word
+
+Merging a pull request, applying a migration to the live project, changing live data (products, lists, reviews), and anything that costs money. Ask once, with everything batched, and carry on with the rest. Filling the Waiting queue is not public and needs no asking once he has said to seed a creator; approving is his, on the screen.
+
+## Where it stands (16 Dec 2026)
+
+Tim Ferriss: all 344 issues of 5-Bullet Friday, 2020 to 2026, are stored with links and emphasis; 211 candidates were approved into 207 products across the ten categories (four are second mentions that joined their product). The queue is empty.
+
 ## Not built yet
 
-- The rest of the newsletter backfill: the first run took 22 candidates from the 2026 issues; 2020 to 2025 and the remaining 2026 sections (books under "What I'm reading", apps) are untouched. It starts with Vini storing the export on the Sources tab.
-- The same upload for podcast transcripts and web pages: the reader only knows the newsletter export's shape.
+- A book's `brand` is its author and is never shown in the badge: Amazon's mark for a book linked to Amazon, no badge otherwise (`chipOf`, `src/lib/shop-mark.ts`). Nothing to do at extraction except keep the author out of `product_name`.
+- New issues as they arrive: the same export and upload, then step 3 for the new sections only.
+- The same upload for podcast transcripts and web pages (the blog's gift guides): the reader only knows the newsletter export's shape.
 - The weekly run as a scheduled Claude task (and its entry in the Automations Registry).
 - The database fetching sources itself (`http` extension), which would make the weekly run independent of Vini's computer.
-- A way to add or change pictures on an approved curated product afterwards; the claim flow.
+- Moving a product to another list from the Published tab; the claim flow.
