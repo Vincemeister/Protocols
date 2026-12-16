@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState, useTransition } from "react";
+import { chipOf } from "@/lib/shop-mark";
 import { SourceLine } from "@/components/public/SourceLine";
 import { Alert, Badge, BrandChip, EmptyState, Select, Tabs, TextArea, TextField } from "@/components/ui";
 import { useDragOrder } from "@/components/creator/useDragOrder";
@@ -92,7 +93,7 @@ function Candidate({ candidate: c, locked, lists, suggested, approve, reject }: 
           <div className="fv-overline">@{c.username}{c.category ? ` · ${c.category}` : ""}</div>
           <h2 className="heading-6">{c.name}</h2>
         </div>
-        {c.brand ? <BrandChip name={c.brand} /> : null}
+        <Chip brand={c.brand} url={c.url} list={c.category} />
       </div>
       <SourceLine source={{ ...c.source, hint: c.hint }} />
       <div className="curation-facts caption">
@@ -195,7 +196,7 @@ function Published({ review: r, save, fetchPictures, fetchLogo, setOrder }: { re
           <div className="fv-overline">@{r.username} · {r.list}</div>
           <h2 className="heading-6">{r.name}</h2>
         </div>
-        {r.brand ? <BrandChip name={r.brand} /> : null}
+        <Chip brand={r.brand} logo={r.logo} url={r.url} list={r.list} />
       </div>
       <SourceLine source={r.source} />
       {r.matched ? null : <div className="curation-facts caption"><Badge label="No source matched" tone="warning" /><span>Kept as it is until its issue is stored on Sources.</span></div>}
@@ -316,4 +317,10 @@ function Logo({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
       </form>
     </details>
   );
+}
+
+/** The chip as the public page will show it: a book shows its shop's mark or nothing, never the author. */
+function Chip({ brand, logo, url, list }: { brand?: string; logo?: boolean; url?: string; list?: string }) {
+  const chip = chipOf({ brand, logo: logo ? "stored" : null, url }, list);
+  return chip.name || chip.mark ? <BrandChip name={chip.name ?? ""} mark={chip.mark} /> : null;
 }
