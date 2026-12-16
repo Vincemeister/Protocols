@@ -127,13 +127,14 @@
 .source-line a { color: inherit; }
 /* The review on the product page, set for reading (Vince, 14 Dec: "dense, and
    too contrasty"). Not in the design system yet; fold it in at the next re-export:
-   - a serif reading face (Source Serif 4); Outfit stays for names, titles, buttons;
+   - a serif reading face (Fraunces since 16 Dec, Source Serif 4 before); Outfit stays for names, titles, buttons;
    - a column of about 65 characters, where 640px of Outfit ran near 90;
    - 30px lines for 18px type (body-lg has 28px);
    - text a step softer than --ink, mixed from the theme's own ink and surface,
      so it follows both themes with no new colour. */
 .review-text, .fv-product-review {
   font-family: var(--font-reading), Georgia, "Times New Roman", serif;
+  font-variation-settings: "SOFT" 100, "WONK" 0; /* Fraunces at its softest, without the wonky letters */
   color: color-mix(in srgb, var(--ink) 84%, var(--surface));
 }
 .review-text {

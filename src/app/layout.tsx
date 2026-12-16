@@ -21,17 +21,18 @@ const outfit = localFont({
   ],
 });
 
-// Source Serif 4, for long reading only: the text of a review on the product
-// page (see .review-text in frame.css). Outfit stays the voice of everything
-// else; a geometric sans tires the eye over several paragraphs. Self-hosted
-// for the same reason as Outfit. Its italic is loaded too: reviews keep the
-// creator's italics.
+// Fraunces, for the creator's own words only: the text of a review on the
+// product page and on cards (see .review-text in frame.css). Outfit stays the
+// voice of everything the app says. Fraunces is a soft, rounded serif that
+// echoes Outfit's curves; the "full" files carry its SOFT axis, set in CSS.
+// Self-hosted for the same reason as Outfit. Its italic is loaded too:
+// reviews keep the creator's italics.
 const reading = localFont({
   variable: "--font-reading",
   display: "swap",
   src: [
-    { path: "../../node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2", weight: "200 900", style: "normal" },
-    { path: "../../node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-italic.woff2", weight: "200 900", style: "italic" },
+    { path: "../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2", weight: "100 900", style: "normal" },
+    { path: "../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-italic.woff2", weight: "100 900", style: "italic" },
   ],
 });
 
