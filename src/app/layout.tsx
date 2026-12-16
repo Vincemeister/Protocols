@@ -36,6 +36,19 @@ const reading = localFont({
   ],
 });
 
+// PREVIEW ONLY, to compare with Fraunces on real pages (16 Dec): add
+// ?font=atkinson (or ?font=fraunces) to any address; the choice is kept for
+// the tab. Remove this font, the script below and the CSS rule before merging.
+const atkinson = localFont({
+  variable: "--font-atkinson",
+  display: "swap",
+  src: [
+    { path: "../../node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2", weight: "200 800", style: "normal" },
+    { path: "../../node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-italic.woff2", weight: "200 800", style: "italic" },
+  ],
+});
+const reviewFontPreviewScript = `try{var f=new URLSearchParams(location.search).get("font");if(f)sessionStorage.setItem("fv-review-font",f);f=sessionStorage.getItem("fv-review-font");if(f)document.documentElement.setAttribute("data-review-font",f)}catch(e){}`;
+
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: "The products people actually use, reviewed in their own words.",
@@ -55,9 +68,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     // The inline script sets data-theme (and data-products) before paint, so the attribute
     // differs from what the server sent: suppressHydrationWarning covers it.
-    <html lang="en" className={`${outfit.variable} ${reading.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${outfit.variable} ${reading.variable} ${atkinson.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript + productViewInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + productViewInitScript + reviewFontPreviewScript }} />
       </head>
       <body>{children}</body>
     </html>
