@@ -130,7 +130,7 @@
    - a serif reading face (Fraunces since 16 Dec, Source Serif 4 before); Outfit stays for names, titles, buttons;
    - a column of about 65 characters, where 640px of Outfit ran near 90;
    - 30px lines for 18px type (body-lg has 28px);
-   - text a step softer than --ink, mixed from the theme's own ink and surface,
+   - text softer than --ink, mixed from the theme's own ink and surface,
      so it follows both themes with no new colour. */
 .review-text, .fv-product-review {
   font-family: var(--font-reading), Georgia, "Times New Roman", serif;
@@ -146,6 +146,13 @@
    reading face, everything the app says is in Outfit. Cards keep their
    three-line clamp and 16px; lines open up a little to match the page. */
 .fv-product-review { line-height: 26px; }
+/* Fraunces only: a touch lighter, more open and softer in colour (16 Dec, Vince on
+   desktop: "too condensed", "too dark"). Atkinson keeps the values above, as he liked it. */
+html:not([data-review-font="atkinson"]) :is(.review-text, .fv-product-review) {
+  font-weight: 360; letter-spacing: 0.01em;
+  color: color-mix(in srgb, var(--ink) 74%, var(--surface)); /* about #594a4e on white */
+}
+html:not([data-review-font="atkinson"]) .fv-product-review { line-height: 28px; }
 /* PREVIEW ONLY (see layout.tsx): ?font=atkinson sets reviews in Atkinson Hyperlegible Next. */
 html[data-review-font="atkinson"] .review-text, html[data-review-font="atkinson"] .fv-product-review {
   font-family: var(--font-atkinson), system-ui, sans-serif; font-variation-settings: normal;
