@@ -132,12 +132,19 @@
    - 30px lines for 18px type (body-lg has 28px);
    - text a step softer than --ink, mixed from the theme's own ink and surface,
      so it follows both themes with no new colour. */
-.review-text {
+.review-text, .fv-product-review {
   font-family: var(--font-reading), Georgia, "Times New Roman", serif;
-  font-size: 18px; line-height: 30px;
-  max-width: 60ch; /* about 65 characters a line in this face */
   color: color-mix(in srgb, var(--ink) 84%, var(--surface));
 }
+.review-text {
+  font-size: 18px; line-height: 30px;
+  max-width: 60ch; /* about 65 characters a line in this face */
+}
+/* The same voice on every card (16 Dec, Vince: the product page and the list
+   "looked a tad incoherent"). The rule: the creator's own words are in the
+   reading face, everything the app says is in Outfit. Cards keep their
+   three-line clamp and 16px; lines open up a little to match the page. */
+.fv-product-review { line-height: 26px; }
 /* Links inside a review (ReviewText): the `link` token, underlined on hover only, and a long site name may break. */
 .review-text a { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
 .review-text a:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
