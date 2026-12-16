@@ -125,19 +125,22 @@
 .profile-curated a { color: var(--ink); }
 .source-line { margin: 0; }
 .source-line a { color: inherit; }
-/* The review on the product page, set for reading (Vince, 14 Dec: "dense, and
-   too contrasty"). Not in the design system yet; fold it in at the next re-export:
-   - a serif reading face (Source Serif 4); Outfit stays for names, titles, buttons;
-   - a column of about 65 characters, where 640px of Outfit ran near 90;
-   - 30px lines for 18px type (body-lg has 28px);
+/* The creator's own words, set for reading (Vince, 14 and 16 Dec: "dense, and
+   too contrasty", then "incoherent" between the product page and cards).
+   The rule: a review is in the reading face wherever it appears, everything the
+   app says is in Outfit. Not in the design system yet; fold it in at the next re-export:
+   - the reading face is Atkinson Hyperlegible Next (Vince's pick, 16 Dec);
+   - on the product page a column of about 65 characters, where 640px of Outfit
+     ran near 90, and 30px lines for 18px type (body-lg has 28px);
+   - cards keep their three-line clamp and 16px, with 26px lines;
    - text a step softer than --ink, mixed from the theme's own ink and surface,
      so it follows both themes with no new colour. */
-.review-text {
-  font-family: var(--font-reading), Georgia, "Times New Roman", serif;
-  font-size: 18px; line-height: 30px;
-  max-width: 60ch; /* about 65 characters a line in this face */
+.review-text, .fv-product-review {
+  font-family: var(--font-reading), system-ui, sans-serif;
   color: color-mix(in srgb, var(--ink) 84%, var(--surface));
 }
+.review-text { font-size: 18px; line-height: 30px; max-width: 60ch; }
+.fv-product-review { line-height: 26px; }
 /* Links inside a review (ReviewText): the `link` token, underlined on hover only, and a long site name may break. */
 .review-text a { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
 .review-text a:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }

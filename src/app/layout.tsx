@@ -21,17 +21,18 @@ const outfit = localFont({
   ],
 });
 
-// Source Serif 4, for long reading only: the text of a review on the product
-// page (see .review-text in frame.css). Outfit stays the voice of everything
-// else; a geometric sans tires the eye over several paragraphs. Self-hosted
-// for the same reason as Outfit. Its italic is loaded too: reviews keep the
-// creator's italics.
+// Atkinson Hyperlegible Next, for the creator's own words only: the text of
+// a review on the product page and on cards (see .review-text in frame.css).
+// Outfit stays the voice of everything the app says. Chosen by Vince on 16 Dec
+// over Source Serif 4, Fraunces and Literata: a sans drawn for legibility, so
+// reviews read easily and still sit with Outfit. Self-hosted for the same
+// reason as Outfit; its italic is loaded too, as reviews keep the creator's italics.
 const reading = localFont({
   variable: "--font-reading",
   display: "swap",
   src: [
-    { path: "../../node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2", weight: "200 900", style: "normal" },
-    { path: "../../node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-italic.woff2", weight: "200 900", style: "italic" },
+    { path: "../../node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2", weight: "200 800", style: "normal" },
+    { path: "../../node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-italic.woff2", weight: "200 800", style: "italic" },
   ],
 });
 
