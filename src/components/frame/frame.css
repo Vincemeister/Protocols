@@ -141,6 +141,9 @@
 }
 .review-text { font-size: 18px; line-height: 30px; max-width: 60ch; }
 .fv-product-review { line-height: 26px; }
+/* A card's review opens the product page, like its picture and title (ProductCard). It keeps the review's
+   look: no link colour, no underline. tabIndex -1 there: the title is the keyboard's one stop per card. */
+.card-review-link { color: inherit; text-decoration: none; }
 /* Links inside a review (ReviewText): the `link` token, underlined on hover only, and a long site name may break. */
 .review-text a { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
 .review-text a:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
