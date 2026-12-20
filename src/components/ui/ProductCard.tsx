@@ -22,7 +22,9 @@ export interface ProductCardProps {
   // --- Beyond index.d.ts, for the designed screens (A1 Products tab, A2 list page) ---
   /** Position in a numbered list ("01"), top left instead of the creator. */
   number?: string;
-  /** The product page: the image and title link to it. */
+  /** The product page: the picture, the title and the review all link to it, so a tap anywhere on the
+   *  product opens its whole review (Vini, 20 Dec 2026: visitors tapped the text, nothing happened, and went
+   *  straight to the shop without reading the review). The action row keeps its own buttons. */
   href?: string;
   /** Image frame ratio; the screens use "4 / 3" in lists (the component default is square). */
   imageRatio?: CSSProperties["aspectRatio"];
@@ -65,7 +67,9 @@ export function ProductCard({
       <h3 className="fv-product-title">
         {href ? <Link href={href} style={{ color: "inherit", textDecoration: "none" }}>{product.name}</Link> : product.name}
       </h3>
-      <p className="fv-product-review">{review}</p>
+      <p className="fv-product-review">
+        {href ? <Link className="card-review-link" href={href} tabIndex={-1}>{review}</Link> : review}
+      </p>
       {reviewNote}
       {codeSlot ?? (code ? <CodeFrame label={codeLabel || "Code"} code={code} /> : null)}
       {actions ?? (
