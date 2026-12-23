@@ -568,3 +568,31 @@ test("a product recommended in two issues is one product that cites both; a spon
   const sponsor = (await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [await add(y2020, "One of the best books about writing.", { speaker: "sponsor_read" }), books]))!.id;
   assert.notEqual(sponsor, product);
 });
+
+test("a transcript is stored with its address, and never replaced once a product was taken from it", async () => {
+  const vini = (await one<{ auth_user_id: string }>(`select auth_user_id from profiles where username = 'vini'`))!.auth_user_id;
+  const sections = (body: string) => JSON.stringify([{ heading: "The wheel", body, product: false }]);
+  const SAID = "I've had this wheel for nine years. It has never once slipped. Next up is the kiln.";
+  const call = `select seed_import_transcript($1, $2, 'Everything on my bench', $3, 'mira-2026-03-14-bench', '2026-03-14T12:00:00Z', $4::jsonb) as a`;
+  const store = async (body: string) => (await one<{ a: { stored: boolean; sections?: number; reason?: string } }>(call, [tim, "web", "https://example.com/watch?v=1", sections(body)]))!.a;
+
+  await as(null, () => fails(call, [tim, "web", null, sections(SAID)], /permission denied/));
+  const candidateOf = await as(vini, async () => {
+    await fails(call, [tim, "newsletter", null, sections(SAID)], /podcast or a web/);
+    await fails(call, [tim, "web", "javascript:alert(1)", sections(SAID)], /starts with https/);
+    // Until something is taken from it, a better copy replaces it.
+    assert.equal((await store("A poorer copy.")).stored, true);
+    assert.equal((await store(SAID)).sections, 1);
+    return true;
+  });
+  assert.ok(candidateOf);
+  const source = (await one<{ id: string; url: string; raw_text: string }>(`select id, url, raw_text from sources where external_id = 'mira-2026-03-14-bench'`))!;
+  assert.equal(source.url, "https://example.com/watch?v=1");
+  assert.ok(source.raw_text.endsWith(SAID));
+
+  // The passage is the item's own stretch, not the chapter; storing the file again leaves it so.
+  const own = "I've had this wheel for nine years. It has never once slipped.";
+  const id = (await candidate("It has never once slipped.", { source_id: source.id, product_name: "Shimpo Whisper", brand: "Shimpo", item_kind: "physical", raw_excerpt: own })).rows[0].id;
+  await as(vini, async () => assert.deepEqual(await store(SAID + " More."), { stored: false, reason: "already stored, and products were taken from it" }));
+  assert.equal((await one<{ raw_excerpt: string }>(`select raw_excerpt from candidates where id = $1`, [id]))?.raw_excerpt, own);
+});
