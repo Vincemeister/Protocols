@@ -218,7 +218,11 @@ export async function saveReview(_: CurationState, form: FormData): Promise<Cura
 }
 
 /** One issue as the newsletter reader hands it over (src/lib/seed/newsletter.ts). */
-export interface IssueUpload { name: string; externalId: string; published: string; sections: { heading: string; body: string; product: boolean }[] }
+export interface IssueUpload {
+  name: string; externalId: string; published: string; sections: { heading: string; body: string; product: boolean }[];
+  /** Set when this is a video's or an episode's transcript (src/lib/seed/transcripts.ts) and not a newsletter issue. */
+  transcript?: { url: string | null; kind: "web" | "podcast" };
+}
 /** What became of one issue: stored (with how many sections, and how many products got their whole section), or why not. */
 export interface IssueAnswer { externalId: string; stored: boolean; sections?: number; passages?: number; reviews?: number; reason?: string }
 
@@ -245,9 +249,15 @@ export async function importIssues(profile: string, issues: IssueUpload[]): Prom
       answers.push({ externalId, stored: false, reason: "the issue could not be read" });
       continue;
     }
-    const { data, error } = await me.db.rpc("seed_import_source", {
-      profile, source_kind: "newsletter", source_title: String(issue.name ?? "").slice(0, 200), external: externalId, published: issue.published, sections,
-    });
+    const title = String(issue.name ?? "").slice(0, 200);
+    const { data, error } = issue.transcript
+      ? await me.db.rpc("seed_import_transcript", {
+          profile, source_kind: issue.transcript.kind === "podcast" ? "podcast" : "web", source_title: title,
+          source_url: issue.transcript.url ? String(issue.transcript.url).slice(0, 500) : null, external: externalId, published: issue.published, sections,
+        })
+      : await me.db.rpc("seed_import_source", {
+          profile, source_kind: "newsletter", source_title: title, external: externalId, published: issue.published, sections,
+        });
     const answer = (data ?? {}) as { stored?: boolean; sections?: number; passages?: number; reviews?: number; reason?: string };
     answers.push(error
       ? { externalId, stored: false, reason: /not allowed/.test(error.message) ? "not allowed" : "it could not be saved" }

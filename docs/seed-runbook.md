@@ -2,7 +2,7 @@
 
 How a creator's profile is built from their own public output, step by step, by a Claude session with the Supabase connector. No n8n, no paid API: the reading and extracting are done by the session, and the database refuses anything that breaks the rules. The why is in the project doc `favolist/seed-pipeline.md`; the tables and functions are in `supabase/migrations/20261203000100_seed_pipeline.sql`; the rules are tested in `tests/database.test.ts`.
 
-Every migration up to `20261214000000_more_mentions.sql` is applied to the live project.
+Every migration up to `20261214000000_more_mentions.sql` is applied to the live project; `20261224000000_transcripts.sql` waits for Vini's word.
 
 ## The rules the database enforces (so a session cannot get them wrong)
 
@@ -48,6 +48,17 @@ Where the text comes from, for Tim Ferriss (addresses verified 25 Oct 2026):
 **Newsletters: the app reads the export (since `20261205020000_source_sections.sql`).** Vini exported every 5-Bullet Friday issue from 2020 to 2026 as Markdown, one file per year: each issue under a `## <date> — 5-Bullet Friday — <title>` heading, each section's heading on a line between two rules of dashes. An admin opens **`/admin/curation/sources`**, chooses the files and stores them. The browser reads them (`src/lib/seed/newsletter.ts`) and `seed_import_source()` stores each issue: one `sources` row (`external_id` like `5bf-2026-11-21`, `raw_text` the whole issue's sections) and one `source_sections` row per section, whole, each link's address kept in brackets after its words, as the export shows it (since `20261206000000_review_links.sql`; a review shows them as links). Candidates already taken from an issue get their whole section as `raw_excerpt`. An issue is not replaced if a quote already taken from it is missing from the file. **A session never types newsletter text into the database.** Each issue's sections are its bullets, plus two with our own labels: `Introduction` (what stands before the first bullet, often the week's sponsor) and `P.S.` (what follows the sign-off, usually a deal). The sign-off itself is not stored. Sponsor codes are found in those two; `likely_product` is never set on them.
 
 **Making the export from Gmail (since 11 Dec 2026).** `python3 -I scripts/seed/mbox_to_export.py <Takeout .mbox> <out folder> --sender tim@fourhourbody.com --subject '\d+-Bullet|5-BF' --slug tim-ferriss-5bf` writes one file per year in the shape above from each email's HTML, so the creator's bold and italics come along as asterisks (`**bold**`, `*italic*`) and every link's address is the creator's own destination. Only mail from that sender is read; the footer, the subscriber's address and click-through addresses never reach the files. Store the files on the Sources tab as before. The word-for-word rule ignores asterisks (`20261211000000_review_emphasis.sql`), so a quote may be written with or without them.
+
+**Transcripts: the same upload (since `20261224000000_transcripts.sql`).** For a creator who speaks rather than writes. One Markdown file holds many recordings, each under `## 14 March 2026 — <show> — <title>`, then `- **Link:** https://…` (the source line links to it), optionally `- **Kind:** podcast`, then the transcript. Rules (`src/lib/seed/transcripts.ts`):
+
+- Timestamps alone on a line are dropped, so YouTube's "Show transcript" text can be pasted as copied. Captions then run on as one paragraph; text without such timestamps keeps its paragraphs, so write a conversation one speaker's turn to a paragraph (`**Lex Fridman** (00:12:34): words…`).
+- Sections: `- **Chapter:** 3:26 Recovery` lines above a timed transcript, or `### 12:34 Title` lines inside the text; without either, one section called "Transcript". At most 200 sections and 400,000 characters per recording; a file can hold any number.
+- A review's source line names the recording's title.
+- **Always set `raw_excerpt` for a candidate from a transcript**: the item's own stretch, cut out of the section by SQL between two markers, without the speaker's label. Left empty, the database would fill in the whole chapter.
+- A transcript that a candidate was taken from is never replaced: storing the file again leaves it, so new recordings can be added to the same file.
+- The text comes from the admin's file. A session does not type transcripts into the database.
+- YouTube asks a cloud session to prove it is not a bot, and that is not to be worked around. Video descriptions (product links, often the creator's own affiliate links, chapters) do load, and name the products.
+- Captions made by a machine mishear names. The word-for-word rule keeps such a slip, so prefer a stretch without one.
 
 The first run (5 Dec 2026) predates this: a session typed the sections its 22 candidates were taken from (heading and whole section) into `raw_text`, each checked by fingerprint against the file (`scripts/seed/newsletter_sections.py` found them). Storing the same issues from the export replaces that text with every section of the issue.
 
@@ -146,7 +157,7 @@ Tim Ferriss: all 344 issues of 5-Bullet Friday, 2020 to 2026, are stored with li
 ## Not built yet
 
 - New issues as they arrive: the same export and upload, then step 3 for the new sections only.
-- The same upload for podcast transcripts and web pages (the blog's gift guides): the reader only knows the newsletter export's shape.
+- The same upload for web pages (the blog's gift guides): the readers know the newsletter export and transcripts.
 - The weekly run as a scheduled Claude task (and its entry in the Automations Registry).
 - The database fetching sources itself (`http` extension), which would make the weekly run independent of Vini's computer.
 - Moving a product to another list from the Published tab; the claim flow.
