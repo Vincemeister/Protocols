@@ -4,7 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { useDragOrder } from "@/components/creator/useDragOrder";
 import { Modal } from "@/components/me/Modal";
 import { SourceLine } from "@/components/public/SourceLine";
-import { Alert, Badge, Button, EmptyState, Icon, SearchField, Select, TextArea, TextField } from "@/components/ui";
+import { Alert, Badge, Button, EmptyState, Icon, Photo, SearchField, Select, TextArea, TextField } from "@/components/ui";
 import { MAX_REVIEW } from "@/lib/creator/limits";
 import type { CurationState } from "@/lib/seed/actions";
 import type { CurationList, PublishedReview } from "@/lib/seed/data";
@@ -104,8 +104,7 @@ function Published({ review: r, lists, actions, open, toggle }: { review: Publis
     <article className="curation-row">
       <button type="button" className="curation-open curation-open-thumb" aria-expanded={open} onClick={toggle}>
         <span className="curation-thumb">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a stored picture, shown small */}
-          {r.images[0] ? <img src={r.images[0]} alt="" loading="lazy" /> : <Icon name="image" />}
+          {r.images[0] ? <Photo src={r.images[0]} widths={[200]} /> : <Icon name="image" />}
         </span>
         <span className="curation-open-text">
           <span className="curation-name">{r.name}</span>
@@ -247,8 +246,7 @@ function PictureOrder({ product, images, save }: { product: string; images: stri
       <div className="curation-covers" role="list" aria-label="Pictures, in order">
         {order.map((src, i) => (
           <div key={src} role="listitem" className="curation-cover" aria-label={i === 0 ? "The first picture" : `Picture ${i + 1}`} {...dragging.bind(src)}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- a stored picture, shown small */}
-            <img src={src} alt="" loading="lazy" draggable={false} />
+            <Photo src={src} widths={[480]} draggable={false} />
             {i === 0 ? <span className="curation-cover-n caption">Cover</span> : null}
           </div>
         ))}

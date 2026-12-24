@@ -41,30 +41,37 @@ const WORDMARK = 2.5;
 export function BrandChip({ name, logo, mark, badge = "auto" }: BrandChipProps) {
   const img = useRef<HTMLImageElement>(null);
   const [wordmark, setWordmark] = useState(false);
+  // Which logo has loaded. A logo loads when its card is scrolled near, and only then are its pixels read:
+  // on a page of two hundred cards, reading them all at once was two hundred requests nobody had scrolled to.
+  const [loaded, setLoaded] = useState<string>();
   const measure = () => {
     const el = img.current;
-    if (el && el.naturalHeight) setWordmark(el.naturalWidth / el.naturalHeight >= WORDMARK);
+    if (!el || !el.naturalHeight) return;
+    setWordmark(el.naturalWidth / el.naturalHeight >= WORDMARK);
+    setLoaded(logo);
   };
   // A logo already loaded before React took over the page fires no load event; read it here.
   useEffect(() => {
     if (img.current?.complete) measure();
+    // `measure` reads only the picture and `logo`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logo]);
   // A black logo on nothing would vanish on the dark theme's chip (and a white one on the light theme's):
   // that chip then takes the other theme's colours, which the tokens give to anything inside a data-theme.
   const [ground, setGround] = useState<{ logo: string; needs?: Ground }>();
   useEffect(() => {
-    if (!logo) return;
+    if (!logo || loaded !== logo) return;
     let current = true;
     void groundOf(logo).then((needs) => { if (current) setGround({ logo, needs }); });
     return () => { current = false; };
-  }, [logo]);
+  }, [logo, loaded]);
   const alone = Boolean((mark && !logo) || (logo && name && (badge === "logo" || (badge === "auto" && wordmark))));
   const gap = name && !alone ? "var(--space-2)" : 0;
   return (
     <span className="fv-brand-chip" data-theme={logo && ground?.logo === logo ? ground.needs : undefined} title={mark && !logo ? SHOP_NAMES[mark] : name}>
       {logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- brand logos are tiny and vary in aspect ratio
-        <img ref={img} src={logo} alt={alone ? name : ""} onLoad={measure} style={{ height: 20, maxWidth: alone ? 112 : 64, objectFit: "contain", marginRight: gap }} />
+        <img ref={img} loading="lazy" src={logo} alt={alone ? name : ""} onLoad={measure} style={{ height: 20, maxWidth: alone ? 112 : 64, objectFit: "contain", marginRight: gap }} />
       ) : mark ? (
         <svg viewBox="0 0 24 24" width={20} height={20} fill="currentColor" role="img" aria-label={SHOP_NAMES[mark]} style={{ marginRight: gap, flex: "none" }}>
           <path d={MARKS[mark]} />

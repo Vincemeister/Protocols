@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui";
-import { getAlso, getOthers } from "@/lib/data/discover";
+import { getOthers } from "@/lib/data/discover";
 import type { PublicProduct } from "@/lib/data/public";
-import { namesOf } from "@/lib/data/shared";
-import { withoutLeadingName, withoutLinks } from "@/lib/review-text";
-import { Faces } from "./Faces";
+import { cardText } from "@/lib/review-text";
 import "./discover.css";
 
 /**
@@ -32,7 +30,7 @@ export async function AlsoRecommended({ product }: { product: PublicProduct }) {
                   <span className="caption app-muted" title={p.addedExact}>In {p.list.name} · {p.added}</span>
                 </span>
               </span>
-              <span className="fv-product-review">{withoutLinks(withoutLeadingName(p.review, p.name, p.brand))}</span>
+              <span className="fv-product-review">{cardText(p.review, p.name, p.brand)}</span>
             </Link>
           ))}
         </>
@@ -49,17 +47,5 @@ export async function AlsoRecommended({ product }: { product: PublicProduct }) {
         </p>
       ) : null}
     </section>
-  );
-}
-
-/** On a card, under the review: "Also recommended by Rich Roll and Kevin Rose". Nothing when nobody else does. */
-export async function AlsoLine({ product }: { product: PublicProduct }) {
-  const others = (await getAlso())[product.id];
-  if (!others) return null;
-  return (
-    <Link className="also-line caption" href={`${product.href}#also`}>
-      <Faces people={others} max={3} />
-      <span>Also recommended by {namesOf(others.map((o) => o.name))}</span>
-    </Link>
   );
 }

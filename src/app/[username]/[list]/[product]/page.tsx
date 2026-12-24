@@ -10,7 +10,7 @@ import { AppFrame } from "@/components/frame/AppFrame";
 import { ForViewer } from "@/components/frame/ForViewer";
 import { FollowSmall, IconToggle, SaveButton, ShareIcon } from "@/components/social/controls";
 import { Avatar, BrandChip, Button, Icon, TopBar } from "@/components/ui";
-import { getMovedProduct, getProductPage } from "@/lib/data/public";
+import { getListAddresses, getMovedProduct, getProductPage } from "@/lib/data/public";
 import { withoutLeadingName } from "@/lib/review-text";
 import { isDemo } from "@/lib/data/demo";
 import { pageMeta } from "@/lib/share/meta";
@@ -20,6 +20,12 @@ import { productDescription } from "@/lib/share/text";
 import { StructuredData } from "@/components/share/StructuredData";
 
 type Params = Promise<{ username: string; list: string; product: string }>;
+
+// One product of each list is built ahead; the others are built on their first visit and kept (see the list page).
+export async function generateStaticParams() {
+  const all = (await getListAddresses()).flatMap(({ username, list, product }) => (product ? [{ username, list, product }] : []));
+  return all.length ? all : [{ username: "favolist", list: "none", product: "none" }];
+}
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { username, list, product } = await params;

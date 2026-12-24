@@ -1,15 +1,19 @@
 import "server-only";
-import { cacheLife, cacheTag } from "next/cache";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
 import { datedAt, fromSource, wasEdited } from "./dated";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { isBookList, shopMarkOf, type ShopMark } from "@/lib/shop-mark";
-import { PUBLIC_DATA, loadDataset, type Dataset, type ListRow, type ProductRow, type ProfileRow } from "./dataset";
+import { entriesOf, linksOf, publicLists, type Entry } from "./catalogue";
+import { loadCatalogue, loadCreator, loadFollowCounts, loadProducts, loadProfiles, publicData, type Catalogue, type Dataset, type ListRow, type ProductRow, type ProfileRow } from "./dataset";
+import { indexShared } from "./shared";
 
 // What the public pages show, shaped for the screens. Each function is cached
 // ('use cache'), so a page view costs no database round trip; relative dates
 // ("updated last week") are worked out here, inside the cache, because a
-// cached page may not read the clock itself.
+// cached page may not read the clock itself. What each one loads, and how long
+// it is kept, is in dataset.ts: a creator's pages load that creator, and what
+// mixes creators works on the light catalogue and loads whole only the
+// products it shows.
 
 export interface PublicProfile {
   id: string; username: string; name: string; avatar?: string; bio?: string; about?: string;
@@ -64,17 +68,16 @@ export interface PublicProduct {
   creator: { id: string; username: string; name: string; avatar?: string };
 }
 
-export function index(ds: Dataset) {
+export function index(ds: Pick<Dataset, "reviews" | "referral_codes" | "like_counts">) {
   const reviewOf = new Map(ds.reviews.filter((r) => r.published_at).map((r) => [r.product_id, r]));
   // Expired and retired codes are not shown anywhere; a stale one is shown on its product only.
   const codeOf = new Map(ds.referral_codes.filter((c) => c.status === "active" || c.status === "stale").map((c) => [c.product_id, c]));
   const likesOf = new Map(ds.like_counts.map((l) => [l.product_id, l.likes]));
-  const followsOf = new Map(ds.follow_counts.map((f) => [f.profile_id, f]));
-  return { reviewOf, codeOf, likesOf, followsOf };
+  return { reviewOf, codeOf, likesOf };
 }
 
-export function toProfile(p: ProfileRow, ix: ReturnType<typeof index>): PublicProfile {
-  const f = ix.followsOf.get(p.id);
+export function toProfile(p: ProfileRow, counts: Dataset["follow_counts"]): PublicProfile {
+  const f = counts.find((c) => c.profile_id === p.id);
   return {
     id: p.id, username: p.username, name: p.display_name, avatar: p.avatar_url ?? undefined, bio: p.bio ?? undefined,
     about: p.about ?? undefined, links: p.links ?? [], followers: f?.followers ?? 0, following: f?.following ?? 0,
@@ -83,16 +86,16 @@ export function toProfile(p: ProfileRow, ix: ReturnType<typeof index>): PublicPr
 }
 
 /** `products`: the list's public products in order; their pictures make its cover (see CoverMosaic). */
-function toList(l: ListRow, owner: ProfileRow, productCount: number, now: Date, products: PublicProduct[] = []): PublicList {
+export function toList(l: ListRow, owner: ProfileRow, now: Date, products: { image?: string }[]): PublicList {
   return {
     id: l.id, slug: l.slug, name: l.name, intro: l.intro ?? undefined, cover: l.cover_url ?? undefined, numbered: l.numbered,
     pictures: products.flatMap((p) => (p.image ? [p.image] : [])).slice(0, 9),
-    productCount, updated: ago(l.updated_at, now), updatedExact: exactDate(l.updated_at), href: `/${owner.username}/${l.slug}`,
+    productCount: products.length, updated: ago(l.updated_at, now), updatedExact: exactDate(l.updated_at), href: `/${owner.username}/${l.slug}`,
     updatedAt: l.updated_at,
   };
 }
 
-function toProduct(pr: ProductRow, list: ListRow, owner: ProfileRow, position: number, ix: ReturnType<typeof index>, now: Date): PublicProduct {
+function toProduct(pr: ProductRow, list: Pick<ListRow, "name" | "slug">, owner: PublicProduct["creator"], position: number, ix: ReturnType<typeof index>, now: Date): PublicProduct {
   const review = ix.reviewOf.get(pr.id)!;
   const code = ix.codeOf.get(pr.id);
   const listHref = `/${owner.username}/${list.slug}`;
@@ -123,7 +126,7 @@ function toProduct(pr: ProductRow, list: ListRow, owner: ProfileRow, position: n
     added: ago(datedAt(review), now), addedExact: exactDate(datedAt(review)), addedFromSource: fromSource(review) || undefined, datedAt: datedAt(review),
     edited: edited ? ago(review.updated_at, now) : undefined,
     list: { name: list.name, slug: list.slug, href: listHref }, position, href: `${listHref}/${pr.slug}`,
-    creator: { id: owner.id, username: owner.username, name: owner.display_name, avatar: owner.avatar_url ?? undefined },
+    creator: { id: owner.id, username: owner.username, name: owner.name, avatar: owner.avatar },
   };
 }
 
@@ -132,59 +135,51 @@ function productsOf(ds: Dataset, list: ListRow, owner: ProfileRow, ix: ReturnTyp
   return ds.products
     .filter((p) => p.list_id === list.id && ix.reviewOf.has(p.id))
     .sort((a, b) => a.position - b.position)
-    .map((p, i) => toProduct(p, list, owner, i + 1, ix, now));
+    .map((p, i) => toProduct(p, list, { id: owner.id, username: owner.username, name: owner.display_name, avatar: owner.avatar_url ?? undefined }, i + 1, ix, now));
 }
-
-const listsOf = (ds: Dataset, owner: ProfileRow) =>
-  ds.lists.filter((l) => l.owner_id === owner.id && l.is_public).sort((a, b) => a.position - b.position);
-
-const findProfile = (ds: Dataset, username: string) =>
-  ds.profiles.find((p) => p.username.toLowerCase() === decodeURIComponent(username).toLowerCase());
 
 /** A1: a creator's profile with their lists and every reviewed product, newest first. */
 export async function getProfilePage(username: string) {
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
-  const ds = await loadDataset();
-  const owner = findProfile(ds, username);
-  if (!owner) return null;
+  publicData();
+  const ds = await loadCreator(username);
+  if (!ds) return null;
+  const [owner] = ds.profiles;
   const ix = index(ds);
   const now = new Date();
-  const lists = listsOf(ds, owner);
-  const byList = lists.map((l) => ({ list: l, products: productsOf(ds, l, owner, ix, now) }));
-  const products = byList.flatMap((x) => x.products.map((p) => ({ p, at: datedAt(ix.reviewOf.get(p.id)!) })))
-    .sort((a, b) => b.at.localeCompare(a.at)).map((x) => x.p);
+  const byList = publicLists(ds.lists, owner.id).map((l) => ({ list: l, products: productsOf(ds, l, owner, ix, now) }));
+  const products = byList.flatMap((x) => x.products).sort((a, b) => b.datedAt.localeCompare(a.datedAt));
   return {
-    profile: toProfile(owner, ix),
-    lists: byList.map((x) => toList(x.list, owner, x.products.length, now, x.products)),
+    profile: toProfile(owner, ds.follow_counts),
+    lists: byList.map((x) => toList(x.list, owner, now, x.products)),
     products,
     // The Codes tab is the Products tab filtered to items with a code; it exists only when there is one.
     codes: products.filter((p) => p.code && !p.code.stale),
   };
 }
 
+async function listPage(username: string, listSlug: string) {
+  const ds = await loadCreator(username);
+  const owner = ds?.profiles[0];
+  const list = owner && publicLists(ds.lists, owner.id).find((l) => l.slug === listSlug);
+  if (!list) return null;
+  const now = new Date();
+  const products = productsOf(ds, list, owner, index(ds), now);
+  return { profile: toProfile(owner, ds.follow_counts), list: toList(list, owner, now, products), products };
+}
+
 /** A2: one list as a reading experience. */
 export async function getListPage(username: string, listSlug: string) {
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
-  const ds = await loadDataset();
-  const owner = findProfile(ds, username);
-  const list = owner && listsOf(ds, owner).find((l) => l.slug === listSlug);
-  if (!owner || !list) return null;
-  const ix = index(ds);
-  const now = new Date();
-  const products = productsOf(ds, list, owner, ix, now);
-  return { profile: toProfile(owner, ix), list: toList(list, owner, products.length, now, products), products };
+  publicData();
+  return listPage(username, listSlug);
 }
 
 /** A3: one product with the full review. */
 export async function getProductPage(username: string, listSlug: string, productSlug: string) {
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
-  const page = await getListPage(username, listSlug);
+  publicData();
+  const page = await listPage(username, listSlug);
   const product = page?.products.find((p) => p.slug === productSlug);
   if (!page || !product) return null;
   return { profile: page.profile, list: page.list, product, total: page.products.length };
@@ -197,121 +192,141 @@ export async function getProductPage(username: string, listSlug: string, product
  */
 export async function getMovedProduct(username: string, productSlug: string) {
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
-  const ds = await loadDataset();
-  const owner = ds.profiles.find((p) => p.username === username && p.is_public);
-  if (!owner) return null;
-  const reviewed = new Set(ds.reviews.map((r) => r.product_id));
-  const lists = new Map(listsOf(ds, owner).map((l) => [l.id, l.slug]));
-  const found = ds.products.filter((p) => p.owner_id === owner.id && p.slug === productSlug && lists.has(p.list_id) && reviewed.has(p.id));
+  publicData();
+  const ds = await loadCreator(username);
+  if (!ds) return null;
+  const [owner] = ds.profiles;
+  const { reviewOf } = index(ds);
+  const lists = new Map(publicLists(ds.lists, owner.id).map((l) => [l.id, l.slug]));
+  const found = ds.products.filter((p) => p.slug === productSlug && lists.has(p.list_id) && reviewOf.has(p.id));
   return found.length === 1 ? `/${owner.username}/${lists.get(found[0].list_id)}/${productSlug}` : null;
+}
+
+/** The addresses worth building ahead: every list, and the first product of each. The rest are built on their first visit and kept. */
+export async function getListAddresses(): Promise<{ username: string; list: string; product?: string }[]> {
+  "use cache";
+  publicData();
+  const { profiles, lists, entries } = await catalogue();
+  const first = new Map(entries.filter((e) => e.position === 1).map((e) => [e.list.id, e.slug]));
+  return profiles.filter((p) => p.is_public).flatMap((owner) => publicLists(lists, owner.id).map((l) => ({ username: owner.username, list: l.slug, product: first.get(l.id) })));
+}
+
+// ---------------------------------------------------------------------------
+// Across creators
+// ---------------------------------------------------------------------------
+
+/** The light catalogue with its entries, newest first, and which of them are one thing. For use inside cached functions. */
+export async function catalogue() {
+  const all = await loadCatalogue();
+  const entries = entriesOf(all);
+  return { ...all, entries, shared: indexShared(entries, linksOf(entries)) };
+}
+
+/** Those entries as whole products, in the order given. */
+export async function wholeProducts(entries: Entry[]): Promise<PublicProduct[]> {
+  if (!entries.length) return [];
+  const rows = await loadProducts(entries.map((e) => e.id).sort());
+  const ix = index(rows);
+  const rowOf = new Map(rows.products.map((p) => [p.id, p]));
+  const now = new Date();
+  return entries.flatMap((e) => {
+    const row = rowOf.get(e.id);
+    // Taken down between the two reads: it is left out.
+    return row && ix.reviewOf.has(e.id) ? [toProduct(row, e.list, e.creator, e.position, ix, now)] : [];
+  });
+}
+
+type ListEntry = { list: PublicList; creator: PublicProfile };
+
+/** Lists with something in them, as cards. */
+function listCards(all: Catalogue, entries: Entry[], lists: ListRow[], counts: Dataset["follow_counts"], now: Date): ListEntry[] {
+  return lists.flatMap((l) => {
+    const owner = all.profiles.find((o) => o.id === l.owner_id && o.is_public);
+    const items = entries.filter((e) => e.list.id === l.id).sort((a, b) => a.position - b.position);
+    return owner && items.length ? [{ list: toList(l, owner, now, items), creator: toProfile(owner, counts) }] : [];
+  });
+}
+
+/** One answer for every page: a creator's own page drops them from it (getSuggestions). Without follower counts, which it does not show, so a follow leaves the site's finished pages alone. */
+async function suggestionPool() {
+  "use cache";
+  publicData();
+  const all = await catalogue();
+  const owners = all.profiles.filter((p) => p.is_public);
+  const firsts = owners.flatMap((o) => publicLists(all.lists, o.id).slice(0, 1));
+  return {
+    lists: listCards(all, all.entries, firsts, [], new Date()).slice(0, 3)
+      .map(({ list, creator }) => ({ list, creator: { username: creator.username, avatar: creator.avatar } })),
+    people: owners.slice(0, 4).map((p) => ({ id: p.id, username: p.username, name: p.display_name, avatar: p.avatar_url ?? undefined })),
+  };
 }
 
 /** The suggestions rail: lists and creators other than the one being viewed. */
 export async function getSuggestions(exceptUsername?: string) {
-  "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
-  const ds = await loadDataset();
-  const ix = index(ds);
-  const now = new Date();
-  const others = ds.profiles.filter((p) => p.is_public && p.username !== exceptUsername);
-  const lists = others.flatMap((owner) => {
-    const first = listsOf(ds, owner)[0];
-    if (!first) return [];
-    const products = productsOf(ds, first, owner, ix, now);
-    return products.length ? [{ list: toList(first, owner, products.length, now, products), creator: toProfile(owner, ix) }] : [];
-  });
-  return { lists: lists.slice(0, 2), people: others.slice(0, 3).map((p) => toProfile(p, ix)) };
+  const { lists, people } = await suggestionPool();
+  return {
+    lists: lists.filter((l) => l.creator.username !== exceptUsername).slice(0, 2),
+    people: people.filter((p) => p.username !== exceptUsername).slice(0, 3),
+  };
 }
 
-/** Every public creator (the placeholder home page, and the addresses to prebuild). */
+/** Every public creator (the home page, and the addresses to prebuild). */
 export async function getCreators() {
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
-  const ds = await loadDataset();
-  const ix = index(ds);
-  return ds.profiles.filter((p) => p.is_public).map((p) => toProfile(p, ix));
+  publicData();
+  const [profiles, counts] = await Promise.all([loadProfiles(), loadFollowCounts()]);
+  return profiles.filter((p) => p.is_public).map((p) => toProfile(p, counts));
 }
 
-// ---------------------------------------------------------------------------
-// Phase 4: views that mix several creators. Arguments are plain sorted arrays
-// so the same question is answered from the cache.
-// ---------------------------------------------------------------------------
-
-/** Every public product with its publication time, newest first. */
-export function allProducts(ds: Dataset, ix: ReturnType<typeof index>, now: Date) {
-  return ds.profiles.filter((o) => o.is_public).flatMap((owner) =>
-    listsOf(ds, owner).flatMap((l) => productsOf(ds, l, owner, ix, now).map((p) => ({ p, at: datedAt(ix.reviewOf.get(p.id)!) }))),
-  ).sort((a, b) => b.at.localeCompare(a.at));
-}
+// Arguments below are plain sorted arrays so the same question is answered from the cache.
 
 /** C1: the newest products of the creators someone follows. `page` starts at 0. */
 export async function getFeed(followedIds: string[], page = 0, size = 12) {
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
-  const ds = await loadDataset();
+  publicData();
+  if (!followedIds.length) return { products: [], more: false };
   const followed = new Set(followedIds);
-  const all = allProducts(ds, index(ds), new Date()).filter((x) => followed.has(x.p.creator.id));
-  return { products: all.slice(page * size, (page + 1) * size).map((x) => x.p), more: all.length > (page + 1) * size };
+  const all = (await catalogue()).entries.filter((e) => followed.has(e.creator.id));
+  return { products: await wholeProducts(all.slice(page * size, (page + 1) * size)), more: all.length > (page + 1) * size };
 }
 
 /** C9: the products and lists someone saved, as far as they are still public. */
 export async function getSaved(productIds: string[], listIds: string[]) {
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
-  const ds = await loadDataset();
-  const ix = index(ds);
-  const now = new Date();
+  publicData();
+  if (!productIds.length && !listIds.length) return { products: [], lists: [] };
+  const all = await catalogue();
   const wanted = new Set(productIds);
-  const products = allProducts(ds, ix, now).map((x) => x.p).filter((p) => wanted.has(p.id));
-  const lists = ds.lists.filter((l) => listIds.includes(l.id) && l.is_public).flatMap((l) => {
-    const owner = ds.profiles.find((o) => o.id === l.owner_id && o.is_public);
-    if (!owner) return [];
-    const items = productsOf(ds, l, owner, ix, now);
-    return [{ list: toList(l, owner, items.length, now, items), creator: toProfile(owner, ix) }];
-  });
-  return { products, lists };
+  return {
+    products: await wholeProducts(all.entries.filter((e) => wanted.has(e.id))),
+    lists: listCards(all, all.entries, all.lists.filter((l) => listIds.includes(l.id) && l.is_public), [], new Date()),
+  };
 }
 
 /** C12 and C11: public profiles by id, in the order asked. */
 export async function getPeople(ids: string[]) {
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
-  const ds = await loadDataset();
-  const ix = index(ds);
-  const byId = new Map(ds.profiles.filter((p) => p.is_public).map((p) => [p.id, p]));
-  return ids.flatMap((id) => (byId.has(id) ? [toProfile(byId.get(id)!, ix)] : []));
+  publicData();
+  const byId = new Map((await getCreators()).map((p) => [p.id, p]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 /** A5: creators, lists and products whose name contains the words typed. */
 export async function searchPublic(query: string) {
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
+  publicData();
   const words = query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
   if (!words.length) return { creators: [], lists: [], products: [] };
   const hit = (...texts: (string | null | undefined)[]) => {
     const hay = texts.filter(Boolean).join(" ").toLowerCase();
     return words.every((w) => hay.includes(w));
   };
-  const ds = await loadDataset();
-  const ix = index(ds);
-  const now = new Date();
-  const owners = ds.profiles.filter((p) => p.is_public);
-  const creators = owners.filter((p) => hit(p.display_name, p.username, p.bio)).slice(0, 8).map((p) => toProfile(p, ix));
-  const lists = owners.flatMap((owner) =>
-    listsOf(ds, owner).flatMap((l) => {
-      if (!hit(l.name, l.intro)) return [];
-      const items = productsOf(ds, l, owner, ix, now);
-      return items.length ? [{ list: toList(l, owner, items.length, now, items), creator: toProfile(owner, ix) }] : [];
-    }),
-  ).slice(0, 8);
-  const products = allProducts(ds, ix, now).map((x) => x.p).filter((p) => hit(p.name, p.brand)).slice(0, 12);
-  return { creators, lists, products };
+  const [all, counts] = await Promise.all([catalogue(), loadFollowCounts()]);
+  const owners = all.profiles.filter((p) => p.is_public);
+  const lists = owners.flatMap((o) => publicLists(all.lists, o.id)).filter((l) => hit(l.name, l.intro));
+  return {
+    creators: owners.filter((p) => hit(p.display_name, p.username, p.bio)).slice(0, 8).map((p) => toProfile(p, counts)),
+    lists: listCards(all, all.entries, lists, counts, new Date()).slice(0, 8),
+    products: await wholeProducts(all.entries.filter((e) => hit(e.name, e.brand)).slice(0, 12)),
+  };
 }

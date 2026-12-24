@@ -10,6 +10,8 @@ const root = path.resolve(import.meta.dirname, "..");
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    // Only our own files are written this way; a package finds its files itself.
+    if (context.parentURL?.includes("/node_modules/")) return nextResolve(specifier, context);
     if (specifier === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
     let file = null;
     if (specifier.startsWith("@/")) file = path.join(root, "src", specifier.slice(2));

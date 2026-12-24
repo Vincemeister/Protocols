@@ -22,6 +22,7 @@ export { LoadMore } from "./LoadMore";
 export { Mark } from "./Mark";
 export { MarkLoader, type MarkLoaderProps } from "./MarkLoader";
 export { NotificationRow, type NotificationRowProps } from "./NotificationRow";
+export { CARD, Photo } from "./Photo";
 export { ProductCard, type ProductCardProps } from "./ProductCard";
 export { ProfileHeader, type ProfileHeaderProps, type ProfileLink } from "./ProfileHeader";
 export { ReferralCard, type ReferralCardProps } from "./ReferralCard";

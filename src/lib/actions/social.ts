@@ -1,8 +1,8 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { PUBLIC_DATA } from "@/lib/data/dataset";
+import { FOLLOW_COUNTS, creatorTag } from "@/lib/data/dataset";
 import { createUserClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
 
@@ -23,14 +23,19 @@ export async function setFollow(profileId: string, on: boolean) {
   if (id === profileId) return;
   if (on) await db.from("follows").upsert({ follower_id: id, followee_id: profileId }, { ignoreDuplicates: true });
   else await db.from("follows").delete().match({ follower_id: id, followee_id: profileId });
-  updateTag(PUBLIC_DATA); // follower counts are part of the cached public data
+  // Only what shows these counts is made anew: both creators' own pages, and the lists of people.
+  updateTag(creatorTag(profileId));
+  updateTag(creatorTag(id));
+  updateTag(FOLLOW_COUNTS);
 }
 
 export async function setLike(productId: string, on: boolean) {
   const { id, db } = await me();
   if (on) await db.from("likes").upsert({ user_id: id, product_id: productId }, { ignoreDuplicates: true });
   else await db.from("likes").delete().match({ user_id: id, product_id: productId });
-  updateTag(PUBLIC_DATA);
+  const { data } = await db.from("products").select("owner_id").eq("id", productId).maybeSingle<{ owner_id: string }>();
+  if (data) updateTag(creatorTag(data.owner_id));
+  refresh();
 }
 
 export async function setSaved(target: { productId: string } | { listId: string }, on: boolean) {
@@ -42,5 +47,5 @@ export async function setSaved(target: { productId: string } | { listId: string 
   } else {
     await db.from("saves").delete().match(row);
   }
-  updateTag(PUBLIC_DATA);
+  refresh(); // what someone saved is theirs alone: no public page changes
 }

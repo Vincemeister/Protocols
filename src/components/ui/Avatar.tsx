@@ -1,3 +1,4 @@
+import { sized } from "@/lib/picture";
 import { cx } from "./cx";
 
 export interface AvatarProps {
@@ -23,8 +24,8 @@ export function tone(name: string) {
 export function Avatar({ name, src, size = 40, bordered }: AvatarProps) {
   const cls = cx("fv-avatar", `fv-avatar-${size}`, bordered && "fv-avatar-bordered", !src && `fv-avatar-tone-${tone(name)}`);
   if (src) {
-    // eslint-disable-next-line @next/next/no-img-element -- sized by the fv-avatar class; sources are already small
-    return <img className={cls} src={src} alt={name || ""} />;
+    // eslint-disable-next-line @next/next/no-img-element -- sized by the fv-avatar class; the picture itself comes at about that size
+    return <img className={cls} src={sized(src, size > 72 ? 480 : 200)} alt={name || ""} />;
   }
   return (
     <span className={cls} role="img" aria-label={name || ""}>

@@ -1,4 +1,4 @@
-import { ProductViews } from "@/components/public/ProductViews";
+import { ProductViews } from "@/components/public/ProductFeed";
 import { EmptyState } from "@/components/ui";
 import { getProfilePage } from "@/lib/data/public";
 

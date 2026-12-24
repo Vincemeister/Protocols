@@ -18,7 +18,9 @@ const PAGE = 12;
 
 // The root address is two screens: C1, the home feed, for someone signed in;
 // and A8, the landing page, for a visitor.
-export default function Home(props: Props) {
+export default async function Home(props: Props) {
+  // Asked for here, in the part of the page that is finished ahead, so that the part below has the answer with it.
+  await getCreators();
   return (
     // Who is looking is request data: the choice streams in. The mark assembles meanwhile.
     <Suspense fallback={<div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><MarkLoader /></div>}>

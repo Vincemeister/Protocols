@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import sharp from "sharp";
 import { safeFetch } from "@/lib/scrape/safe-fetch";
 import { imageSize } from "./image-size";
 
@@ -41,6 +42,30 @@ async function store(db: SupabaseClient, uid: string, bytes: Uint8Array) {
   return db.storage.from("images").getPublicUrl(path).data.publicUrl;
 }
 
+/** The longest side a stored picture has: what a phone photo is scaled to in the browser. */
+const LONGEST = 1600;
+/** A file under this size is kept as the shop served it. */
+const LIGHT = 400 * 1024;
+
+/**
+ * A found picture, no larger than it is ever shown: shops other than Shopify
+ * and WordPress cannot be asked for a size, and some serve files of several
+ * megabytes. Small files, GIFs (they may move) and anything unreadable stay as they came.
+ */
+export async function scaledDown(bytes: Uint8Array): Promise<Uint8Array> {
+  const kind = sniffImage(bytes);
+  if (!kind || kind.ext === "gif") return bytes;
+  const size = imageSize(bytes);
+  if (bytes.byteLength <= LIGHT && !(size && Math.max(size.width, size.height) > LONGEST)) return bytes;
+  try {
+    const small = await sharp(bytes, { limitInputPixels: 50_000_000 })
+      .rotate().resize({ width: LONGEST, height: LONGEST, fit: "inside", withoutEnlargement: true }).webp({ quality: 85 }).toBuffer();
+    return small.byteLength < bytes.byteLength ? new Uint8Array(small) : bytes;
+  } catch {
+    return bytes;
+  }
+}
+
 /** A picture the creator picked from their device (already scaled down in the browser). */
 export async function storeImageFile(db: SupabaseClient, uid: string, file: FormDataEntryValue | null) {
   if (!(file instanceof Blob) || file.size === 0) return null;
@@ -54,7 +79,7 @@ export async function storeImageFromUrl(db: SupabaseClient, uid: string, url: st
     if (res.status !== 200) return null;
     const size = imageSize(res.body);
     if (size && Math.min(size.width, size.height) < min) return null;
-    return await store(db, uid, res.body);
+    return await store(db, uid, await scaledDown(res.body));
   } catch {
     return null;
   }

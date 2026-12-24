@@ -116,3 +116,16 @@ export function withoutLeadingName(review: string, name: string, brand?: string)
   const onlyNames = [...inLabel].every((w) => known.has(w));
   return names || onlyNames ? rest : review;
 }
+
+/**
+ * A review as a card shows it: its opening, without addresses or the
+ * product's name in front. A card has room for three lines (about 250
+ * letters), so the rest of a long review is not sent with it: with two hundred
+ * cards on a page that was most of its weight. CSS still does the visible cut.
+ */
+export function cardText(review: string, name: string, brand?: string, most = 420): string {
+  const text = withoutLinks(withoutLeadingName(review, name, brand));
+  if (text.length <= most) return text;
+  const cut = text.slice(0, most);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > most / 2 ? cut.lastIndexOf(" ") : most)}…`;
+}
