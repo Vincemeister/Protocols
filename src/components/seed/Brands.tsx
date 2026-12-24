@@ -133,7 +133,7 @@ function Row({ brand: b, logo, gotLogo, fetchLogo, setBadge, removeLogo }: {
           onSubmit={(e) => { e.preventDefault(); ask(() => fetchLogo(b.id, url.trim()), (a) => { if (a.logo) gotLogo(a.logo); }); }}
         >
           <TextField
-            id={`site-${b.id}`} type="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://"
+            id={`site-${b.id}`} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://"
             label={`${b.name}'s own site`} value={url} onChange={setUrl}
             help="The logo is read from this page. A shop that sells many brands shows its own logo."
           />

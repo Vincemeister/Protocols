@@ -6,6 +6,7 @@ import { MAX_REVIEW } from "@/lib/creator/limits";
 import { ownFolder, ownImagePaths } from "@/lib/creator/pictures";
 import { requireCreator } from "@/lib/creator/session";
 import { PUBLIC_DATA } from "@/lib/data/dataset";
+import { normaliseUrl } from "@/lib/scrape/extract";
 import { picturesFromPage, readProduct } from "@/lib/seed/pictures";
 
 // Approving and rejecting in the curation queue. The database decides who may
@@ -64,9 +65,9 @@ export async function finishPictures(): Promise<void> {
 export async function fetchPictures(_: CurationState, form: FormData): Promise<CurationState> {
   const me = await requireCreator();
   const product = form.get("product");
-  const url = String(form.get("url") ?? "").trim();
+  const url = normaliseUrl(String(form.get("url") ?? "")); // "momentous.com" will do
   if (!isId(product)) return { error: "That product is no longer there." };
-  if (!/^https?:\/\/\S+$/.test(url)) return { error: "Paste the address of a page that shows the product." };
+  if (!url) return { error: "Paste the address of a page that shows the product." };
   const pictures = await picturesFromPage(me, product, url, { logo: false });
   if (!pictures) return { error: "No pictures could be fetched from that page. Try another page that shows the product." };
   refresh();
@@ -96,9 +97,9 @@ export async function setPictureOrder(product: string, order: string[]): Promise
 export async function fetchLogo(_: CurationState, form: FormData): Promise<CurationState> {
   const me = await requireCreator();
   const product = form.get("product");
-  const url = String(form.get("url") ?? "").trim();
+  const url = normaliseUrl(String(form.get("url") ?? "")); // "momentous.com" will do
   if (!isId(product)) return { error: "That product is no longer there." };
-  if (!/^https?:\/\/\S+$/.test(url)) return { error: "Paste the address of the brand's own site." };
+  if (!url) return { error: "Paste the address of the brand's own site." };
   const { data: brand } = await me.db.rpc("seed_brand_of", { product });
   if (!brand?.id) return { error: "This product has no brand to give a logo to." };
   if (!(await shareLogoFromPage(me.db, brand.id, url))) return { error: "No logo could be found on that page. Try the brand's home page." };

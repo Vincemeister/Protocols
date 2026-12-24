@@ -84,9 +84,10 @@ export function ProfileSettingsForm({ profile, host, saved }: { profile: MyProfi
         <TextArea id="about" name="about" label="About" optional value={profile.about} rows={5} maxLength={1500} help="The longer story, on the About tab of your page." />
 
         <div className="me-group">
+          {/* Not type="url": the browser would refuse "youtube.com/@you", which the action accepts. */}
           {links.map((url, i) => (
             <TextField
-              key={i} id={`link${i}`} name="link" type="url" label={i === 0 ? "Links" : undefined} optional={i === 0} value={url}
+              key={i} id={`link${i}`} name="link" label={i === 0 ? "Links" : undefined} ariaLabel={i ? `Link ${i + 1}` : undefined} optional={i === 0} value={url}
               placeholder={["youtube.com/@you", "instagram.com/you", "tiktok.com/@you", "yoursite.com"][i]}
               inputMode="url" autoCapitalize="none" spellCheck={false} error={state.fields?.[`link${i}`]}
             />
