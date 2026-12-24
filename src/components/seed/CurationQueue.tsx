@@ -136,18 +136,21 @@ function Passage({ text }: { text?: string }) {
   );
 }
 
-/** The parts of the curation screen: what is waiting, what is already on a profile, the brands' logos, and what has been read. */
-export function CurationTabs({ selected, waiting, published }: { selected: "waiting" | "published" | "brands" | "sources"; waiting: number; published: number }) {
+/** The parts of the curation screen: what is waiting, what is already on a profile, the brands' logos, what has been read, and what creators ask for. */
+export function CurationTabs({ selected, waiting, published, requests }: { selected: "waiting" | "published" | "brands" | "sources" | "requests"; waiting: number; published: number; requests?: number }) {
   return (
-    <Tabs
-      selected={selected}
-      items={[
-        { id: "waiting", label: "Waiting", count: waiting, href: "/admin/curation" },
-        { id: "published", label: "Published", count: published, href: "/admin/curation/published" },
-        { id: "brands", label: "Brands", href: "/admin/curation/brands" },
-        { id: "sources", label: "Sources", href: "/admin/curation/sources" },
-      ]}
-    />
+    <div className="curation-tabs">
+      <Tabs
+        selected={selected}
+        items={[
+          { id: "waiting", label: "Waiting", count: waiting, href: "/admin/curation" },
+          { id: "published", label: "Published", count: published, href: "/admin/curation/published" },
+          { id: "brands", label: "Brands", href: "/admin/curation/brands" },
+          { id: "sources", label: "Sources", href: "/admin/curation/sources" },
+          { id: "requests", label: "Requests", count: requests || undefined, href: "/admin/curation/requests" },
+        ]}
+      />
+    </div>
   );
 }
 

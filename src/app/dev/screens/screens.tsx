@@ -18,6 +18,10 @@ import { CoverMosaic, EmptyState, ListCard, ProductCard, ProfileHeader, Tabs, To
 import { Landing } from "@/components/landing/Landing";
 import { SeenCode } from "@/components/public/SeenCode";
 import { CurationQueue, CurationTabs, PublishedReviews } from "@/components/seed/CurationQueue";
+import { PageRequests } from "@/components/seed/PageRequests";
+import { ChangesForm, ClaimForm } from "@/components/requests/RequestForms";
+import { RequestStatus } from "@/components/requests/RequestStatus";
+import type { AdminRequest } from "@/lib/requests/data";
 import { Brands } from "@/components/seed/Brands";
 import { SourceUpload } from "@/components/seed/SourceUpload";
 import { ReviewText } from "@/components/public/ReviewText";
@@ -25,7 +29,7 @@ import { SourceLine } from "@/components/public/SourceLine";
 import { TextPage } from "@/components/legal/TextPage";
 import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
-import { demoApprove, demoFetchLogo, demoFetchPictures, demoBadge, demoBrandLogo, demoRemoveLogo, demoFinish, demoRefetchAll, demoSetOrder, demoReject, demoSave, demoStore } from "./demo-actions";
+import { demoAnswer, demoApprove, demoFetchLogo, demoFetchPictures, demoBadge, demoBrandLogo, demoRemoveLogo, demoFinish, demoRefetchAll, demoSetOrder, demoReject, demoSave, demoStore } from "./demo-actions";
 
 // An invented passage for the curation screens: what a candidate's quote is taken from.
 const RIB_PASSAGE = "Mudtools Sherrill rib. I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.\n\nIt comes in six stiffnesses, colour-coded. Red is the softest, and the one to start with if you throw small. Mine has a nick on one edge from a kiln shelf, and I have come to rely on the nick.";
@@ -45,6 +49,13 @@ const product = { id: "00000000-0000-4000-8000-000000000010", name: "Everyday Sl
 const recent = [{ id: product.id, name: "Everyday Sling 6L", meta: "Camera bag essentials · yesterday" }];
 const SPOKEN = "So this bag, I've had it, um, two years now, carried it through four countries and it still looks new. The strap is the thing, the reason I bought it really, one pull and the bag swings round to the front and the, the magnetic latch has never opened on its own, not once, even in a crowd";
 const TIDIED = "So this bag, I've had it two years now, carried it through four countries and it still looks new. The strap is the thing, the reason I bought it really: one pull and the bag swings round to the front, and the magnetic latch has never opened on its own, not once, even in a crowd.";
+
+// Requests about an invented creator's curated page.
+const mira = { username: "mira.makes", name: "Mira Santoso" };
+const claimOf: AdminRequest = { id: "r1", kind: "claim", status: "open", username: mira.username, creator: mira.name, email: "mira@example.com", message: "Hi, this is me. I'd like to add the kilns.", proofCode: "favolist-3f9a1c02", products: [], productIds: [], lessText: false, takeDown: false, date: "22 Dec 2026", links: [{ kind: "youtube", url: "https://www.youtube.com/@mira" }, { kind: "website", url: "https://example.com" }] };
+const changesOf: AdminRequest = { ...claimOf, id: "r2", kind: "changes", proofCode: "favolist-b07e44d1", message: undefined, lessText: true, products: ["Mudtools Sherrill rib", "The Unknown Craftsman"], date: "21 Dec 2026" };
+const TOKEN = "00000000-0000-4000-8000-0000000000aa";
+const miraProducts = ["Mudtools Sherrill rib", "Shimpo banding wheel", "The Unknown Craftsman", "Kiln Share", "Everyday Sling 6L", "Porcelain slip", "Bamboo whisk", "Linen apron", "Trimming tool", "Digital kiln thermometer"].map((name, i) => ({ id: `m${i}`, name, list: i === 2 ? "Books" : "Studio tools" }));
 
 const people = [
   { id: "p1", name: "Mira Santoso", username: "mira.makes", meta: "1.2k followers", following: true },
@@ -87,7 +98,7 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
         <ProfileHeader
           name="Mira Santoso" handle="@mira.makes" bio="Ceramics, slow mornings, and the tools that earn their shelf space."
           counts={[{ value: "1.2k", label: "followers" }, { value: "4", label: "lists" }, { value: "31", label: "products" }]}
-          curated={{ note: "Curated by Favolist from Mira's public newsletter and podcast · not yet claimed", claimHref: "mailto:hello@example.com", removeHref: "mailto:hello@example.com" }}
+          curated={{ note: "Curated by Favolist from Mira's public newsletter and podcast · not yet claimed", claimHref: "/dev/screens/claim/light", changesHref: "/dev/screens/changes/light" }}
         />
         <ProductCard
           creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Mudtools Sherrill rib", brand: "Mudtools" }} imageRatio="4 / 3" actions={<></>}
@@ -194,6 +205,23 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
       </div>
     ),
   },
+  {
+    name: "curation-requests", title: "C18 Curation queue, requests (admin)",
+    render: () => (
+      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
+        <TopBar title="Curation queue" backHref="/dev/screens" />
+        <CurationTabs selected="requests" waiting={189} published={207} requests={2} />
+        <PageRequests answer={demoAnswer} requests={[claimOf, changesOf, { ...changesOf, id: "r3", status: "done", lessText: false, products: ["Kiln Share"], answer: "Taken down, sorry about that." }, { ...claimOf, id: "r4", status: "approved" }]} />
+      </div>
+    ),
+  },
+  { name: "claim", title: "D1 Claim a curated page", render: () => <ClaimForm page={mira} contact="hello@example.com" /> },
+  { name: "changes", title: "D2 Ask for changes", render: () => <ChangesForm page={mira} contact="hello@example.com" products={miraProducts} chosen="m1" /> },
+  { name: "request-open", title: "D3 A claim, just sent", render: () => <RequestStatus token={TOKEN} request={claimOf} viewer={null} /> },
+  { name: "request-done", title: "D3 A request, done", render: () => <RequestStatus token={TOKEN} request={{ ...changesOf, status: "done", answer: "All three are done. Sorry about that, and thank you for writing." }} viewer={null} /> },
+  { name: "request-approved", title: "D3 A claim, approved: sign in", render: () => <RequestStatus token={TOKEN} request={{ ...claimOf, status: "approved" }} viewer={null} /> },
+  { name: "request-takeover", title: "D3 A claim, approved: take over", render: () => <RequestStatus token={TOKEN} request={{ ...claimOf, status: "approved" }} viewer={{ email: "mira@example.com" }} /> },
+  { name: "request-other", title: "D3 A claim, signed in with another address", render: () => <RequestStatus token={TOKEN} request={{ ...claimOf, status: "approved" }} viewer={{ email: "someone@example.com", username: "someone" }} /> },
   {
     // The review block of the product page (A3) with links and emphasis in it: a newsletter's bracketed addresses, one typed on its own, and its bold and italics.
     name: "review-links", title: "A3 Review with links",

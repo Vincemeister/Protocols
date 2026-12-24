@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { MouseEventHandler } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
@@ -29,9 +30,9 @@ export interface ProfileHeaderProps {
   /**
    * A profile built from the creator's public output and not yet theirs: the
    * sentence that says so, shown under the bio, with a way to claim the page
-   * and a way for the creator to ask for it to come down.
+   * and a way for the creator to ask for changes to it.
    */
-  curated?: { note: string; claimHref?: string; removeHref?: string };
+  curated?: { note: string; claimHref?: string; changesHref?: string };
 }
 
 export function ProfileHeader({
@@ -59,8 +60,8 @@ export function ProfileHeader({
       {curated ? (
         <p className="caption profile-curated">
           {curated.note}
-          {curated.claimHref ? <> · <a href={curated.claimHref}>Claim this page</a></> : null}
-          {curated.removeHref ? <> · <a href={curated.removeHref}>Ask to take it down</a></> : null}
+          {curated.claimHref ? <> · <Link href={curated.claimHref}>Claim this page</Link></> : null}
+          {curated.changesHref ? <> · <Link href={curated.changesHref}>Ask for changes</Link></> : null}
         </p>
       ) : null}
       {allLinks.length ? (

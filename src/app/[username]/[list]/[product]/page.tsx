@@ -116,6 +116,11 @@ export default async function ProductPage({ params }: { params: Params }) {
             {product.edited ? ` · edited ${product.edited}` : ""}
           </span>
         </div>
+        {profile.curated ? (
+          <p className="caption profile-curated">
+            Quoted by Favolist from what {profile.name} has said in public. <Link href={`/claim/${profile.username}/changes?product=${product.id}`}>Ask for changes</Link>
+          </p>
+        ) : null}
       </div>
     </AppFrame>
   );

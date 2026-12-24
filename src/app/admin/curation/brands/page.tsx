@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui";
 import { fetchBrandLogo, removeBrandLogo, setBrandBadge } from "@/lib/brands/actions";
 import { getBrands } from "@/lib/brands/data";
 import { requireCreator } from "@/lib/creator/session";
+import { getRequests } from "@/lib/requests/data";
 import { getPublished, getQueue, isAdmin } from "@/lib/seed/data";
 
 export const metadata: Metadata = { title: "Brands", robots: { index: false } };
@@ -25,10 +26,10 @@ export default function BrandsPage() {
 async function BrandList() {
   const { db } = await requireCreator();
   if (!(await isAdmin(db))) notFound();
-  const [{ candidates }, published, brands] = await Promise.all([getQueue(db), getPublished(db), getBrands(db)]);
+  const [{ candidates }, published, brands, requests] = await Promise.all([getQueue(db), getPublished(db), getBrands(db), getRequests(db)]);
   return (
     <>
-      <CurationTabs selected="brands" waiting={candidates.length} published={published.length} />
+      <CurationTabs selected="brands" waiting={candidates.length} published={published.length} requests={requests.filter((r) => r.status === "open").length} />
       {brands
         ? <Brands brands={brands} fetchLogo={fetchBrandLogo} setBadge={setBrandBadge} removeLogo={removeBrandLogo} />
         : <EmptyState icon="image" title="Brands aren't set up yet" message="They appear here once the database has its brands table." />}

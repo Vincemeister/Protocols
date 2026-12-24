@@ -9,6 +9,9 @@ import type { CurationState, IssueAnswer, IssueUpload } from "@/lib/seed/actions
 export async function demoApprove(): Promise<CurationState> {
   return { done: "Approved, with 4 pictures." };
 }
+export async function demoAnswer(): Promise<{ done: string }> {
+  return { done: "Answered." };
+}
 export async function demoReject(): Promise<CurationState> {
   return { done: "Rejected." };
 }
