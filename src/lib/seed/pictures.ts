@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isBrandSite } from "@/lib/brands/site";
 import { shareLogo } from "@/lib/brands/store";
-import { storeImageFromUrl } from "@/lib/creator/images";
+import { MIN_LOGO, storeImageFromUrl } from "@/lib/creator/images";
 import { scrapeProduct } from "@/lib/scrape";
 
 // A curated product's pictures and brand logo, read from a page the way a
@@ -54,7 +54,7 @@ async function brandLogo(me: Fetcher, product: string, found: string, page: stri
   const { data: brand } = await me.db.rpc("seed_brand_of", { product });
   if (brand?.logo_url || brand?.book) return null; // a book's "brand" is its author, who has no logo
   if (brand?.id && isBrandSite(brand.name, page) && (await shareLogo(me.db, brand.id, found))) return null;
-  return storeImageFromUrl(me.db, me.uid, found);
+  return storeImageFromUrl(me.db, me.uid, found, MIN_LOGO);
 }
 
 /** Only the logo, for a product that already has its pictures (they are sent back unchanged: the database sets both together). */
