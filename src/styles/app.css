@@ -40,3 +40,15 @@ img.fv-mark-dark { display: var(--fv-mark-on-dark) !important; }
    its own size, so 1em is the size it was given. Fix the selector in the
    design system at its next re-export. */
 .fv-list-card .fv-list-top .fv-avatar { position: static; inset: auto; width: 1em; height: 1em; }
+
+/* Covers in full colour (24 Dec): the scrim lies behind the words only and
+   fades out between them, where the design system lays it over the whole
+   photo at opacity-scrim. Behind the words it is never lighter than that
+   (55%), so they read at least as well as before. Fold into ListCard at the
+   next re-export. */
+.fv-list-card::after, .list-cover.list-cover::after {
+  --words-below: linear-gradient(to top, color-mix(in srgb, var(--scrim) 80%, transparent), color-mix(in srgb, var(--scrim) 72%, transparent) 60px, color-mix(in srgb, var(--scrim) 56%, transparent) 88px, transparent 144px);
+  opacity: 1;
+  background: var(--words-below);
+}
+.fv-list-card:has(.fv-list-top)::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--scrim) 66%, transparent), color-mix(in srgb, var(--scrim) 56%, transparent) 44px, transparent 88px), var(--words-below); }
