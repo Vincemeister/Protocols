@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  amazonAsin, appStoreLookupUrl, extractProduct, fromAmazonAddress, fromAppStoreJson, fromGoogleBooks, fromOpenLibrary, fromShopifyJson,
+  amazonAsin, amazonPictures, appStoreLookupUrl, extractProduct, fromAmazonAddress, fromAppStoreJson, fromGoogleBooks, fromOpenLibrary, fromShopifyJson,
   googleBooksUrl, isAmazon, isIsbn10, normaliseUrl, openLibraryUrl, shopifyJsonUrl, type BookFacts, type ProductDetails,
 } from "./extract";
 import { FetchError, safeFetch, type SafeResponse } from "./safe-fetch";
@@ -8,7 +8,8 @@ import { serviceFor, type Marketplace } from "./services";
 
 export type ScrapeResult =
   | { ok: true; product: ProductDetails }
-  | { ok: false; reason: "bad_link" | "blocked" | "not_found" | "timeout" };
+  /** `images`: pictures that could still be found for a page that could not be read (Amazon's main picture, by the number in the address). */
+  | { ok: false; reason: "bad_link" | "blocked" | "not_found" | "timeout"; images?: string[] };
 
 const text = (bytes: Uint8Array) => new TextDecoder("utf-8", { fatal: false }).decode(bytes);
 
@@ -83,7 +84,8 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
       asinAtStart && isIsbn10(asinAtStart) ? book(asinAtStart) : Promise.resolve(null),
     ]);
 
-    let fromJson = shopJson.status === "fulfilled" && shopJson.value.status === 200 && shopJson.value.contentType.includes("json")
+    // Not checked by its content type: Shopify labels this file text/javascript, not JSON. A page that is no product does not parse.
+    let fromJson = shopJson.status === "fulfilled" && shopJson.value.status === 200
       ? fromShopifyJson(text(shopJson.value.body), address)
       : null;
 
@@ -133,7 +135,9 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
       const facts = bookAtStart.status === "fulfilled" && bookAtStart.value ? bookAtStart.value : asin && isIsbn10(asin) && asin !== asinAtStart ? await book(asin).catch(() => null) : null;
       const pieced = fromAmazonAddress(amazonUrl, facts);
       if (pieced) return { ok: true, product: pieced };
-      return { ok: false, reason: "blocked" };
+      // An address with only the number in it ("/dp/B0…") gives no name, but the picture is still found by that number.
+      const images = amazonPictures(amazonUrl);
+      return { ok: false, reason: "blocked", ...(images.length ? { images } : {}) };
     }
 
     if (page.status === "rejected") throw page.reason;
