@@ -118,6 +118,8 @@ export function useDragOrder({ keys, move, drop, disabled }: {
         if (!target || target === d.key || !now.includes(target)) return;
         const next = now.filter((k) => k !== d.key);
         next.splice(now.indexOf(target), 0, d.key);
+        // Remembered at once: letting go before React has drawn the new order must still drop this one.
+        live.current.keys = next;
         onMove(next);
       },
       onPointerUp: end,
