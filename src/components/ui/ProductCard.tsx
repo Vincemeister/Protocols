@@ -9,7 +9,7 @@ import { Icon } from "./Icon";
 
 export interface ProductCardProps {
   /** Shown top left with the list name. Leave out on a list page, where `number` takes its place. */
-  creator?: { name: string; avatar?: string };
+  creator?: { name: string; avatar?: string; /** Beyond index.d.ts: the person's name, when `name` is the username. The avatar takes its initials and tone from it, so it looks the same as on their page. */ person?: string };
   listName?: string;
   product: { name: string; image?: string; brand?: string; brandLogo?: string; brandBadge?: BrandBadge; brandMark?: ShopMark; url?: string };
   /** The creator's own words. Mandatory: a product without a review is not shown. Clamped to 3 lines here, full on the product page. */
@@ -48,7 +48,7 @@ export function ProductCard({
       <div className="fv-product-head">
         {creator ? (
           <div className="fv-product-creator">
-            <Avatar name={creator.name} src={creator.avatar} size={40} />
+            <Avatar name={creator.person ?? creator.name} src={creator.avatar} size={40} />
             <div>
               <div className="fv-name">{creator.name}</div>
               {listName ? <div className="fv-list">{listName}</div> : null}

@@ -11,7 +11,7 @@ export interface ListCardProps {
   cover?: string;
   /** Beyond index.d.ts: the list's product pictures. When there are any, the cover is a mosaic of them and `cover` is only the fallback. */
   pictures?: string[];
-  creator: { name: string; avatar?: string; followers?: string };
+  creator: { name: string; avatar?: string; followers?: string; /** Beyond index.d.ts: the person's name, when `name` is the username. The avatar takes its initials and tone from it, so it looks the same as on their page. */ person?: string };
   href?: string;
   /** sm for 2-column mobile grids and the suggestions rail. */
   size?: "md" | "sm";
@@ -23,7 +23,7 @@ export function ListCard({ name, count, cover, pictures, creator, href = "#", si
     <>
       {pictures?.length ? <CoverMosaic pictures={pictures} /> : cover ? <img src={cover} alt="" /> : null}
       <div className="fv-list-top">
-        <Avatar name={creator.name} src={creator.avatar} size={size === "sm" ? 24 : 32} />
+        <Avatar name={creator.person ?? creator.name} src={creator.avatar} size={size === "sm" ? 24 : 32} />
         <div>
           <div className="fv-name">{creator.name}</div>
           {creator.followers ? <div className="fv-followers">{creator.followers}</div> : null}

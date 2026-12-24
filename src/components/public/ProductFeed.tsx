@@ -43,7 +43,7 @@ export function ProductFeed({ products, profile, as, numbered }: { products: Pub
       {products.map((p) => (
         <ProductCard
           key={p.id}
-          creator={as === "mixed" ? { name: p.creator.username, avatar: p.creator.avatar } : as === "profile" && profile ? { name: profile.username, avatar: profile.avatar } : undefined}
+          creator={as === "mixed" ? { name: p.creator.username, person: p.creator.name, avatar: p.creator.avatar } : as === "profile" && profile ? { name: profile.username, person: profile.name, avatar: profile.avatar } : undefined}
           listName={as === "list" ? undefined : p.list.name}
           number={as === "list" && numbered ? ordinal(p.position) : undefined}
           product={{ name: p.name, image: p.image, brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark }}
