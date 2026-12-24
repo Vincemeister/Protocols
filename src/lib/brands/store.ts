@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { storeImageFromUrl } from "@/lib/creator/images";
+import { MIN_LOGO, storeImageFromUrl } from "@/lib/creator/images";
 import { scrapeProduct } from "@/lib/scrape";
 
 // Shared brand logos (supabase/migrations/20261224100000_brands.sql). The
@@ -13,7 +13,7 @@ const FOLDER = "brands";
 /** Copy a found logo into the shared folder and give it to the brand. Answers whether it was saved. */
 export async function shareLogo(db: SupabaseClient, brand: string, found: string): Promise<boolean> {
   const { data: before } = await db.from("brands").select("logo_url").eq("id", brand).maybeSingle<{ logo_url: string | null }>();
-  const logo = await storeImageFromUrl(db, FOLDER, found);
+  const logo = await storeImageFromUrl(db, FOLDER, found, MIN_LOGO);
   if (!logo) return false;
   const { data, error } = await db.from("brands").update({ logo_url: logo }).eq("id", brand).select("id");
   const saved = !error && Boolean(data?.length);

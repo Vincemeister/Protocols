@@ -2,16 +2,49 @@
 /* Four tabs with their counts on a phone: closer together, and scrolling sideways if they still do not fit. */
 @media (max-width: 991px) { .curation-tabs .fv-tabs { gap: var(--space-3); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } }
 .curation { display: flex; flex-direction: column; }
+/* One brand on the Brands tab. */
 .curation-item { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-4); border-bottom: 1px solid var(--line); }
 .curation-item h2, .curation-item p { margin: 0; }
 .curation-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
-.curation-head .fv-overline { margin: 0 0 var(--space-1); }
+/* Whose products these are. */
+.curation-creator { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); }
+.curation-creator-text { flex: 1; min-width: 0; }
+.curation-creator h2 { margin: 0; }
+.curation-creator a { color: inherit; }
+/* Filters, two abreast, then the search, then what applies to everything in view. */
+.curation-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.curation-all { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+/* The run's progress stays in view under the top bar while the list scrolls. */
+.curation-progress { position: sticky; top: var(--bar-mobile); z-index: calc(var(--z-sticky) + 1); padding: var(--space-3) var(--space-4); background: var(--surface); border-bottom: 1px solid var(--line); }
+/* A list and its rows; the heading stays while its rows pass. */
+.curation-group-head { position: sticky; top: var(--bar-mobile); z-index: var(--z-sticky); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-lg); padding: var(--space-2) var(--space-4); box-sizing: border-box; background: var(--surface); border-bottom: 1px solid var(--line); }
+.curation-group-head h3 { margin: 0; }
+.curation-row { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-bottom: 1px solid var(--line); }
+.curation-row p { margin: 0; }
+.curation-row-top { display: flex; align-items: flex-start; gap: var(--space-2); }
+.curation-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.curation-open:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.curation-open:hover .curation-name { color: var(--accent); }
+.curation-name { font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.curation-says { font-family: var(--font-reading), system-ui, sans-serif; font-size: 16px; line-height: 26px; color: color-mix(in srgb, var(--ink) 84%, var(--surface)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.curation-quick { display: flex; flex: none; margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; }
+.curation-quick .fv-icon-btn { width: 44px; height: 44px; justify-content: center; }
+.curation-quick .fv-icon-btn:first-child { color: var(--ink); }
+.curation-quick .fv-icon-btn:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.curation-settled { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control); padding: 0 var(--space-4); border-bottom: 1px solid var(--line); color: var(--ink-muted); }
+.curation-settled-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A published row: its cover, small, beside its name. */
+.curation-open-thumb { flex-direction: row; align-items: center; gap: var(--space-3); width: 100%; }
+.curation-open-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.curation-open-thumb > .fv-icon { flex: none; color: var(--ink-muted); }
+.curation-open-thumb[aria-expanded="true"] > .fv-icon { transform: rotate(180deg); }
+.curation-thumb { flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; overflow: hidden; background: var(--surface-sunken); color: var(--ink-muted); }
+.curation-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .curation-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); color: var(--ink-muted); }
 .curation-facts a { color: var(--ink); }
 .curation-facts code { font-family: var(--font-mono); color: var(--ink); }
 /* The row above the items: the profile's setting, and what applies to every item at once. */
 .curation-bar { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--line); }
-.curation-settings { display: flex; flex-direction: column; gap: var(--space-2); }
 .curation-form { display: flex; flex-direction: column; gap: var(--space-3); }
 .curation-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .curation-passage { display: flex; flex-direction: column; gap: var(--space-2); color: var(--ink-muted); }
@@ -23,7 +56,7 @@
 .curation-pictures[open] summary { margin-bottom: var(--space-3); }
 .curation-choose { display: flex; flex-direction: column; gap: var(--space-3); }
 @media (min-width: 992px) {
-  .curation-item, .curation-bar { padding-left: 0; padding-right: 0; }
+  .curation-item, .curation-creator, .curation-bar, .curation-row, .curation-group-head, .curation-settled, .curation-progress { padding-left: 0; padding-right: 0; }
   .curation-choose { flex-direction: row; align-items: flex-end; }
   .curation-choose .fv-field { flex: 1; }
 }

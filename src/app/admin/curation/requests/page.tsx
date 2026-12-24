@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Screen } from "@/components/me/Screen";
-import { CurationTabs } from "@/components/seed/CurationQueue";
+import { CurationTabs } from "@/components/seed/CurationTabs";
 import { PageRequests } from "@/components/seed/PageRequests";
 import { requireCreator } from "@/lib/creator/session";
 import { answerRequest } from "@/lib/requests/actions";
 import { getRequests } from "@/lib/requests/data";
-import { getPublished, getQueue, isAdmin } from "@/lib/seed/data";
+import { getOverview, isAdmin } from "@/lib/seed/data";
 
 export const metadata: Metadata = { title: "Page requests", robots: { index: false } };
 
@@ -22,10 +22,10 @@ export default function RequestsPage() {
 async function Requests() {
   const { db } = await requireCreator();
   if (!(await isAdmin(db))) notFound();
-  const [{ candidates }, published, requests] = await Promise.all([getQueue(db), getPublished(db), getRequests(db)]);
+  const [creators, requests] = await Promise.all([getOverview(db), getRequests(db)]);
   return (
     <>
-      <CurationTabs selected="requests" waiting={candidates.length} published={published.length} requests={requests.filter((r) => r.status === "open").length} />
+      <CurationTabs selected="requests" creators={creators} requests={requests.filter((r) => r.status === "open").length} />
       <PageRequests requests={requests} answer={answerRequest} />
     </>
   );

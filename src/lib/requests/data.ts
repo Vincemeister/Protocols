@@ -46,8 +46,7 @@ export async function getRequests(db: SupabaseClient): Promise<AdminRequest[]> {
   return ((data ?? []) as Row[]).map((r) => ({ ...shape(r), id: r.id!, productIds: r.product_ids ?? [], links: r.links ?? [] }));
 }
 
-/** What carried-out requests mean for the curation screens: products that are down, and pages (by username) that show short quotes only. */
-export function inForce(requests: AdminRequest[]) {
-  const done = requests.filter((r) => r.kind === "changes" && r.status === "done");
-  return { down: new Set(done.flatMap((r) => r.productIds)), short: new Set(done.filter((r) => r.lessText).map((r) => r.username)) };
+/** How many requests wait for an answer: the count on the Requests tab. */
+export async function countOpenRequests(db: SupabaseClient): Promise<number> {
+  return (await getRequests(db)).filter((r) => r.status === "open").length;
 }

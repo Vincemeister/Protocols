@@ -190,6 +190,24 @@ export async function getProductPage(username: string, listSlug: string, product
   return { profile: page.profile, list: page.list, product, total: page.products.length };
 }
 
+/**
+ * Where a product went that is no longer in the list its address names (a
+ * curated product moved to a better list): shared links must keep working.
+ * Only when exactly one public product of the profile has that last part.
+ */
+export async function getMovedProduct(username: string, productSlug: string) {
+  "use cache";
+  cacheTag(PUBLIC_DATA);
+  cacheLife("minutes");
+  const ds = await loadDataset();
+  const owner = ds.profiles.find((p) => p.username === username && p.is_public);
+  if (!owner) return null;
+  const reviewed = new Set(ds.reviews.map((r) => r.product_id));
+  const lists = new Map(listsOf(ds, owner).map((l) => [l.id, l.slug]));
+  const found = ds.products.filter((p) => p.owner_id === owner.id && p.slug === productSlug && lists.has(p.list_id) && reviewed.has(p.id));
+  return found.length === 1 ? `/${owner.username}/${lists.get(found[0].list_id)}/${productSlug}` : null;
+}
+
 /** The suggestions rail: lists and creators other than the one being viewed. */
 export async function getSuggestions(exceptUsername?: string) {
   "use cache";

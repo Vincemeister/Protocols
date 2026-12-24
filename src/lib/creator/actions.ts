@@ -7,7 +7,7 @@ import { PUBLIC_DATA } from "@/lib/data/dataset";
 import { domainOf, normaliseUrl } from "@/lib/scrape/extract";
 import { hasSupabase } from "@/lib/supabase/env";
 import { createUserClient } from "@/lib/supabase/server";
-import { storeImageFile, storeImageFromUrl } from "./images";
+import { MIN_LOGO, storeImageFile, storeImageFromUrl } from "./images";
 import { allowedPictures, ownFolder } from "./pictures";
 import { MAX_REVIEW, MIN_REVIEW } from "./limits";
 import { requireCreator, type Creator } from "./session";
@@ -187,7 +187,7 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   const logoRemote = normaliseUrl(String(form.get("logo_remote") ?? ""));
   if (!brand) values.brand_logo_url = null;
   else if (logoRemote && values.show_brand_logo && !(await sharedLogo(me, brand))) {
-    const logo = await storeImageFromUrl(me.db, me.uid, logoRemote);
+    const logo = await storeImageFromUrl(me.db, me.uid, logoRemote, MIN_LOGO);
     if (logo) values.brand_logo_url = logo;
   }
 

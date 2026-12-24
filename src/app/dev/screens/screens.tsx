@@ -17,7 +17,9 @@ import { ProductFeed } from "@/components/public/ProductFeed";
 import { CoverMosaic, EmptyState, ListCard, ProductCard, ProfileHeader, Tabs, TopBar } from "@/components/ui";
 import { Landing } from "@/components/landing/Landing";
 import { SeenCode } from "@/components/public/SeenCode";
-import { CurationQueue, CurationTabs, PublishedReviews } from "@/components/seed/CurationQueue";
+import { CurationQueue } from "@/components/seed/CurationQueue";
+import { CreatorHead, CreatorRows, CurationTabs } from "@/components/seed/CurationTabs";
+import { PublishedReviews } from "@/components/seed/PublishedReviews";
 import { PageRequests } from "@/components/seed/PageRequests";
 import { ChangesForm, ClaimForm } from "@/components/requests/RequestForms";
 import { RequestStatus } from "@/components/requests/RequestStatus";
@@ -29,10 +31,9 @@ import { SourceLine } from "@/components/public/SourceLine";
 import { TextPage } from "@/components/legal/TextPage";
 import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
-import { demoAnswer, demoApprove, demoFetchLogo, demoFetchPictures, demoBadge, demoBrandLogo, demoRemoveLogo, demoFinish, demoRefetchAll, demoSetOrder, demoReject, demoSave, demoStore } from "./demo-actions";
+import { demoAnswer, demoApprove, demoBadge, demoBrandLogo, demoFetchLogo, demoFetchOne, demoFetchPictures, demoFinish, demoMove, demoReject, demoRemoveLogo, demoRestore, demoSave, demoSetOrder, demoSetPublic, demoStore, demoTakeBack } from "./demo-actions";
+import { CURATORS, CURATION_LISTS, PUBLISHED, WAITING } from "./demo-curation";
 
-// An invented passage for the curation screens: what a candidate's quote is taken from.
-const RIB_PASSAGE = "Mudtools Sherrill rib. I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.\n\nIt comes in six stiffnesses, colour-coded. Red is the softest, and the one to start with if you throw small. Mine has a nick on one edge from a kiln shelf, and I have come to rely on the nick.";
 import { getCreators, getFeed } from "@/lib/data/public";
 
 // The creator and signed-in screens with made-up data, so they can be looked at (and
@@ -120,49 +121,45 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
       </div>
     ),
   },
+  // Invented creators and words again; the buttons answer without touching anything.
   {
-    // Invented creator and words again; the buttons answer without touching anything.
-    name: "curation", title: "C18 Curation queue (admin)",
+    name: "curation", title: "C18 Curation queue, creators (admin)",
     render: () => (
-      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
-        <TopBar title="Curation queue" backHref="/dev/screens" />
-        <CurationTabs selected="waiting" waiting={3} published={2} />
-        <CurationQueue
-          lists={[{ id: "l1", profileId: "p1", name: "Studio tools" }, { id: "l2", profileId: "p1", name: "Books" }]}
-          suggested={{ c1: "l1", c2: "l2", c3: "l1" }}
-          approve={demoApprove} reject={demoReject}
-          candidates={[
-            { id: "c1", profileId: "p1", username: "mira.makes", creator: "Mira Santoso", name: "Mudtools Sherrill rib", brand: "Mudtools", url: "https://example.com/rib", category: "Studio tools", speaker: "creator", passage: RIB_PASSAGE, quote: "I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.", hint: "bullet 3", source: { title: "The Slow Lane", date: "17 Oct 2026" } },
-            { id: "c2", profileId: "p1", username: "mira.makes", creator: "Mira Santoso", name: "The Unknown Craftsman", brand: "Soetsu Yanagi", category: "Books", speaker: "creator", confidence: 0.5, quote: "I reread the first essay every January.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "2 Sep 2026" }, hint: "41:20" },
-            { id: "c3", profileId: "p1", username: "mira.makes", creator: "Mira Santoso", name: "Kiln Share", brand: "Kiln Share", url: "https://example.com/kiln", category: "Studio tools", speaker: "sponsor_read", code: "MIRA", codeTerms: "15% off", quote: "I rented kiln space through them for two years before I had my own.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "2 Sep 2026" } },
-          ]}
-        />
-      </div>
+      <Framed title="Curation queue">
+        <CurationTabs selected="waiting" creators={CURATORS} />
+        <CreatorRows creators={CURATORS} show="waiting" />
+      </Framed>
+    ),
+  },
+  {
+    name: "curation-creator", title: "C18 Curation queue, one creator (admin)",
+    render: () => (
+      <Framed title="Curation queue">
+        <CreatorHead creator={CURATORS[0]} setPublic={demoSetPublic} />
+        <CurationTabs selected="waiting" creators={CURATORS} creator={CURATORS[0]} />
+        <CurationQueue candidates={WAITING} lists={CURATION_LISTS} actions={{ approve: demoApprove, reject: demoReject, restore: demoRestore, finish: demoFinish, fetchOne: demoFetchOne }} />
+      </Framed>
     ),
   },
   {
     name: "curation-published", title: "C18 Curation queue, published (admin)",
     render: () => (
-      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
-        <TopBar title="Curation queue" backHref="/dev/screens" />
-        <CurationTabs selected="published" waiting={3} published={2} />
+      <Framed title="Curation queue">
+        <CreatorHead creator={CURATORS[0]} setPublic={demoSetPublic} />
+        <CurationTabs selected="published" creators={CURATORS} creator={CURATORS[0]} />
         <PublishedReviews
-          save={demoSave} fetchPictures={demoFetchPictures} fetchLogo={demoFetchLogo} refetchAll={demoRefetchAll} setOrder={demoSetOrder}
-          reviews={[
-            { productId: "p1", username: "mira.makes", creator: "Mira Santoso", list: "Studio tools", name: "Mudtools Sherrill rib", brand: "Mudtools", passage: RIB_PASSAGE, review: "I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.", source: { title: "The Slow Lane", date: "17 Oct 2026" }, url: "https://example.com/rib", pictures: 4, images: ["slate", "umber", "sage", "plum"].map((t) => `/demo/covers/${t}.svg`), logo: true, logoUrl: "/demo/logos/symbol.svg", matched: true },
-            { productId: "p2", username: "mira.makes", creator: "Mira Santoso", list: "Books", name: "The Unknown Craftsman", brand: "Soetsu Yanagi", review: "I reread the first essay every January.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "3 Sep 2026" }, pictures: 0, images: [], logo: false, matched: false },
-          ]}
+          reviews={PUBLISHED} lists={CURATION_LISTS}
+          actions={{ save: demoSave, fetchPictures: demoFetchPictures, fetchLogo: demoFetchLogo, setOrder: demoSetOrder, move: demoMove, takeBack: demoTakeBack, finish: demoFinish, fetchOne: demoFetchOne }}
         />
-      </div>
+      </Framed>
     ),
   },
   {
     // Invented brands and logos; the buttons answer without saving.
     name: "curation-brands", title: "C18 Curation queue, brands (admin)",
     render: () => (
-      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
-        <TopBar title="Curation queue" backHref="/dev/screens" />
-        <CurationTabs selected="brands" waiting={3} published={2} />
+      <Framed title="Curation queue">
+        <CurationTabs selected="brands" creators={CURATORS} />
         <Brands
           fetchLogo={demoBrandLogo} setBadge={demoBadge} removeLogo={demoRemoveLogo}
           brands={[
@@ -172,7 +169,7 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
             { id: "b4", name: "Gripline", badge: "auto", products: 1, pages: ["https://www.amazon.com/dp/B000000000"] },
           ]}
         />
-      </div>
+      </Framed>
     ),
   },
   {
@@ -196,7 +193,7 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
     render: () => (
       <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
         <TopBar title="Curation queue" backHref="/dev/screens" />
-        <CurationTabs selected="sources" waiting={3} published={2} />
+        <CurationTabs selected="sources" creators={CURATORS} />
         <SourceUpload
           store={demoStore} finish={demoFinish}
           profiles={[{ id: "p1", username: "mira.makes", creator: "Mira Santoso", wholePassage: true }]}
@@ -208,11 +205,10 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
   {
     name: "curation-requests", title: "C18 Curation queue, requests (admin)",
     render: () => (
-      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
-        <TopBar title="Curation queue" backHref="/dev/screens" />
-        <CurationTabs selected="requests" waiting={189} published={207} requests={2} />
+      <Framed title="Curation queue">
+        <CurationTabs selected="requests" creators={CURATORS} requests={2} />
         <PageRequests answer={demoAnswer} requests={[claimOf, changesOf, { ...changesOf, id: "r3", status: "done", lessText: false, products: ["Kiln Share"], answer: "Taken down, sorry about that." }, { ...claimOf, id: "r4", status: "approved" }]} />
-      </div>
+      </Framed>
     ),
   },
   { name: "claim", title: "D1 Claim a curated page", render: () => <ClaimForm page={mira} contact="hello@example.com" /> },

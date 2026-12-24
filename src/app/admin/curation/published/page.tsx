@@ -1,35 +1,30 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Screen } from "@/components/me/Screen";
-import { CurationTabs, PublishedReviews } from "@/components/seed/CurationQueue";
+import { CreatorRows, CurationTabs } from "@/components/seed/CurationTabs";
 import { requireCreator } from "@/lib/creator/session";
-import { fetchLogo, fetchPictures, refetchAllPictures, saveReview, setPictureOrder } from "@/lib/seed/actions";
-import { getRequests, inForce } from "@/lib/requests/data";
-import { getPublished, getQueue, isAdmin } from "@/lib/seed/data";
+import { countOpenRequests } from "@/lib/requests/data";
+import { getOverview, isAdmin } from "@/lib/seed/data";
 
 export const metadata: Metadata = { title: "Published reviews", robots: { index: false } };
 
-// C18, second tab: the reviews the pipeline has published, where an admin can
-// still change how much of the source each one shows. Anyone else gets "not found".
+// C18, second tab: the creators with something published; each opens its own list. Anyone but an admin gets "not found".
 export default function PublishedPage() {
   return (
     <Screen title="Curation queue" backHref="/settings">
-      <Published />
+      <Creators />
     </Screen>
   );
 }
 
-async function Published() {
+async function Creators() {
   const { db } = await requireCreator();
   if (!(await isAdmin(db))) notFound();
-  const [{ candidates }, all, requests] = await Promise.all([getQueue(db), getPublished(db), getRequests(db)]);
-  // What its creator asked to have taken down is not published any more; the Requests tab can undo it.
-  const { down } = inForce(requests);
-  const published = all.filter((r) => !down.has(r.productId));
+  const [creators, requests] = await Promise.all([getOverview(db), countOpenRequests(db)]);
   return (
     <>
-      <CurationTabs selected="published" waiting={candidates.length} published={published.length} requests={requests.filter((r) => r.status === "open").length} />
-      <PublishedReviews reviews={published} save={saveReview} fetchPictures={fetchPictures} fetchLogo={fetchLogo} refetchAll={refetchAllPictures} setOrder={setPictureOrder} />
+      <CurationTabs selected="published" creators={creators} requests={requests} />
+      <CreatorRows creators={creators} show="published" />
     </>
   );
 }

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Screen } from "@/components/me/Screen";
-import { CurationTabs } from "@/components/seed/CurationQueue";
+import { CurationTabs } from "@/components/seed/CurationTabs";
 import { SourceUpload } from "@/components/seed/SourceUpload";
 import { requireCreator } from "@/lib/creator/session";
+import { countOpenRequests } from "@/lib/requests/data";
 import { finishImport, importIssues } from "@/lib/seed/actions";
-import { getRequests } from "@/lib/requests/data";
-import { getCuratedProfiles, getPublished, getQueue, getStoredSources, isAdmin } from "@/lib/seed/data";
+import { getCuratedProfiles, getOverview, getStoredSources, isAdmin } from "@/lib/seed/data";
 
 export const metadata: Metadata = { title: "Sources", robots: { index: false } };
 // Storing a batch of issues is a handful of database calls; leave room for a slow one.
@@ -24,10 +24,10 @@ export default function SourcesPage() {
 async function Sources() {
   const { db } = await requireCreator();
   if (!(await isAdmin(db))) notFound();
-  const [{ candidates }, published, profiles, stored, requests] = await Promise.all([getQueue(db), getPublished(db), getCuratedProfiles(db), getStoredSources(db), getRequests(db)]);
+  const [creators, profiles, stored, requests] = await Promise.all([getOverview(db), getCuratedProfiles(db), getStoredSources(db), countOpenRequests(db)]);
   return (
     <>
-      <CurationTabs selected="sources" waiting={candidates.length} published={published.length} requests={requests.filter((r) => r.status === "open").length} />
+      <CurationTabs selected="sources" creators={creators} requests={requests} />
       <SourceUpload profiles={profiles} stored={stored} store={importIssues} finish={finishImport} />
     </>
   );
