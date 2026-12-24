@@ -33,6 +33,8 @@ export function useDragOrder({ keys, move, drop, disabled }: {
   const drag = useRef<{
     key: string; el: HTMLElement; pointer: number; startX: number; startY: number;
     grabX: number; grabY: number; x: number; y: number; active: boolean; timer?: ReturnType<typeof setTimeout>;
+    /** The order last asked for, which React may not have drawn yet. */
+    next?: string[];
   } | null>(null);
   const swallowClick = useRef(false);
 
@@ -66,7 +68,7 @@ export function useDragOrder({ keys, move, drop, disabled }: {
     if (!d) return;
     clearTimeout(d.timer);
     if (d.active) {
-      live.current.drop?.(live.current.keys);
+      live.current.drop?.(d.next ?? live.current.keys); // also when let go before the new order is drawn
       swallowClick.current = true;
       // A click only follows a mouse release; on touch nothing would clear the flag.
       setTimeout(() => { swallowClick.current = false; }, 0);
@@ -103,12 +105,18 @@ export function useDragOrder({ keys, move, drop, disabled }: {
         d.y = e.clientY;
         const far = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
         if (!d.active) {
-          if (e.pointerType === "mouse" && far > 5) start();
-          // A finger that moves before the hold is up is scrolling: let it.
-          else if (e.pointerType !== "mouse" && far > 8) { clearTimeout(d.timer); drag.current = null; }
-          return;
+          if (e.pointerType !== "mouse") {
+            // A finger that moves before the hold is up is scrolling: let it.
+            if (far > 8) { clearTimeout(d.timer); drag.current = null; }
+            return;
+          }
+          if (far <= 5) return;
+          start(); // and go on: a quick mouse may already be over another tile
         }
         follow();
+        // Until the last change is drawn, the tiles on screen are still in the old order: asking
+        // what is under the pointer would find the tile just passed and swap the two back.
+        if (d.next && d.next.join() !== live.current.keys.join()) return;
         // Which tile is under the finger? The held one is moved aside for the question.
         d.el.style.visibility = "hidden";
         const over = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-drag-key]");
@@ -118,8 +126,7 @@ export function useDragOrder({ keys, move, drop, disabled }: {
         if (!target || target === d.key || !now.includes(target)) return;
         const next = now.filter((k) => k !== d.key);
         next.splice(now.indexOf(target), 0, d.key);
-        // Remembered at once: letting go before React has drawn the new order must still drop this one.
-        live.current.keys = next;
+        d.next = next;
         onMove(next);
       },
       onPointerUp: end,
