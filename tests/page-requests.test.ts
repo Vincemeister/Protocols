@@ -1,5 +1,5 @@
 // A creator answers back: what a request about a curated page may do, and who
-// may finish a claim (supabase/migrations/20261224040100_page_requests.sql).
+// may finish a claim (supabase/migrations/20261224200100_page_requests.sql).
 import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
 import type { PGlite } from "@electric-sql/pglite";

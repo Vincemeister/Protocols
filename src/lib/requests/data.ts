@@ -4,7 +4,7 @@ import { createPublicClient } from "@/lib/supabase/server";
 import { hasSupabase } from "@/lib/supabase/env";
 import { shortDate } from "@/lib/format";
 
-// Requests about a curated page (supabase/migrations/20261224040100_page_requests.sql):
+// Requests about a curated page (supabase/migrations/20261224200100_page_requests.sql):
 // claiming it, or asking for changes. The table is closed to the API; these
 // read it through the two functions that answer to the right person.
 
