@@ -58,12 +58,12 @@ export interface Dataset {
   like_counts: { product_id: string; likes: number }[];
 }
 
-/** On everything below: server actions call updateTag(PUBLIC_DATA) after an edit, so what they changed shows at once. */
+/** On everything below. After a write, server actions call refreshCreators() or refreshEverything() (refresh.ts), so what they changed shows at once. */
 export const PUBLIC_DATA = "public-data";
 /**
- * On whatever shows one creator's counts. A like or a follow refreshes the
- * pages with this creator on them and no others: with one tag for everything,
- * every like would have thrown away every finished page of the site.
+ * On whatever shows one creator's products or counts. A save, a like or a
+ * follow refreshes the pages with this creator on them and no others: with one
+ * tag for everything, each would throw away every finished page of the site.
  */
 export const creatorTag = (profileId: string) => `creator:${profileId}`;
 /** On whatever shows many creators' follower counts (the directory, search). */
