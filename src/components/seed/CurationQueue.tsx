@@ -3,7 +3,7 @@
 import { useActionState, useRef, useState, useTransition } from "react";
 import { chipOf } from "@/lib/shop-mark";
 import { SourceLine } from "@/components/public/SourceLine";
-import { Alert, Badge, BrandChip, EmptyState, Select, Tabs, TextArea, TextField } from "@/components/ui";
+import { Alert, Badge, BrandChip, EmptyState, Select, Tabs, TextArea, TextField, type BrandBadge } from "@/components/ui";
 import { useDragOrder } from "@/components/creator/useDragOrder";
 import { MAX_REVIEW } from "@/lib/creator/limits";
 import type { CurationState } from "@/lib/seed/actions";
@@ -93,7 +93,7 @@ function Candidate({ candidate: c, locked, lists, suggested, approve, reject }: 
           <div className="fv-overline">@{c.username}{c.category ? ` · ${c.category}` : ""}</div>
           <h2 className="heading-6">{c.name}</h2>
         </div>
-        <Chip brand={c.brand} url={c.url} list={c.category} />
+        <Chip brand={c.brand} url={c.url} list={c.book ? "Books" : c.category} />
       </div>
       <SourceLine source={{ ...c.source, hint: c.hint }} />
       <div className="curation-facts caption">
@@ -136,8 +136,8 @@ function Passage({ text }: { text?: string }) {
   );
 }
 
-/** The parts of the curation screen: what is waiting, what is already on a profile, what has been read, and what creators ask for. */
-export function CurationTabs({ selected, waiting, published, requests }: { selected: "waiting" | "published" | "sources" | "requests"; waiting: number; published: number; requests?: number }) {
+/** The parts of the curation screen: what is waiting, what is already on a profile, the brands' logos, what has been read, and what creators ask for. */
+export function CurationTabs({ selected, waiting, published, requests }: { selected: "waiting" | "published" | "brands" | "sources" | "requests"; waiting: number; published: number; requests?: number }) {
   return (
     <div className="curation-tabs">
       <Tabs
@@ -145,6 +145,7 @@ export function CurationTabs({ selected, waiting, published, requests }: { selec
         items={[
           { id: "waiting", label: "Waiting", count: waiting, href: "/admin/curation" },
           { id: "published", label: "Published", count: published, href: "/admin/curation/published" },
+          { id: "brands", label: "Brands", href: "/admin/curation/brands" },
           { id: "sources", label: "Sources", href: "/admin/curation/sources" },
           { id: "requests", label: "Requests", count: requests || undefined, href: "/admin/curation/requests" },
         ]}
@@ -158,29 +159,18 @@ export function CurationTabs({ selected, waiting, published, requests }: { selec
  * A review is its whole passage unless it was shortened here; then the
  * passage shows underneath. One that no stored source holds says so.
  */
-export function PublishedReviews({ reviews, save, fetchPictures, fetchLogo, fillLogos, refetchAll, setOrder }: { reviews: PublishedReview[]; save: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act; refetchAll?: Act; setOrder?: SetOrder }) {
-  const [filled, fillAction, filling] = useActionState(fillLogos ?? (async () => null), null);
+export function PublishedReviews({ reviews, save, fetchPictures, fetchLogo, refetchAll, setOrder }: { reviews: PublishedReview[]; save: Act; fetchPictures?: Act; fetchLogo?: Act; refetchAll?: Act; setOrder?: SetOrder }) {
   const [refetched, refetchAction, refetching] = useActionState(refetchAll ?? (async () => null), null);
-  const needLogo = reviews.filter(wantsLogo).length;
   if (!reviews.length) {
     return <EmptyState icon="check" title="Nothing published yet" message="Approved candidates appear here, where their reviews can still be changed." />;
   }
   return (
     <div className="curation">
-      {(fillLogos && needLogo) || filled || refetchAll ? (
+      {refetchAll ? (
         <div className="curation-bar">
-          {fillLogos && needLogo ? (
-            <form className="curation-actions" action={fillAction}>
-              <button className="fv-btn fv-btn-tertiary" type="submit" disabled={filling}>{filling ? "Looking for logos" : `Fill ${needLogo} missing ${needLogo === 1 ? "logo" : "logos"}`}</button>
-            </form>
-          ) : null}
-          {filled?.error ? <Alert tone="danger" message={filled.error} /> : null}
-          {filled?.done ? <Alert tone="success" message={filled.done} /> : null}
-          {refetchAll ? (
-            <form className="curation-actions" action={refetchAction}>
-              <button className="fv-btn fv-btn-tertiary" type="submit" disabled={refetching}>{refetching ? "Fetching pictures" : "Fetch more pictures for all"}</button>
-            </form>
-          ) : null}
+          <form className="curation-actions" action={refetchAction}>
+            <button className="fv-btn fv-btn-tertiary" type="submit" disabled={refetching}>{refetching ? "Fetching pictures" : "Fetch more pictures for all"}</button>
+          </form>
           {refetched?.error ? <Alert tone="danger" message={refetched.error} /> : null}
           {refetched?.done ? <Alert tone="success" message={refetched.done} /> : null}
         </div>
@@ -199,7 +189,7 @@ function Published({ review: r, save, fetchPictures, fetchLogo, setOrder }: { re
           <div className="fv-overline">@{r.username} · {r.list}</div>
           <h2 className="heading-6">{r.name}</h2>
         </div>
-        <Chip brand={r.brand} logo={r.logo} url={r.url} list={r.list} />
+        <Chip brand={r.brand} logo={r.logoUrl} badge={r.badge} url={r.url} list={r.book ? "Books" : r.list} />
       </div>
       <SourceLine source={r.source} />
       {r.matched ? null : <div className="curation-facts caption"><Badge label="No source matched" tone="warning" /><span>Kept as it is until its issue is stored on Sources.</span></div>}
@@ -286,11 +276,7 @@ function PictureOrder({ product, images, save }: { product: string; images: stri
 
 /** A book's "brand" is its author, who has no logo; every other product could have one. */
 function takesLogo(r: PublishedReview) {
-  return !!r.brand && !/^books?$/i.test(r.list.trim());
-}
-/** Products still without a logo, for "Fill N missing logos". */
-function wantsLogo(r: PublishedReview) {
-  return !r.logo && takesLogo(r);
+  return !!r.brand && !r.book && !/^books?$/i.test(r.list.trim());
 }
 
 /** Marketplaces show their own logo, never the brand's, so their address is no help here. */
@@ -299,7 +285,7 @@ function brandPage(url?: string) {
   try { return url && !MARKETPLACE.test(new URL(url).hostname) ? url : ""; } catch { return ""; }
 }
 
-/** A published product's missing brand logo, from the brand's own site. */
+/** The logo of a published product's brand, from the brand's own site: every product of the brand gets it. */
 function Logo({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
   const [state, fetchAction, fetching] = useActionState(fetch, null);
   if (state?.done) return <Alert tone="success" message={state.done} />;
@@ -311,7 +297,7 @@ function Logo({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
         <TextField
           id={`logo-${r.productId}`} name="url" type="url" inputMode="url" autoCapitalize="none" spellCheck={false}
           label={`${r.brand}'s own site`} value={brandPage(r.url)} placeholder="https://"
-          help="The logo is read from this page. A marketplace page shows the shop's logo, not the brand's."
+          help={`Every ${r.brand} product shows this logo. A marketplace page shows the shop's logo, not the brand's.`}
         />
         {state?.error ? <Alert tone="danger" message={state.error} /> : null}
         <div className="curation-actions">
@@ -323,7 +309,7 @@ function Logo({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
 }
 
 /** The chip as the public page will show it: a book shows its shop's mark or nothing, never the author. */
-function Chip({ brand, logo, url, list }: { brand?: string; logo?: boolean; url?: string; list?: string }) {
-  const chip = chipOf({ brand, logo: logo ? "stored" : null, url }, list);
-  return chip.name || chip.mark ? <BrandChip name={chip.name ?? ""} mark={chip.mark} /> : null;
+function Chip({ brand, logo, badge, url, list }: { brand?: string; logo?: string; badge?: BrandBadge; url?: string; list?: string }) {
+  const chip = chipOf({ brand, logo, url }, list);
+  return chip.name || chip.mark || logo ? <BrandChip name={chip.name ?? ""} logo={logo} badge={badge} mark={chip.mark} /> : null;
 }

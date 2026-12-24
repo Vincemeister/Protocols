@@ -1,5 +1,6 @@
 "use server";
 
+import type { BrandAnswer } from "@/lib/brands/actions";
 import type { CurationState, IssueAnswer, IssueUpload } from "@/lib/seed/actions";
 
 // Stand-ins for the curation queue's actions on /dev/screens: they answer as
@@ -23,8 +24,15 @@ export async function demoFetchPictures(): Promise<CurationState> {
 export async function demoFetchLogo(): Promise<CurationState> {
   return { done: "Logo saved." };
 }
-export async function demoFillLogos(): Promise<CurationState> {
-  return { done: "Filled 1 logo. 1 still needs the brand's site, below each product." };
+export async function demoBrandLogo(_brand: string, url: string): Promise<BrandAnswer> {
+  await new Promise((done) => setTimeout(done, 600));
+  return url.includes("nologo") ? { error: "No logo could be found on that page. Try the brand's home page." } : { done: "Logo saved.", logo: "/demo/logos/symbol.svg" };
+}
+export async function demoBadge(): Promise<BrandAnswer> {
+  return { done: "Saved." };
+}
+export async function demoRemoveLogo(): Promise<BrandAnswer> {
+  return { done: "Logo removed.", logo: null };
 }
 export async function demoSetOrder(): Promise<CurationState> {
   return { done: "Order saved." };

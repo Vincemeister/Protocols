@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Screen } from "@/components/me/Screen";
 import { CurationTabs, PublishedReviews } from "@/components/seed/CurationQueue";
 import { requireCreator } from "@/lib/creator/session";
-import { fetchLogo, fetchPictures, fillLogos, refetchAllPictures, saveReview, setPictureOrder } from "@/lib/seed/actions";
+import { fetchLogo, fetchPictures, refetchAllPictures, saveReview, setPictureOrder } from "@/lib/seed/actions";
 import { getRequests, inForce } from "@/lib/requests/data";
 import { getPublished, getQueue, isAdmin } from "@/lib/seed/data";
 
@@ -29,7 +29,7 @@ async function Published() {
   return (
     <>
       <CurationTabs selected="published" waiting={candidates.length} published={published.length} requests={requests.filter((r) => r.status === "open").length} />
-      <PublishedReviews reviews={published} save={saveReview} fetchPictures={fetchPictures} fetchLogo={fetchLogo} fillLogos={fillLogos} refetchAll={refetchAllPictures} setOrder={setPictureOrder} />
+      <PublishedReviews reviews={published} save={saveReview} fetchPictures={fetchPictures} fetchLogo={fetchLogo} refetchAll={refetchAllPictures} setOrder={setPictureOrder} />
     </>
   );
 }

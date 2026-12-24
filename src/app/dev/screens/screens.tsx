@@ -22,13 +22,14 @@ import { PageRequests } from "@/components/seed/PageRequests";
 import { ChangesForm, ClaimForm } from "@/components/requests/RequestForms";
 import { RequestStatus } from "@/components/requests/RequestStatus";
 import type { AdminRequest } from "@/lib/requests/data";
+import { Brands } from "@/components/seed/Brands";
 import { SourceUpload } from "@/components/seed/SourceUpload";
 import { ReviewText } from "@/components/public/ReviewText";
 import { SourceLine } from "@/components/public/SourceLine";
 import { TextPage } from "@/components/legal/TextPage";
 import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
-import { demoAnswer, demoApprove, demoFetchLogo, demoFetchPictures, demoFillLogos, demoFinish, demoRefetchAll, demoSetOrder, demoReject, demoSave, demoStore } from "./demo-actions";
+import { demoAnswer, demoApprove, demoFetchLogo, demoFetchPictures, demoBadge, demoBrandLogo, demoRemoveLogo, demoFinish, demoRefetchAll, demoSetOrder, demoReject, demoSave, demoStore } from "./demo-actions";
 
 // An invented passage for the curation screens: what a candidate's quote is taken from.
 const RIB_PASSAGE = "Mudtools Sherrill rib. I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.\n\nIt comes in six stiffnesses, colour-coded. Red is the softest, and the one to start with if you throw small. Mine has a nick on one edge from a kiln shelf, and I have come to rely on the nick.";
@@ -146,12 +147,46 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
         <TopBar title="Curation queue" backHref="/dev/screens" />
         <CurationTabs selected="published" waiting={3} published={2} />
         <PublishedReviews
-          save={demoSave} fetchPictures={demoFetchPictures} fetchLogo={demoFetchLogo} fillLogos={demoFillLogos} refetchAll={demoRefetchAll} setOrder={demoSetOrder}
+          save={demoSave} fetchPictures={demoFetchPictures} fetchLogo={demoFetchLogo} refetchAll={demoRefetchAll} setOrder={demoSetOrder}
           reviews={[
-            { productId: "p1", username: "mira.makes", creator: "Mira Santoso", list: "Studio tools", name: "Mudtools Sherrill rib", brand: "Mudtools", passage: RIB_PASSAGE, review: "I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.", source: { title: "The Slow Lane", date: "17 Oct 2026" }, url: "https://example.com/rib", pictures: 4, images: ["slate", "umber", "sage", "plum"].map((t) => `/demo/covers/${t}.svg`), logo: true, matched: true },
+            { productId: "p1", username: "mira.makes", creator: "Mira Santoso", list: "Studio tools", name: "Mudtools Sherrill rib", brand: "Mudtools", passage: RIB_PASSAGE, review: "I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does.", source: { title: "The Slow Lane", date: "17 Oct 2026" }, url: "https://example.com/rib", pictures: 4, images: ["slate", "umber", "sage", "plum"].map((t) => `/demo/covers/${t}.svg`), logo: true, logoUrl: "/demo/logos/symbol.svg", matched: true },
             { productId: "p2", username: "mira.makes", creator: "Mira Santoso", list: "Books", name: "The Unknown Craftsman", brand: "Soetsu Yanagi", review: "I reread the first essay every January.", source: { title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "3 Sep 2026" }, pictures: 0, images: [], logo: false, matched: false },
           ]}
         />
+      </div>
+    ),
+  },
+  {
+    // Invented brands and logos; the buttons answer without saving.
+    name: "curation-brands", title: "C18 Curation queue, brands (admin)",
+    render: () => (
+      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
+        <TopBar title="Curation queue" backHref="/dev/screens" />
+        <CurationTabs selected="brands" waiting={3} published={2} />
+        <Brands
+          fetchLogo={demoBrandLogo} setBadge={demoBadge} removeLogo={demoRemoveLogo}
+          brands={[
+            { id: "b1", name: "Ridgeline", badge: "auto", products: 4, logo: "/demo/logos/symbol.svg", pages: ["https://ridgeline.example.com/a"] },
+            { id: "b2", name: "Melid", badge: "auto", products: 2, logo: "/demo/logos/wordmark.svg", pages: [] },
+            { id: "b3", name: "Clayworks", badge: "auto", products: 3, pages: ["https://clayworks.example.com/wheel"] },
+            { id: "b4", name: "Gripline", badge: "auto", products: 1, pages: ["https://www.amazon.com/dp/B000000000"] },
+          ]}
+        />
+      </div>
+    ),
+  },
+  {
+    // The three ways a brand's badge can look, on the public card.
+    name: "brand-badges", title: "Product cards with brand badges",
+    render: () => (
+      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
+        {([["Ridgeline", "symbol", "auto"], ["Ridgeline", "symbol", "logo"], ["Melid", "wordmark", "auto"], ["Melid", "wordmark", "logo_name"], ["Melid", "wordmark-ink", "auto"], ["Melid", "wordmark-pale", "auto"], ["Gripline", undefined, "auto"]] as const).map(([brand, logo, brandBadge], i) => (
+          <ProductCard
+            key={i} number={`0${i + 1}`} imageRatio="4 / 3" actions={<></>}
+            product={{ name: `${brand} day pack`, brand, brandLogo: logo && `/demo/logos/${logo}.svg`, brandBadge, image: "/demo/covers/sage.svg" }}
+            review="It has been on my back most days for two years, and nothing on it has worn through yet."
+          />
+        ))}
       </div>
     ),
   },

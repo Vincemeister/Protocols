@@ -2,6 +2,7 @@
 
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import type { BrandBadge } from "@/components/ui/BrandChip";
 import { PUBLIC_DATA } from "@/lib/data/dataset";
 import { domainOf, normaliseUrl } from "@/lib/scrape/extract";
 import { hasSupabase } from "@/lib/supabase/env";
@@ -123,6 +124,21 @@ export async function reorderProducts(listId: string, orderedIds: string[]): Pro
 // C5 / C7: the product's details
 // ---------------------------------------------------------------------------
 
+/** The logo a brand shares, and how its badge looks; null when it has none. */
+export interface SharedLogo { logo: string; badge: BrandBadge }
+
+async function sharedLogo({ db }: Pick<Creator, "db">, brand: string): Promise<SharedLogo | null> {
+  const { data, error } = await db.rpc("brand_named", { wanted: brand });
+  return !error && data?.logo_url ? { logo: data.logo_url as string, badge: data.badge as BrandBadge } : null;
+}
+
+/** For the details form, while the brand is typed. Signed out (the /dev screens) there is nothing to ask. */
+export async function findSharedLogo(brand: string): Promise<SharedLogo | null> {
+  if (!hasSupabase() || !brand.trim()) return null;
+  const db = await createUserClient();
+  return sharedLogo({ db }, brand.trim().slice(0, 60));
+}
+
 export async function saveProduct(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireCreator();
   const id = text(form, "id", 40);
@@ -165,13 +181,14 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   values.image_urls = pictures;
   values.image_url = pictures[0] ?? null;
 
-  // The brand's logo, found on the product's page: copied to our storage like the picture.
+  // The brand's logo. Most brands share one (public.brands), and the product then needs none of its own.
+  // Otherwise the one found on the product's page is copied to our storage like the picture, for this product.
+  values.show_brand_logo = form.get("logo_hidden") !== "1";
   const logoRemote = normaliseUrl(String(form.get("logo_remote") ?? ""));
-  if (logoRemote) {
+  if (!brand) values.brand_logo_url = null;
+  else if (logoRemote && values.show_brand_logo && !(await sharedLogo(me, brand))) {
     const logo = await storeImageFromUrl(me.db, me.uid, logoRemote);
     if (logo) values.brand_logo_url = logo;
-  } else if (form.get("logo_removed") === "1" || !brand) {
-    values.brand_logo_url = null;
   }
 
   let productId = id;
