@@ -1,6 +1,12 @@
 /* The page frame (brand book, Layout): on desktop a navigation rail, a content
    column and, from 1200px, a suggestions rail; below 992px the rails go and a
    bar sits at the bottom. Tokens only. */
+/* The middle leads (Vince, 24 Dec: the covers should have "more room to
+   display themselves and dominate the screen"). Three sizes differ from the
+   tokens: the frame is 1440px (page-max 1280), the suggestions rail 280px
+   (rail-aside 320), and a page that leads with covers has a column of up to
+   880px (content-max 640). Fold into the design system at its next re-export. */
+.app-frame { --page-max: 1440px; --rail-aside: 280px; --content-wide: 880px; }
 .app-frame { max-width: var(--page-max); margin: 0 auto; display: flex; align-items: stretch; min-height: 100vh; min-height: 100dvh; background: var(--surface); color: var(--ink); }
 .app-rail, .app-aside { display: none; }
 .app-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; padding-bottom: var(--space-16); }
@@ -126,7 +132,20 @@
   .card-gallery:hover .gallery-arrow:disabled { opacity: var(--opacity-disabled); }
   .gallery-strip { padding-left: 0; padding-right: 0; }
 }
+@media (min-width: 992px) {
+  .app-column.is-wide { max-width: var(--content-wide); }
+  /* Covers and tiles use all of it; cards with their reviews keep the reading width, in the middle. */
+  .is-wide .fv-product { width: 100%; max-width: var(--content-max); margin: 0 auto; }
+  .is-wide .app-about, .is-wide .list-intro > p { max-width: var(--content-max); }
+  .is-wide .list-cover { height: 280px; }
+}
 @media (min-width: 1200px) {
+  /* The narrower rail: covers one above the other, three by two pictures instead of three by three. */
+  .app-aside .fv-aside { padding-left: var(--space-5); padding-right: var(--space-5); }
+  .app-aside .fv-aside-grid { grid-template-columns: 1fr; }
+  .app-aside .fv-list-card { aspect-ratio: 3 / 2; }
+  .app-aside .cover-mosaic img:nth-child(n + 7) { display: none; }
+  .app-aside .fv-user-card { gap: var(--space-2); }
   .app-aside { display: block; flex: 0 0 var(--rail-aside); position: sticky; top: 0; height: 100vh; align-self: flex-start; overflow-y: auto; }
 }
 
