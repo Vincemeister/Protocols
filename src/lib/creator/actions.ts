@@ -7,7 +7,7 @@ import { PUBLIC_DATA } from "@/lib/data/dataset";
 import { domainOf, normaliseUrl } from "@/lib/scrape/extract";
 import { hasSupabase } from "@/lib/supabase/env";
 import { createUserClient } from "@/lib/supabase/server";
-import { storeImageFile, storeImageFromUrl } from "./images";
+import { MIN_LOGO, storeImageFile, storeImageFromUrl } from "./images";
 import { allowedPictures, ownFolder } from "./pictures";
 import { MAX_REVIEW, MIN_REVIEW } from "./limits";
 import { requireCreator, type Creator } from "./session";
@@ -187,7 +187,7 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   const logoRemote = normaliseUrl(String(form.get("logo_remote") ?? ""));
   if (!brand) values.brand_logo_url = null;
   else if (logoRemote && values.show_brand_logo && !(await sharedLogo(me, brand))) {
-    const logo = await storeImageFromUrl(me.db, me.uid, logoRemote);
+    const logo = await storeImageFromUrl(me.db, me.uid, logoRemote, MIN_LOGO);
     if (logo) values.brand_logo_url = logo;
   }
 
@@ -232,7 +232,7 @@ export async function publishReview(_prev: FormState, form: FormData): Promise<F
   const me = await requireCreator();
   const productId = text(form, "product", 40);
   if (!isId(productId)) return { error: "That product no longer exists." };
-  const body = long(form, "body", 4000);
+  const body = long(form, "body", MAX_REVIEW + 1); // one over the limit is enough to know it is too long
   if (body.length < MIN_REVIEW) return { fields: { body: "Say a little more: at least a couple of sentences." } };
   // Too long is the creator's to trim; cutting it here would decide for them which words go.
   if (body.length > MAX_REVIEW) return { fields: { body: `Trim it to ${MAX_REVIEW} characters.` } };

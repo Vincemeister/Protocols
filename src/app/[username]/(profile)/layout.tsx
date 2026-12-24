@@ -9,9 +9,7 @@ import { profileLinks } from "@/components/public/links";
 import { LiveProfileHeader, ShareIcon } from "@/components/social/controls";
 import { Button, Icon, TopBar } from "@/components/ui";
 import { getCreators, getProfilePage } from "@/lib/data/public";
-import { APP_NAME } from "@/lib/config";
 import { compact } from "@/lib/format";
-import { CONTACT_EMAIL } from "@/lib/legal";
 import { isDemo } from "@/lib/data/demo";
 import { pageMeta } from "@/lib/share/meta";
 import { siteUrl } from "@/lib/share/site";
@@ -54,19 +52,9 @@ export default async function ProfileLayout({ children, params }: { children: Re
   };
   const header = {
     profileId: profile.id, name: profile.name, handle: `@${profile.username}`, avatar: profile.avatar, bio: profile.bio,
-    // A curated profile says so, and offers its creator a way to take it over, or to ask for it
-    // (or part of it) to come down. Until there is a claim flow (v2) both are an email to
-    // whoever runs Favolist; "Use the short quote for all" on the curation screen is the
-    // one-tap answer to "show less of my writing".
+    // A curated profile says so, and offers its creator two ways to respond: take it over, or ask for changes.
     curated: profile.curated
-      ? {
-          note: profile.curated,
-          claimHref: mailto(`Claiming my ${APP_NAME} page (@${profile.username})`),
-          removeHref: mailto(
-            `Take down my ${APP_NAME} page (@${profile.username})`,
-            "Tell us what should come down: the whole page, some products, or how much of your writing the reviews quote.",
-          ),
-        }
+      ? { note: profile.curated, claimHref: `/claim/${profile.username}`, changesHref: `/claim/${profile.username}/changes` }
       : undefined,
   };
 
@@ -129,10 +117,4 @@ export default async function ProfileLayout({ children, params }: { children: Re
       {children}
     </AppFrame>
   );
-}
-
-/** An email to whoever runs Favolist, or nothing while there is no contact address. */
-function mailto(subject: string, body?: string) {
-  if (!CONTACT_EMAIL) return undefined;
-  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ""}`;
 }

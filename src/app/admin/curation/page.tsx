@@ -1,33 +1,31 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Screen } from "@/components/me/Screen";
-import { CurationQueue, CurationTabs } from "@/components/seed/CurationQueue";
+import { CreatorRows, CurationTabs } from "@/components/seed/CurationTabs";
 import { requireCreator } from "@/lib/creator/session";
-import { approveCandidate, rejectCandidate } from "@/lib/seed/actions";
-import { getPublished, getQueue, isAdmin, suggestedList } from "@/lib/seed/data";
+import { countOpenRequests } from "@/lib/requests/data";
+import { getOverview, isAdmin } from "@/lib/seed/data";
 
 export const metadata: Metadata = { title: "Curation queue", robots: { index: false } };
-// Approving reads the product's page and copies its pictures, which can take longer than the default ten seconds.
-export const maxDuration = 60;
 
 // C18 Curation queue: for whoever runs Favolist. Anyone else gets "not found".
+// The first screen is the creators with something waiting; each opens its own queue.
 export default function CurationPage() {
   return (
     <Screen title="Curation queue" backHref="/settings">
-      <Queue />
+      <Creators />
     </Screen>
   );
 }
 
-async function Queue() {
+async function Creators() {
   const { db } = await requireCreator();
   if (!(await isAdmin(db))) notFound();
-  const [{ candidates, lists }, published] = await Promise.all([getQueue(db), getPublished(db)]);
-  const suggested = Object.fromEntries(candidates.map((c) => [c.id, suggestedList(c, lists)]));
+  const [creators, requests] = await Promise.all([getOverview(db), countOpenRequests(db)]);
   return (
     <>
-      <CurationTabs selected="waiting" waiting={candidates.length} published={published.length} />
-      <CurationQueue candidates={candidates} lists={lists} suggested={suggested} approve={approveCandidate} reject={rejectCandidate} />
+      <CurationTabs selected="waiting" creators={creators} requests={requests} />
+      <CreatorRows creators={creators} show="waiting" />
     </>
   );
 }

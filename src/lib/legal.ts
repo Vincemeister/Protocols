@@ -31,7 +31,7 @@ const REGISTRATION = "a company registered in Singapore (UEN 202323329M)";
  */
 export const CONTACT_EMAIL = "v.rehms@gmail.com";
 /** Shown as "Last updated"; change it whenever the text changes. */
-const UPDATED = "2 December 2026";
+const UPDATED = "24 December 2026";
 
 /** True once both values above are filled in: the pages go live and the footer links to them. */
 export const legalReady = Boolean(OPERATOR && CONTACT_EMAIL);
@@ -138,6 +138,7 @@ export const PRIVACY: LegalDoc = {
           "What you publish: lists, products, pictures, reviews and codes.", // lists, products, reviews, referral_codes
           "If you speak a review: the recording and its word-for-word transcript, kept with the review. They are not shown or played to anyone else.", // src/app/api/voice, reviews.audio_url, reviews.raw_transcript
           "What you do with other creators' pages: who you follow, and what you like and save.", // follows, likes, saves
+          "If you claim a page we curated, or ask for changes to one: the email address and message you give us, kept with the request so we can answer it and keep to it.", // page_requests
           "The technical records any website keeps for a short time, such as the address your request came from, held by the companies that host the service.",
         ],
       ],

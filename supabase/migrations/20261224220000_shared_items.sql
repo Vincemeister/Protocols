@@ -310,9 +310,9 @@ create or replace function public.username_available(candidate text) returns boo
 language sql stable security definer set search_path = '' as $$
   select candidate ~ '^[a-z0-9._]{3,30}$'
     and candidate not in (
-      'about', 'admin', 'api', 'auth', 'brand', 'codes', 'contact', 'create', 'creators', 'dev', 'explore',
+      'about', 'admin', 'api', 'auth', 'brand', 'claim', 'codes', 'contact', 'create', 'creators', 'dev', 'explore',
       'favolist', 'follows', 'home', 'legal', 'lists', 'new', 'notifications', 'privacy', 'products',
-      'referrals', 'saved', 'search', 'settings', 'static', 'terms', 'welcome', 'www'
+      'referrals', 'requests', 'saved', 'search', 'settings', 'static', 'terms', 'welcome', 'www'
     )
     and not exists (select 1 from public.profiles p where p.username = candidate::public.citext);
 $$;

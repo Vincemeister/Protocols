@@ -1,15 +1,14 @@
 // The same product across creators (20261224220000_shared_items.sql), against a
 // real Postgres. Its own database, so it can be read, and run, by itself; the
-// set-up is the same as in database.test.ts.
+// set-up is the one in postgres.ts.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { before, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { citext } from "@electric-sql/pglite/contrib/citext";
+import { dir, SUPABASE_STANDIN } from "./postgres.ts";
 
 const LAST = "20261224220000_shared_items.sql";
-const dir = new URL("../supabase/migrations/", import.meta.url);
-const standin = readFileSync(new URL("./database.test.ts", import.meta.url), "utf8").match(/SUPABASE_STANDIN = `([\s\S]*?)`;/)![1];
 
 let db: PGlite;
 const one = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0];
@@ -44,7 +43,7 @@ let before1: string, before2: string, touched: Date;
 
 before(async () => {
   db = new PGlite({ extensions: { citext } });
-  await db.exec(standin);
+  await db.exec(SUPABASE_STANDIN);
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
   for (const file of files.filter((f) => f < LAST)) await db.exec(readFileSync(new URL(file, dir), "utf8"));
   // Two creators and one shared product from before the migration, to prove it links what is already there.

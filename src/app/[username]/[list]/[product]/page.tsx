@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { AlsoRecommended } from "@/components/discover/AlsoRecommended";
 import { Gallery } from "@/components/public/Gallery";
 import { ReviewText } from "@/components/public/ReviewText";
@@ -10,7 +10,7 @@ import { AppFrame } from "@/components/frame/AppFrame";
 import { ForViewer } from "@/components/frame/ForViewer";
 import { FollowSmall, IconToggle, SaveButton, ShareIcon } from "@/components/social/controls";
 import { Avatar, BrandChip, Button, Icon, TopBar } from "@/components/ui";
-import { getProductPage } from "@/lib/data/public";
+import { getMovedProduct, getProductPage } from "@/lib/data/public";
 import { withoutLeadingName } from "@/lib/review-text";
 import { isDemo } from "@/lib/data/demo";
 import { pageMeta } from "@/lib/share/meta";
@@ -36,7 +36,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function ProductPage({ params }: { params: Params }) {
   const { username, list: listSlug, product: productSlug } = await params;
   const page = await getProductPage(username, listSlug, productSlug);
-  if (!page) notFound();
+  if (!page) {
+    const moved = await getMovedProduct(username, productSlug);
+    if (moved) permanentRedirect(moved);
+    notFound();
+  }
   const { profile, list, product } = page;
 
   return (
@@ -117,6 +121,11 @@ export default async function ProductPage({ params }: { params: Params }) {
             {product.edited ? ` · edited ${product.edited}` : ""}
           </span>
         </div>
+        {profile.curated ? (
+          <p className="caption profile-curated">
+            Quoted by Favolist from what {profile.name} has said in public. <Link href={`/claim/${profile.username}/changes?product=${product.id}`}>Ask for changes</Link>
+          </p>
+        ) : null}
       </div>
       <AlsoRecommended product={product} />
     </AppFrame>
