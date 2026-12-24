@@ -11,6 +11,16 @@
 .app-toast { position: fixed; left: 0; right: 0; bottom: calc(var(--bar-mobile) + var(--space-4)); z-index: var(--z-toast); display: flex; justify-content: center; pointer-events: none; }
 .app-toast > * { pointer-events: auto; }
 
+/* One surface, one kind of boundary. What rests in the page (rails, product
+   cards, the desktop top bar) sits on the page's own surface and is separated
+   by hairlines and space, as the light theme shows it; bundle.css gives these
+   surface-raised, which in the dark theme drew lighter bands beside the lines.
+   surface-raised is for what floats: menus, dialogs, toasts, chips and a
+   phone's two bars. Fold into the design system at its next re-export. */
+.app-frame .fv-rail, .app-frame .fv-aside, .app-frame .fv-product { background: var(--surface); }
+/* On that ground surface-sunken is all but invisible in the dark theme, so what is pointed at lifts instead. */
+[data-theme="dark"] .app-frame :is(.fv-rail-item, .fv-btn-tertiary, .fv-notification, .me-menu a, .me-menu button):hover { background: var(--surface-raised); }
+
 /* The signed-out bar at the bottom of a phone: one sentence and one way in. */
 .visitor-bar { display: flex; align-items: center; gap: var(--space-3); height: var(--bar-mobile); padding: 0 var(--space-3) 0 var(--space-4); box-sizing: border-box; background: var(--surface-raised); border-top: 1px solid var(--line); }
 .visitor-bar p { flex: 1; margin: 0; color: var(--ink-muted); }
@@ -104,7 +114,7 @@
   .app-column .fv-product { padding: var(--space-6) 0; }
   .app-column .fv-profile { padding: var(--space-10) 0 var(--space-6); gap: var(--space-4); }
   .app-column .fv-tabs { padding: 0; gap: var(--space-6); }
-  .app-column .fv-topbar { padding: 0; margin: 0 calc(var(--space-3) * -1); border-bottom: 0; }
+  .app-column .fv-topbar { padding: 0; margin: 0 calc(var(--space-3) * -1); border-bottom: 0; background: var(--surface); }
   .app-pad { padding: var(--space-6) 0; }
   .app-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-6) 0 var(--space-12); }
   .view-switch { padding: var(--space-4) 0 0; }
