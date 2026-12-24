@@ -103,7 +103,7 @@ interface ToggleProps {
 function useToggle({ target, on: initial, count }: ToggleProps) {
   const [on, setOn] = useSyncedState(initial);
   const [, start] = useTransition();
-  const shown = count == null ? undefined : count + (on === initial ? 0 : on ? 1 : -1);
+  const shown = count == null ? undefined : Math.max(0, count + (on === initial ? 0 : on ? 1 : -1)); // the count may be a page older than the heart
   function toggle() {
     setOn(!on);
     start(() =>

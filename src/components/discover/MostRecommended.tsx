@@ -1,7 +1,6 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { AppFrame } from "@/components/frame/AppFrame";
-import { EmptyState, Icon, Tabs, TopBar } from "@/components/ui";
+import { EmptyState, Icon, Photo, Tabs, TopBar } from "@/components/ui";
 import { getMostRecommended, type MostRecommended } from "@/lib/data/discover";
 import { namesOf } from "@/lib/data/shared";
 import { ordinal } from "@/lib/format";
@@ -52,7 +51,7 @@ export async function MostRecommendedScreen({ kind }: { kind: Kind }) {
 }
 
 const Picture = ({ item }: { item: MostRecommended }) => (
-  <span className="fv-product-image">{item.product.image ? <img src={item.product.image} alt="" loading="lazy" /> : <Icon name="image" />}</span>
+  <span className="fv-product-image">{item.product.image ? <Photo src={item.product.image} widths={[480]} /> : <Icon name="image" />}</span>
 );
 
 function Row({ item, place }: { item: MostRecommended; place: number }) {

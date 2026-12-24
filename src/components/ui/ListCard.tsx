@@ -1,8 +1,8 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { Avatar } from "./Avatar";
 import { CoverMosaic } from "./CoverMosaic";
 import { cx } from "./cx";
+import { Photo } from "./Photo";
 
 export interface ListCardProps {
   name: string;
@@ -21,7 +21,7 @@ export function ListCard({ name, count, cover, pictures, creator, href = "#", si
   const cls = cx("fv-list-card", size === "sm" && "fv-list-card-sm");
   const content = (
     <>
-      {pictures?.length ? <CoverMosaic pictures={pictures} /> : cover ? <img src={cover} alt="" /> : null}
+      {pictures?.length ? <CoverMosaic pictures={pictures} /> : cover ? <Photo src={cover} widths={[480]} /> : null}
       <div className="fv-list-top">
         <Avatar name={creator.name} src={creator.avatar} size={size === "sm" ? 24 : 32} />
         <div>

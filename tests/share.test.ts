@@ -102,4 +102,6 @@ test("tables longer than one answer are read to the end", async () => {
   assert.equal(asked, 3);
   const failed = await readAll<number>(async (from) => (from ? { data: null, error: { message: "down" } } : { data: table.slice(0, PAGE_ROWS), error: null }));
   assert.equal(failed.error?.message, "down");
+  const together = await readAll(async (from, to) => ({ data: table.slice(from, to + 1), error: null }), 2);
+  assert.deepEqual(together.data, table);
 });

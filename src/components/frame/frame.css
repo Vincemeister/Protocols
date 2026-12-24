@@ -39,6 +39,8 @@
 .view-switch { display: flex; justify-content: flex-end; gap: var(--space-3); padding: var(--space-2) var(--space-4) 0; }
 .view-switch .fv-icon-btn[aria-pressed="true"] .fv-icon { fill: none; }
 :root:not([data-products="grid"]) .product-grid, :root[data-products="grid"] .product-rows { display: none; }
+/* A long feed: the browser leaves out the drawing of cards that are far off screen, and remembers the height of those it has drawn. */
+.product-rows .fv-product { content-visibility: auto; contain-intrinsic-size: auto 640px; }
 .product-grid.app-grid { padding-top: var(--space-2); }
 .product-tile { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; color: var(--ink); text-decoration: none; }
 .product-tile-name { text-align: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

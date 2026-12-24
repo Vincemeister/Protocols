@@ -1,8 +1,7 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { ForViewer } from "@/components/frame/ForViewer";
 import { FollowSmall } from "@/components/social/controls";
-import { Avatar } from "@/components/ui";
+import { Avatar, Photo } from "@/components/ui";
 import type { DirectoryEntry } from "@/lib/data/discover";
 import { plural } from "@/lib/format";
 import "./discover.css";
@@ -31,7 +30,7 @@ export function Directory({ entries }: { entries: DirectoryEntry[] }) {
           {latest.length === 4 ? (
             <div className="directory-latest">
               {latest.map((p) => (
-                <Link key={p.id} className="fv-product-image" href={p.href} aria-label={p.name} title={p.name}><img src={p.image} alt="" loading="lazy" /></Link>
+                <Link key={p.id} className="fv-product-image" href={p.href} aria-label={p.name} title={p.name}>{p.image ? <Photo src={p.image} widths={[480]} /> : null}</Link>
               ))}
             </div>
           ) : null}

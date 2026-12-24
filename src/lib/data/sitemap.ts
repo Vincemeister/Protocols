@@ -1,8 +1,8 @@
 import "server-only";
-import { cacheLife, cacheTag } from "next/cache";
-import { PUBLIC_DATA } from "./dataset";
+import { publicLists } from "./catalogue";
+import { publicData } from "./dataset";
 import { isDemo } from "./demo";
-import { getCreators, getProfilePage } from "./public";
+import { catalogue } from "./public";
 
 export interface Entry { path: string; at?: string; image?: string }
 
@@ -13,19 +13,17 @@ export interface Entry { path: string; at?: string; image?: string }
  */
 export async function getPublicPages(): Promise<Entry[]> {
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
+  publicData();
   const newest = (dates: string[]) => dates.reduce((a, b) => (a > b ? a : b));
-  const entries: Entry[] = [];
-  for (const creator of (await getCreators()).filter((c) => !isDemo(c.id))) {
-    const page = await getProfilePage(creator.username);
-    if (!page?.products.length) continue;
-    const lists = page.lists.filter((l) => l.productCount);
-    entries.push(
-      { path: `/${creator.username}`, at: newest([...lists.map((l) => l.updatedAt), ...page.products.map((p) => p.datedAt)]) },
-      ...lists.map((l) => ({ path: l.href, at: l.updatedAt })),
-      ...page.products.map((p) => ({ path: p.href, at: p.datedAt, image: p.image })),
-    );
-  }
-  return entries;
+  const { profiles, lists, entries } = await catalogue();
+  return profiles.filter((c) => c.is_public && !isDemo(c.id)).flatMap((creator) => {
+    const products = entries.filter((e) => e.creator.id === creator.id);
+    if (!products.length) return [];
+    const filled = publicLists(lists, creator.id).filter((l) => products.some((p) => p.list.id === l.id));
+    return [
+      { path: `/${creator.username}`, at: newest([...filled.map((l) => l.updated_at), ...products.map((p) => p.datedAt)]) },
+      ...filled.map((l) => ({ path: `/${creator.username}/${l.slug}`, at: l.updated_at })),
+      ...products.map((p) => ({ path: p.href, at: p.datedAt, image: p.image })),
+    ];
+  });
 }

@@ -36,6 +36,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except static files, images, the brand assets and the dev pages.
-  matcher: ["/((?!_next/static|_next/image|brand/|dev/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // Everything except static files, images (resized ones included), the brand assets and the dev pages.
+  matcher: ["/((?!_next/static|_next/image|api/picture/|brand/|dev/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };
