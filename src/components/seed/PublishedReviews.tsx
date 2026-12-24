@@ -21,7 +21,7 @@ export interface PublishedActions {
   save: Act; fetchPictures: Act; fetchLogo: Act; setOrder: SetOrder;
   move: (product: string, list: string) => Promise<CurationState>;
   takeBack: (product: string) => Promise<CurationState>;
-  finish: () => Promise<void>;
+  finish: (products: string[]) => Promise<void>;
   fetchOne?: FetchOne;
 }
 

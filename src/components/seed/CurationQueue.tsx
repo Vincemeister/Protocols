@@ -18,7 +18,7 @@ export interface QueueActions {
   approve: (items: ApproveItem[]) => Promise<ApproveAnswer[]>;
   reject: (candidate: string) => Promise<CurationState>;
   restore: (candidate: string) => Promise<CurationState>;
-  finish: () => Promise<void>;
+  finish: (products: string[]) => Promise<void>;
   fetchOne?: FetchOne;
 }
 

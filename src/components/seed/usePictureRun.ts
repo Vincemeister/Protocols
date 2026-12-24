@@ -25,7 +25,7 @@ const ask: FetchOne = async (product, want) => {
  * It lives in the page, so leaving the page stops it; nothing is lost, the
  * rest can be fetched from Published at any time.
  */
-export function usePictureRun({ fetchOne = ask, finish }: { fetchOne?: FetchOne; finish: () => Promise<void> }) {
+export function usePictureRun({ fetchOne = ask, finish }: { fetchOne?: FetchOne; /** Called with every product of the run once it ends. */ finish: (products: string[]) => Promise<void> }) {
   const [run, setRun] = useState<PictureRun | null>(null);
   // A ref holds what must survive re-renders without causing one: the queue and how many are under way.
   const state = useRef({ queue: [] as PictureJob[], active: 0, seen: new Set<string>() });
@@ -46,7 +46,7 @@ export function usePictureRun({ fetchOne = ask, finish }: { fetchOne?: FetchOne;
       }
       s.active -= 1;
       if (!s.active) {
-        await finish().catch(() => undefined);
+        await finish([...s.seen]).catch(() => undefined);
         // Something may have been added while the pages were refreshed.
         if (!s.active) setRun((r) => r && { ...r, running: false });
       }

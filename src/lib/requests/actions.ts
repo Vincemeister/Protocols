@@ -1,10 +1,10 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireCreator } from "@/lib/creator/session";
-import { PUBLIC_DATA } from "@/lib/data/dataset";
+import { refreshEverything } from "@/lib/data/refresh";
 import { CONTACT_EMAIL } from "@/lib/legal";
 import { hasSupabase } from "@/lib/supabase/env";
 import { createPublicClient, createUserClient } from "@/lib/supabase/server";
@@ -73,7 +73,7 @@ export async function claimPage(_prev: AskState, form: FormData): Promise<AskSta
     if (/claimed|not an approved/.test(error.message)) return { error: "This claim is no longer open. Reload the page to see where it stands." };
     return { error: `We couldn't hand the page over. Try again.${orWrite}` };
   }
-  updateTag(PUBLIC_DATA);
+  refreshEverything();
   const page = data as { username: string; is_public: boolean };
   // A page they had asked to have taken down is theirs but still hidden: the switch for that is on the privacy screen.
   redirect(page.is_public ? `/${page.username}` : "/settings/privacy");
@@ -92,7 +92,7 @@ export async function answerRequest(_prev: AnswerState, form: FormData): Promise
     if (/claimed/.test(error.message)) return { error: "Its creator has claimed this page. What's on it is theirs to change." };
     return { error: /not allowed/.test(error.message) ? "Only an admin can answer requests." : "We couldn't save that. Try again." };
   }
-  updateTag(PUBLIC_DATA);
+  refreshEverything();
   revalidatePath("/admin/curation", "layout");
   return { done: decision === "undo" ? "Undone." : "Answered." };
 }

@@ -8,7 +8,8 @@ import { storeImageFile } from "@/lib/creator/images";
 import { ownFolder, ownImagePaths } from "@/lib/creator/pictures";
 import { requireCreator } from "@/lib/creator/session";
 import { USERNAME_PATTERN } from "@/lib/creator/slug";
-import { PUBLIC_DATA } from "@/lib/data/dataset";
+import { FOLLOW_COUNTS, creatorTag } from "@/lib/data/dataset";
+import { refreshCreators, refreshEverything } from "@/lib/data/refresh";
 import { normaliseUrl } from "@/lib/scrape/extract";
 import { createUserClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
@@ -36,7 +37,7 @@ export async function saveCode(_prev: SavedState, form: FormData): Promise<Saved
     ? await me.db.from("referral_codes").upsert({ product_id: productId, code, benefit_text: benefit || null, status: "active" })
     : await me.db.from("referral_codes").delete().eq("product_id", productId);
   if (error) return { error: "We couldn't save the code. Try again." };
-  updateTag(PUBLIC_DATA);
+  refreshCreators([me.profile.id]);
   return { saved: true };
 }
 
@@ -53,7 +54,10 @@ export async function removeFollower(followerId: string): Promise<void> {
   const me = await requireCreator();
   if (!isId(followerId)) return;
   await me.db.from("follows").delete().match({ follower_id: followerId, followee_id: me.profile.id });
-  updateTag(PUBLIC_DATA);
+  // As a follow does (setFollow): both creators' pages, and the lists of people.
+  updateTag(creatorTag(me.profile.id));
+  updateTag(creatorTag(followerId));
+  updateTag(FOLLOW_COUNTS);
 }
 
 // --- C14 Settings: profile -------------------------------------------------
@@ -101,7 +105,8 @@ export async function saveProfile(_prev: SavedState, form: FormData): Promise<Sa
     if (error.code === "23505" || error.code === "23514") return { fields: { username: "That username is taken. Try another." } };
     return { error: "We couldn't save that. Try again." };
   }
-  updateTag(PUBLIC_DATA);
+  if (username === me.profile.username) refreshCreators([me.profile.id]);
+  else refreshEverything();
   // A new username is a new address for every page of theirs: start again from the settings screen.
   if (username !== me.profile.username) redirect("/settings/profile?saved=1");
   return { saved: true };
@@ -130,7 +135,7 @@ export async function savePrivacy(_prev: SavedState, form: FormData): Promise<Sa
   const me = await requireCreator();
   const { error } = await me.db.from("profiles").update({ is_public: form.get("is_public") === "on" }).eq("id", me.profile.id);
   if (error) return { error: "We couldn't save that. Try again." };
-  updateTag(PUBLIC_DATA);
+  refreshEverything();
   return { saved: true };
 }
 
@@ -195,7 +200,7 @@ export async function deleteProduct(productId: string): Promise<{ error: string 
   const { error } = await me.db.from("products").delete().eq("id", productId).eq("owner_id", me.profile.id);
   if (error) return { error: "We couldn't delete it. Try again." };
   await forgetFiles(me, [product], recordings);
-  updateTag(PUBLIC_DATA);
+  refreshEverything();
   redirect(`/lists/${product.list_id}/edit`);
 }
 
@@ -209,7 +214,7 @@ export async function deleteList(listId: string): Promise<{ error: string } | vo
   const { error } = await me.db.from("lists").delete().eq("id", listId).eq("owner_id", me.profile.id);
   if (error) return { error: "We couldn't delete it. Try again." };
   await forgetFiles(me, products, recordings);
-  updateTag(PUBLIC_DATA);
+  refreshEverything();
   redirect("/lists");
 }
 
@@ -231,6 +236,6 @@ export async function deleteAccount(confirmation: string): Promise<{ error: stri
   const { error } = await me.db.rpc("delete_my_account");
   if (error) return { error: "We couldn't delete the account. Try again." };
   await me.db.auth.signOut();
-  updateTag(PUBLIC_DATA);
+  refreshEverything();
   redirect("/");
 }
