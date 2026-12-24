@@ -216,7 +216,8 @@ export async function getSuggestions(exceptUsername?: string) {
   const ds = await loadDataset();
   const ix = index(ds);
   const now = new Date();
-  const others = ds.profiles.filter((p) => p.is_public && p.username !== exceptUsername);
+  // Only creators with something to read: an account made a minute ago is no suggestion yet.
+  const others = ds.profiles.filter((p) => p.is_public && p.username !== exceptUsername && listsOf(ds, p).some((l) => productsOf(ds, l, p, ix, now).length));
   const lists = others.flatMap((owner) => {
     const first = listsOf(ds, owner)[0];
     if (!first) return [];

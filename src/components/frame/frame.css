@@ -99,6 +99,8 @@
   .app-bottom, .app-mobile-only { display: none; }
   .app-desktop-only { display: block; }
   .app-toast { bottom: var(--space-6); }
+  /* In the column these have no edges of their own: on the page's surface, or the dark theme shows them as lighter strips. */
+  .app-column .fv-product, .app-column .fv-topbar { background: var(--surface); }
   .app-column .fv-product { padding: var(--space-6) 0; }
   .app-column .fv-profile { padding: var(--space-10) 0 var(--space-6); gap: var(--space-4); }
   .app-column .fv-tabs { padding: 0; gap: var(--space-6); }

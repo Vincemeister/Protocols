@@ -7,7 +7,9 @@ import { People } from "@/components/me/People";
 import { ProductFeed } from "@/components/public/ProductFeed";
 import { Landing } from "@/components/landing/Landing";
 import { EmptyState, Icon, MarkLoader, TopBar } from "@/components/ui";
-import { getCreators, getFeed } from "@/lib/data/public";
+import { isDemo } from "@/lib/data/demo";
+import { getDirectory } from "@/lib/data/discover";
+import { getFeed } from "@/lib/data/public";
 import { plural } from "@/lib/format";
 import { getViewer } from "@/lib/viewer";
 import "@/components/me/me.css";
@@ -33,8 +35,8 @@ async function HomeFor({ searchParams }: Props) {
   if (!viewer.profile) redirect("/welcome");
 
   const pages = Math.min(50, Math.max(1, Number((await searchParams).pages) || 1));
-  const [{ products, more }, creators] = await Promise.all([getFeed([...viewer.following].sort(), 0, pages * PAGE), getCreators()]);
-  const others = creators.filter((c) => c.id !== viewer.profile!.id && !viewer.following.has(c.id));
+  const [{ products, more }, creators] = await Promise.all([getFeed([...viewer.following].sort(), 0, pages * PAGE), getDirectory()]);
+  const others = creators.filter(({ profile }) => profile.id !== viewer.profile!.id && !viewer.following.has(profile.id));
 
   return (
     <AppFrame current="Home">
@@ -65,7 +67,7 @@ async function HomeFor({ searchParams }: Props) {
           {others.length ? (
             <>
               <div className="me-section"><h2 className="fv-overline">Creators to follow</h2></div>
-              <People people={others.slice(0, 8).map((c) => ({ id: c.id, name: c.name, username: c.username, avatar: c.avatar, meta: plural(c.followers, "follower"), following: false }))} />
+              <People people={others.slice(0, 8).map(({ profile: c, products: n }) => ({ id: c.id, name: c.name, username: c.username, avatar: c.avatar, meta: c.followers ? plural(c.followers, "follower") : plural(n, "product"), following: false }))} />
             </>
           ) : null}
         </>
@@ -75,7 +77,7 @@ async function HomeFor({ searchParams }: Props) {
 }
 
 async function Visitor() {
-  // "See a creator's page" leads to a real one: the first creator there is, or the directory when there is none yet.
-  const creators = await getCreators();
-  return <Landing creatorHref={creators[0] ? `/${creators[0].username}` : "/search"} />;
+  // "See a creator's page" leads to a real one: the fullest page there is, or Search when there is none yet.
+  const creators = (await getDirectory()).sort((a, b) => Number(isDemo(a.profile.id)) - Number(isDemo(b.profile.id)) || b.products - a.products);
+  return <Landing creatorHref={creators[0] ? `/${creators[0].profile.username}` : "/search"} />;
 }
