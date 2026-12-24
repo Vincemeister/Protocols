@@ -171,3 +171,11 @@ test("a page with many pictures offers up to twenty", () => {
   const tags = Array.from({ length: 30 }, (_, i) => `<meta property="og:image" content="https://cdn.example.com/p${i}.jpg">`).join("");
   assert.equal(extractProduct(`<title>Chair</title>${tags}`, "https://shop.example.com/p/chair")?.images.length, 20);
 });
+
+test("a shop's own logo, set as the sharing picture, is not a picture of the product", () => {
+  const page = (image: string) => `<title>Airbands</title><meta property="og:title" content="Airbands"><meta property="og:image" content="${image}">`;
+  for (const logo of ["https://shop.example/cdn/shop/files/RFA-LOGO-1200x628.jpg?v=1", "https://shop.example/assets/logo.png", "https://shop.example/files/MH_logo.webp"]) {
+    assert.deepEqual(extractProduct(page(logo), "https://shop.example/products/airbands")?.images, [], logo);
+  }
+  assert.equal(extractProduct(page("https://shop.example/files/logos-book.jpg"), "https://shop.example/products/airbands")?.images.length, 1);
+});

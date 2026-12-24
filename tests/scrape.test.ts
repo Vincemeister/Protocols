@@ -55,6 +55,33 @@ test("a Shopify product: the JSON twin supplies name, vendor and all pictures", 
   assert.equal(asked.length, 3); // the page twice (as a browser, as a link preview) and the JSON
 });
 
+test("a Shopify shop labels the JSON twin text/javascript: it is read all the same", async () => {
+  network({
+    [`${HOST}/products/everyday-sling`]: { body: PAGE },
+    [`${HOST}/products/everyday-sling.js`]: { type: "text/javascript; charset=utf-8", body: JSON.stringify({ title: "Everyday Sling 6L", vendor: "Peak Design", images: [`${HOST}/a.jpg`, `${HOST}/b.jpg`] }) },
+  });
+  const result = await scrapeProduct(`${HOST}/products/everyday-sling`);
+  assert.ok(result.ok);
+  assert.deepEqual(result.product.images, [`${HOST}/a.jpg`, `${HOST}/b.jpg`]);
+
+  // A shop that answers every address with a web page: the page is read, as before.
+  network({ [`${HOST}/products/everyday-sling`]: { body: PAGE }, [`${HOST}/products/everyday-sling.js`]: { body: PAGE } });
+  const plain = await scrapeProduct(`${HOST}/products/everyday-sling`);
+  assert.ok(plain.ok);
+  assert.deepEqual(plain.product.images, [`${HOST}/og.jpg`]);
+});
+
+test("Amazon turns us away and the address has only a number: no product, but its main picture is still given", async () => {
+  const wall = { body: AMAZON_WALL };
+  network({ "https://www.amazon.com/dp/B0BNLVL796/": wall });
+  const picture = "https://m.media-amazon.com/images/P/B0BNLVL796.01._SCLZZZZZZZ_.jpg";
+  assert.deepEqual(await scrapeProduct("https://www.amazon.com/dp/B0BNLVL796/"), { ok: false, reason: "blocked", images: [picture] });
+
+  // The same behind a short link.
+  network({ "https://amzn.to/3abc": { status: 301, location: "https://www.amazon.com/dp/B0BNLVL796" }, "https://www.amazon.com/dp/B0BNLVL796": wall });
+  assert.deepEqual(await scrapeProduct("https://amzn.to/3abc"), { ok: false, reason: "blocked", images: [picture] });
+});
+
 test("a page that blocks us still works when the Shopify JSON answers", async () => {
   network({
     [`${HOST}/products/mug`]: { status: 403, body: "<title>Access denied</title>" },
@@ -143,7 +170,8 @@ test("Amazon: a short link is followed to the real address first; no name at all
   assert.ok(viaShort.ok && viaShort.product.name === "Kindle Paperwhite 16 GB" && viaShort.product.domain === "amazon.com");
 
   network({ "https://www.amazon.com/dp/B0CFPJYX7P": { body: AMAZON_WALL } });
-  assert.deepEqual(await scrapeProduct("https://www.amazon.com/dp/B0CFPJYX7P"), { ok: false, reason: "blocked" });
+  const nameless = await scrapeProduct("https://www.amazon.com/dp/B0CFPJYX7P");
+  assert.ok(!nameless.ok && nameless.reason === "blocked");
 });
 
 test("Amazon answering a link preview: the real page is read", async () => {
