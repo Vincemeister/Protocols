@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import { PUBLIC_DATA, loadDataset } from "./dataset";
+import { isFull } from "./full";
 import { loadItemLinks } from "./item-links";
 import { allProducts, index, toProfile, type PublicProduct, type PublicProfile } from "./public";
 import { indexShared, othersOf, rankShared, type RankedItem } from "./shared";
@@ -54,7 +55,7 @@ export async function getMostRecommended(): Promise<MostRecommended[]> {
 
 export interface DirectoryEntry { profile: PublicProfile; products: number; lists: number; /** Their newest products that have a picture. */ latest: PublicProduct[] }
 
-/** The creators directory: every public creator with something on their page, the most followed first, then the fullest page. */
+/** The creators directory: every public creator with something on their page. Full pages come before small ones (full.ts), then the most followed, then the fullest. */
 export async function getDirectory(): Promise<DirectoryEntry[]> {
   "use cache";
   cacheTag(PUBLIC_DATA);
@@ -69,5 +70,5 @@ export async function getDirectory(): Promise<DirectoryEntry[]> {
       if (!products) return [];
       return [{ profile: toProfile(row, ix), products: products.length, lists: new Set(products.map((p) => p.list.slug)).size, latest: products.filter((p) => p.image).slice(0, 4) }];
     })
-    .sort((a, b) => b.profile.followers - a.profile.followers || b.products - a.products || a.profile.name.localeCompare(b.profile.name));
+    .sort((a, b) => Number(isFull(b.products)) - Number(isFull(a.products)) || b.profile.followers - a.profile.followers || b.products - a.products || a.profile.name.localeCompare(b.profile.name));
 }

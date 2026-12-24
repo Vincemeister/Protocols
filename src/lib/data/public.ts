@@ -3,6 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
 import { datedAt, fromSource, wasEdited } from "./dated";
 import type { BrandBadge } from "@/components/ui/BrandChip";
+import { fullest } from "./full";
 import { isBookList, shopMarkOf, type ShopMark } from "@/lib/shop-mark";
 import { PUBLIC_DATA, loadDataset, type Dataset, type ListRow, type ProductRow, type ProfileRow } from "./dataset";
 
@@ -208,7 +209,7 @@ export async function getMovedProduct(username: string, productSlug: string) {
   return found.length === 1 ? `/${owner.username}/${lists.get(found[0].list_id)}/${productSlug}` : null;
 }
 
-/** The suggestions rail: lists and creators other than the one being viewed. */
+/** The suggestions rail: the fullest creators other than the one being viewed, and the fullest list of each. */
 export async function getSuggestions(exceptUsername?: string) {
   "use cache";
   cacheTag(PUBLIC_DATA);
@@ -216,17 +217,35 @@ export async function getSuggestions(exceptUsername?: string) {
   const ds = await loadDataset();
   const ix = index(ds);
   const now = new Date();
-  const others = ds.profiles.filter((p) => p.is_public && p.username !== exceptUsername);
-  const lists = others.flatMap((owner) => {
-    const first = listsOf(ds, owner)[0];
-    if (!first) return [];
-    const products = productsOf(ds, first, owner, ix, now);
-    return products.length ? [{ list: toList(first, owner, products.length, now, products), creator: toProfile(owner, ix) }] : [];
+  const others = fullestCreators(ds, ix).filter((c) => c.owner.username !== exceptUsername);
+  const lists = others.slice(0, 2).map(({ owner }) => {
+    const [top] = listsOf(ds, owner)
+      .map((l) => ({ l, products: productsOf(ds, l, owner, ix, now) }))
+      .sort((a, b) => b.products.length - a.products.length);
+    return { list: toList(top.l, owner, top.products.length, now, top.products), creator: toProfile(owner, ix) };
   });
-  return { lists: lists.slice(0, 2), people: others.slice(0, 3).map((p) => toProfile(p, ix)) };
+  return { lists, people: others.slice(0, 3).map((c) => toProfile(c.owner, ix)) };
 }
 
-/** Every public creator (the placeholder home page, and the addresses to prebuild). */
+/** Creators with a full page (full.ts), the fullest first, by the products a visitor can see. */
+function fullestCreators(ds: Dataset, ix: ReturnType<typeof index>) {
+  const listed = new Set(ds.lists.filter((l) => l.is_public).map((l) => l.id));
+  const count = new Map<string, number>();
+  for (const p of ds.products) if (listed.has(p.list_id) && ix.reviewOf.has(p.id)) count.set(p.owner_id, (count.get(p.owner_id) ?? 0) + 1);
+  return fullest(ds.profiles.filter((p) => p.is_public).map((owner) => ({ owner, products: count.get(owner.id) ?? 0 })));
+}
+
+/** The creators to put in front of someone: "Creators to follow", and the page the landing page shows as an example. */
+export async function getFullCreators() {
+  "use cache";
+  cacheTag(PUBLIC_DATA);
+  cacheLife("minutes");
+  const ds = await loadDataset();
+  const ix = index(ds);
+  return fullestCreators(ds, ix).map((c) => toProfile(c.owner, ix));
+}
+
+/** Every public creator (the addresses to prebuild, the sitemap); to suggest creators, use getFullCreators. */
 export async function getCreators() {
   "use cache";
   cacheTag(PUBLIC_DATA);

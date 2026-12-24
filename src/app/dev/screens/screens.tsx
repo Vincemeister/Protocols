@@ -276,6 +276,9 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
             {[1, 3, 4, 7, 9, 12].map((n) => (
               <ListCard key={n} size="sm" name={n === 1 ? "One product" : `${n} products`} count={`${n} with a picture`} pictures={pics(n)} creator={{ name: "vince.rehms" }} />
             ))}
+            {["andrew.huberman", "chris.williamson", "averylongusernamewithoutdots"].map((name) => (
+              <ListCard key={name} size="sm" name="A long name" count="9 products" pictures={pics(9)} creator={{ name }} />
+            ))}
           </div>
           {[1, 2, 8].map((n) => (
             <div className="list-cover" key={n} style={{ marginTop: "var(--space-4)" }}>

@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { Fragment } from "react";
 import Link from "next/link";
 import { Avatar } from "./Avatar";
 import { CoverMosaic } from "./CoverMosaic";
@@ -17,6 +18,9 @@ export interface ListCardProps {
   size?: "md" | "sm";
 }
 
+/** A username may break after a dot, a hyphen or an underscore, so a long one takes a second line instead of leaving a small card. */
+const breakable = (name: string) => name.split(/(?<=[._-])/).map((part, i) => <Fragment key={i}>{i ? <wbr /> : null}{part}</Fragment>);
+
 export function ListCard({ name, count, cover, pictures, creator, href = "#", size }: ListCardProps) {
   const cls = cx("fv-list-card", size === "sm" && "fv-list-card-sm");
   const content = (
@@ -25,7 +29,7 @@ export function ListCard({ name, count, cover, pictures, creator, href = "#", si
       <div className="fv-list-top">
         <Avatar name={creator.name} src={creator.avatar} size={size === "sm" ? 24 : 32} />
         <div>
-          <div className="fv-name">{creator.name}</div>
+          <div className="fv-name">{breakable(creator.name)}</div>
           {creator.followers ? <div className="fv-followers">{creator.followers}</div> : null}
         </div>
       </div>
