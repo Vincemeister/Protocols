@@ -1,10 +1,9 @@
 "use server";
 
-import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { sameBrand } from "@/lib/brands/name";
-import { PUBLIC_DATA } from "@/lib/data/dataset";
+import { refreshCreators, refreshEverything } from "@/lib/data/refresh";
 import { domainOf, normaliseUrl } from "@/lib/scrape/extract";
 import { hasSupabase } from "@/lib/supabase/env";
 import { createUserClient } from "@/lib/supabase/server";
@@ -67,7 +66,7 @@ export async function createProfile(_prev: FormState, form: FormData): Promise<F
     if (error.code === "23505" || error.code === "23514") return { fields: { username: "That username is taken. Try another." } };
     return { error: "We couldn't save that. Try again." };
   }
-  updateTag(PUBLIC_DATA);
+  refreshEverything(); // the address may have been visited, and kept as "not found"
   redirect("/lists/new");
 }
 
@@ -98,7 +97,7 @@ export async function saveList(_prev: FormState, form: FormData): Promise<FormSt
   if (!id) {
     const { data, error } = await insertList(me, { name, intro, isPublic, numbered });
     if (error || !data) return { error: "We couldn't create the list. Try again." };
-    updateTag(PUBLIC_DATA);
+    refreshCreators([me.profile.id]);
     redirect(`/create?list=${data.id}`);
   }
 
@@ -107,7 +106,8 @@ export async function saveList(_prev: FormState, form: FormData): Promise<FormSt
   const changes: Record<string, unknown> = { name, intro: intro || null, is_public: isPublic, numbered };
   const { error } = await me.db.from("lists").update(changes).eq("id", id).eq("owner_id", me.profile.id);
   if (error) return { error: "We couldn't save the list. Try again." };
-  updateTag(PUBLIC_DATA);
+  if (isPublic) refreshCreators([me.profile.id]);
+  else refreshEverything(); // it may just have been hidden
   redirect(`/lists/${id}/edit?saved=1`);
 }
 
@@ -117,7 +117,7 @@ export async function reorderProducts(listId: string, orderedIds: string[]): Pro
   if (!isId(listId) || !orderedIds.every(isId)) return { ok: false };
   const { error } = await me.db.rpc("reorder_products", { target_list: listId, ordered_ids: orderedIds });
   if (error) return { ok: false };
-  updateTag(PUBLIC_DATA);
+  refreshCreators([me.profile.id]);
   return { ok: true };
 }
 
@@ -194,6 +194,7 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   }
 
   let productId = id;
+  let moved = false;
   if (!id) {
     const { data, error } = await me.db.from("products").insert({
       ...values, list_id: listId, owner_id: me.profile.id,
@@ -205,7 +206,8 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   } else {
     const { data: current } = await me.db.from("products").select("list_id, slug").eq("id", id).eq("owner_id", me.profile.id).maybeSingle<{ list_id: string; slug: string }>();
     if (!current) return { error: "That product no longer exists." };
-    if (current.list_id !== listId) {
+    moved = current.list_id !== listId;
+    if (moved) {
       // Moved to another list: it goes to the end there, and its address must be free in that list.
       values.list_id = listId;
       values.position = Math.max(0, ...others.map((p) => (p.position as number) + 1));
@@ -222,7 +224,8 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
     await me.db.from("referral_codes").delete().eq("product_id", productId);
   }
 
-  updateTag(PUBLIC_DATA);
+  if (moved) refreshEverything(); // the other list may be a draft, which hides the product
+  else refreshCreators([me.profile.id]);
   redirect(`/create/${productId}/review`);
 }
 
@@ -257,7 +260,7 @@ export async function publishReview(_prev: FormState, form: FormData): Promise<F
 
   const { error } = await me.db.from("reviews").upsert(values);
   if (error) return { error: "We couldn't publish that. Try again." };
-  updateTag(PUBLIC_DATA);
+  refreshCreators([me.profile.id]);
   // In a list still kept as a draft the product is not on the page yet: back to the list, where it is.
   redirect(product.list?.is_public === false ? `/lists/${product.list_id}/edit` : `/${me.profile.username}/products`);
 }

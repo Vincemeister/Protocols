@@ -1,13 +1,12 @@
-/* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppFrame } from "@/components/frame/AppFrame";
 import { ForViewer } from "@/components/frame/ForViewer";
-import { ProductViews } from "@/components/public/ProductViews";
+import { ProductViews } from "@/components/public/ProductFeed";
 import { FollowSmall, SaveButton, ShareIcon } from "@/components/social/controls";
-import { Avatar, Button, CoverMosaic, EmptyState, TopBar } from "@/components/ui";
-import { getListPage } from "@/lib/data/public";
+import { Avatar, Button, CoverMosaic, EmptyState, Photo, TopBar } from "@/components/ui";
+import { getListAddresses, getListPage } from "@/lib/data/public";
 import { plural } from "@/lib/format";
 import { isDemo } from "@/lib/data/demo";
 import { pageMeta } from "@/lib/share/meta";
@@ -17,6 +16,10 @@ import { listDescription } from "@/lib/share/text";
 import { StructuredData } from "@/components/share/StructuredData";
 
 type Params = Promise<{ username: string; list: string }>;
+
+// Naming some addresses here is also what makes Next keep a finished page for the others after their first
+// visit. Without it (until 24 Dec 2026) every visit to a list was worked out from the database again.
+export const generateStaticParams = getListAddresses;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { username, list } = await params;
@@ -38,7 +41,7 @@ export default async function ListPage({ params }: { params: Params }) {
   const profileHref = `/${profile.username}`;
 
   return (
-    <AppFrame except={profile.username}>
+    <AppFrame except={profile.username} wide>
       <StructuredData data={listData(page, siteUrl())} />
       <TopBar
         title={profile.username} backHref={profileHref} backLabel={`Back to ${profile.name}`}
@@ -55,7 +58,7 @@ export default async function ListPage({ params }: { params: Params }) {
         }
       </ForViewer>
       <div className="list-cover">
-        {list.pictures.length ? <CoverMosaic pictures={list.pictures} shape="banner" /> : list.cover ? <img src={list.cover} alt="" /> : null}
+        {list.pictures.length ? <CoverMosaic pictures={list.pictures} shape="banner" /> : list.cover ? <Photo src={list.cover} widths={[1200]} eager /> : null}
         <div className="list-cover-text">
           <h2 className="heading-3">{list.name}</h2>
           <p className="body-sm" title={`Updated ${list.updatedExact}`}>

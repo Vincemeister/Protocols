@@ -1,61 +1,81 @@
-import { AlsoLine } from "@/components/discover/AlsoRecommended";
+import type { ReactNode } from "react";
 import { ForViewer } from "@/components/frame/ForViewer";
-import { IconToggle } from "@/components/social/controls";
-import { Icon, ProductCard } from "@/components/ui";
+import { MarksFor, MarksProvider } from "@/components/social/marks";
+import { getAlso } from "@/lib/data/discover";
 import type { PublicProduct, PublicProfile } from "@/lib/data/public";
 import { ordinal } from "@/lib/format";
-import { withoutLeadingName, withoutLinks } from "@/lib/review-text";
-import { CardGallery } from "./CardGallery";
-import { SeenCode } from "./SeenCode";
-import { SourceLine } from "./SourceLine";
+import { cardText } from "@/lib/review-text";
+import { CardViews, Cards, type CardData } from "./Cards";
+import { ViewSwitch } from "./ViewSwitch";
 
-/** The action row of a product card on the public pages: like, save, and "Go to product". (Comments are v2.) */
-export function ProductActions({ product }: { product: PublicProduct }) {
-  return (
-    <div className="fv-product-actions">
-      <ForViewer>
-        {(viewer) => (
-          <>
-            <IconToggle icon="heart" label="Like" target={{ like: product.id }} on={!!viewer?.likedProducts.has(product.id)} count={product.likes} />
-            <IconToggle icon="bookmark" label="Save" target={{ saveProduct: product.id }} on={!!viewer?.savedProducts.has(product.id)} />
-          </>
-        )}
-      </ForViewer>
-      {product.url ? (
-        <a className="fv-icon-btn fv-icon-btn-right" href={product.url} target="_blank" rel="noopener">
-          Go to product <Icon name="external-link" size="sm" />
-        </a>
-      ) : null}
-    </div>
-  );
+interface FeedProps {
+  products: PublicProduct[]; profile?: PublicProfile;
+  /**
+   * `profile` heads each card with the creator and list name (Products and
+   * Codes tabs); `list` heads it with its number when the list is numbered;
+   * `mixed` is for several creators together (feed, saved, search): each card
+   * is headed by its own creator.
+   */
+  as: "profile" | "list" | "mixed"; numbered?: boolean;
 }
 
 /**
- * Products stacked as cards separated by hairlines, never a grid.
- * `as="profile"` heads each card with the creator and list name (Products and
- * Codes tabs); `as="list"` heads it with its number when the list is numbered;
- * `as="mixed"` is for several creators together (feed, saved, search): each
- * card is headed by its own creator.
+ * What the cards need, and no more. This is what travels to the browser, for
+ * every product on the page, so nothing goes in that a card does not show:
+ * the rest of a long review, the other issues' titles, are on the product page.
  */
-export function ProductFeed({ products, profile, as, numbered }: { products: PublicProduct[]; profile?: PublicProfile; as: "profile" | "list" | "mixed"; numbered?: boolean }) {
+async function cardsOf({ products, profile, as, numbered }: FeedProps): Promise<CardData[]> {
+  const also = new Map(await Promise.all([...new Set(products.map((p) => p.creator.id))].map(async (id) => [id, await getAlso(id)] as const)));
+  return products.map((p) => ({
+    id: p.id, name: p.name, href: p.href, image: p.image, images: p.images.length > 1 ? p.images : undefined,
+    creator: as === "mixed" ? { name: p.creator.username, person: p.creator.name, avatar: p.creator.avatar } : as === "profile" && profile ? { name: profile.username, person: profile.name, avatar: profile.avatar } : undefined,
+    listName: as === "list" ? undefined : p.list.name,
+    number: as === "list" && numbered ? ordinal(p.position) : undefined,
+    brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark,
+    text: cardText(p.review, p.name, p.brand),
+    source: p.source, code: p.code, also: also.get(p.creator.id)?.[p.id], likes: p.likes, url: p.url,
+  }));
+}
+
+/** What the person looking has liked and saved arrives once for all the cards (marks.tsx). */
+function WithMarks({ products, children }: { products: PublicProduct[]; children: ReactNode }) {
+  return (
+    <MarksProvider>
+      <ForViewer>
+        {(viewer) => viewer ? (
+          <MarksFor
+            liked={products.flatMap((p) => (viewer.likedProducts.has(p.id) ? [p.id] : []))}
+            saved={products.flatMap((p) => (viewer.savedProducts.has(p.id) ? [p.id] : []))}
+          />
+        ) : null}
+      </ForViewer>
+      {children}
+    </MarksProvider>
+  );
+}
+
+/** Products stacked as cards separated by hairlines, never a grid. */
+export async function ProductFeed(props: FeedProps) {
+  return <WithMarks products={props.products}><Cards cards={await cardsOf(props)} /></WithMarks>;
+}
+
+/**
+ * A creator's products in either layout, with the switch between them above
+ * (Products tab, list page). "Rows" is the designed feed of cards with their
+ * reviews; "grid" is the compact form Vini asked for on 13 Dec 2026: the
+ * picture and the name only, two columns on a phone and three on desktop,
+ * with the same gaps and square pictures as the grid of list covers (brand
+ * book, Layout). Both are in the page; CSS shows the one chosen.
+ *
+ * The brand book stacks product cards "never a grid"; this grid is Vini's call
+ * and an addition beside the cards, not a replacement. Give the product tile
+ * and the switch a README at the next re-export.
+ */
+export async function ProductViews(props: FeedProps) {
   return (
     <>
-      {products.map((p) => (
-        <ProductCard
-          key={p.id}
-          creator={as === "mixed" ? { name: p.creator.username, person: p.creator.name, avatar: p.creator.avatar } : as === "profile" && profile ? { name: profile.username, person: profile.name, avatar: profile.avatar } : undefined}
-          listName={as === "list" ? undefined : p.list.name}
-          number={as === "list" && numbered ? ordinal(p.position) : undefined}
-          product={{ name: p.name, image: p.image, brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark }}
-          review={withoutLinks(withoutLeadingName(p.review, p.name, p.brand))}
-          reviewNote={<>{p.source ? <SourceLine source={p.source} /> : null}<AlsoLine product={p} /></>}
-          codeSlot={p.code ? <SeenCode code={p.code} /> : undefined}
-          href={p.href}
-          imageRatio="4 / 3"
-          media={p.images.length > 1 ? <CardGallery images={p.images} name={p.name} href={p.href} ratio="4 / 3" /> : undefined}
-          actions={<ProductActions product={p} />}
-        />
-      ))}
+      <ViewSwitch />
+      <WithMarks products={props.products}><CardViews cards={await cardsOf(props)} /></WithMarks>
     </>
   );
 }

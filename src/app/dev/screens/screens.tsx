@@ -127,6 +127,10 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
     name: "photos", title: "A1 Profile photos of curated creators, with their credits",
     render: () => (
       <div className="app-stack" style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
+        <div className="app-grid">
+          <ListCard size="sm" name="List card, small" count="A photo in its corner" pictures={["/demo/covers/plum.svg","/demo/covers/rose.svg","/demo/covers/sage.svg","/demo/covers/slate.svg"]} href="#" creator={{ name: "tim.ferriss", avatar: "/people/tim-ferriss.jpg" }} />
+          <ListCard name="List card" count="A photo in its corner" href="#" creator={{ name: "tim.ferriss", avatar: "/people/tim-ferriss.jpg" }} />
+        </div>
         {Object.entries(PEOPLE_PHOTOS).map(([src, credit]) => (
           <ProfileHeader key={src} name={src.replace(/^.*\/|\.jpg$/g, "").replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} avatar={src} photoCredit={credit} />
         ))}

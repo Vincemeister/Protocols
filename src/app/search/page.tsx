@@ -20,7 +20,9 @@ type Props = { searchParams: Promise<{ q?: string }> };
 // A5 Search (with A6, the creators directory, as its starting state,
 // under what is recommended most): find a creator, a list or a product by name.
 // Open to visitors.
-export default function SearchPage({ searchParams }: Props) {
+export default async function SearchPage({ searchParams }: Props) {
+  // Asked for here, in the part of the page that is finished ahead, so that the starting state below has the answers with it.
+  await Promise.all([getDirectory(), getMostRecommended()]);
   return (
     <AppFrame current="Search">
       <TopBar title="Search" backHref="/" />

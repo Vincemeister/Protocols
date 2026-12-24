@@ -1,21 +1,26 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import demo from "../../../supabase/seed/demo.json";
+import demoJson from "../../../supabase/seed/demo.json";
 import type { BrandBadge } from "@/components/ui/BrandChip";
-import { withBrands } from "@/lib/brands/public";
+import { applyBrands } from "@/lib/brands/public";
 import { hasSupabase } from "@/lib/supabase/env";
 import { createPublicClient } from "@/lib/supabase/server";
+import type { CatalogueRow } from "./catalogue";
 import { readAll } from "./read-all";
+import type { ItemLinks } from "./shared";
 
 // Everything a signed-out visitor may see, as plain rows. Row-level security
 // decides what that is (public profiles and lists, products with a published
 // review), so this file never filters for privacy itself.
 //
-// The whole public dataset is read in one go and cached; the pages pick what
-// they need from it (src/lib/data/public.ts). That is deliberate for now: with
-// a handful of creators it is seven small queries per cache refresh instead of
-// several per page view. Move to per-page queries when the catalogue grows
-// past a few thousand products.
+// Until 24 Dec 2026 the whole public dataset was read in one go. A server on
+// Vercel starts with an empty memory, so with a thousand products that was
+// megabytes of reviews read to show one page. Now a page reads one of three:
+//
+//   loadCreator(username)   one creator, whole: the profile, list and product pages;
+//   loadCatalogue()         every product, without its review and pictures: who else
+//                           recommends it, search, the directory, the order of the feed;
+//   loadProducts(ids)       the few products of a mixed page, whole.
 
 export interface ProfileRow {
   id: string; username: string; display_name: string; avatar_url: string | null; bio: string | null;
@@ -53,46 +58,164 @@ export interface Dataset {
   like_counts: { product_id: string; likes: number }[];
 }
 
-/** Server actions call updateTag(PUBLIC_DATA) after a follow, like or save so counts refresh at once. */
+/** On everything below. After a write, server actions call refreshCreators() or refreshEverything() (refresh.ts), so what they changed shows at once. */
 export const PUBLIC_DATA = "public-data";
+/**
+ * On whatever shows one creator's products or counts. A save, a like or a
+ * follow refreshes the pages with this creator on them and no others: with one
+ * tag for everything, each would throw away every finished page of the site.
+ */
+export const creatorTag = (profileId: string) => `creator:${profileId}`;
+/** On whatever shows many creators' follower counts (the directory, search). */
+export const FOLLOW_COUNTS = "follow-counts";
 
-export async function loadDataset(): Promise<Dataset> {
-  // 'use cache' stores the result on the server and shares it between requests
-  // (Next 16 Cache Components). It is refreshed every few minutes, or at once
-  // when the tag is updated.
+/**
+ * How long public data lives (the "catalogue" profile in next.config.ts): made
+ * anew in the background when it is over an hour old. An edit in the app never
+ * waits for that. A change made straight in the database does.
+ */
+export function publicData(...tags: string[]) {
+  cacheTag(PUBLIC_DATA, ...tags);
+  cacheLife("catalogue");
+}
+
+// Without Supabase (a fresh checkout, CI) the app shows the demo profiles.
+const demo = demoJson as unknown as Dataset & { item_links: ItemLinks };
+
+const PROFILE = "id, username, display_name, avatar_url, bio, about, links, is_public, created_at, curation_status, curated_note";
+const LIST = "id, owner_id, slug, name, intro, cover_url, is_public, numbered, position, created_at, updated_at";
+const PRODUCT = `id, list_id, owner_id, slug, name, brand, brand_logo_url, brand_id, show_brand_logo, image_url, image_urls, source_url, source_domain, position, created_at,
+  brands(id, logo_url, badge),
+  reviews(product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint, also_sources),
+  referral_codes(product_id, code, link, benefit_text, status, kind, last_seen_at),
+  product_like_counts(product_id, likes)`;
+
+type One<T> = T | T[] | null;
+type WholeProduct = ProductRow & {
+  brand_id: string | null; show_brand_logo: boolean; brands: One<{ id: string; logo_url: string; badge: BrandBadge }>;
+  reviews: One<ReviewRow>; referral_codes: One<CodeRow>; product_like_counts: One<{ product_id: string; likes: number }>;
+};
+/** PostgREST answers a joined table as one row or as many, by what it knows of the keys. */
+const rows = <T,>(one: One<T>): T[] => (Array.isArray(one) ? one : one ? [one] : []);
+
+type ProductRows = Pick<Dataset, "products" | "reviews" | "referral_codes" | "like_counts">;
+
+function unpack(whole: WholeProduct[]): ProductRows {
+  const joined = new Set(["brands", "reviews", "referral_codes", "product_like_counts", "brand_id", "show_brand_logo"]);
+  const plain = whole.map((p) => Object.fromEntries(Object.entries(p).filter(([column]) => !joined.has(column))) as unknown as ProductRow);
+  return {
+    products: applyBrands(plain, whole.flatMap((p) => rows(p.brands)), whole),
+    reviews: whole.flatMap((p) => rows(p.reviews)),
+    referral_codes: whole.flatMap((p) => rows(p.referral_codes)),
+    like_counts: whole.flatMap((p) => rows(p.product_like_counts)),
+  };
+}
+
+function ofDemo(keep: (p: ProductRow) => boolean): ProductRows {
+  const products = demo.products.filter(keep);
+  const ids = new Set(products.map((p) => p.id));
+  const mine = <T extends { product_id: string }>(all: T[]) => all.filter((r) => ids.has(r.product_id));
+  return { products, reviews: mine(demo.reviews), referral_codes: mine(demo.referral_codes), like_counts: mine(demo.like_counts) };
+}
+
+/** The rows, or an error that stops the page: a page without its data must never be kept as if it were right. */
+function must<T>(answer: { data: T | null; error: { message: string } | null }): T {
+  if (answer.error || !answer.data) throw new Error(`Could not load the public data: ${answer.error?.message ?? "no answer"}`);
+  return answer.data;
+}
+
+/** One creator with everything on their page, or null when there is no such public page. */
+export async function loadCreator(username: string): Promise<Dataset | null> {
+  // 'use cache' keeps the result on the server and shares it between requests
+  // (Next 16 Cache Components); finished pages are built from it.
   "use cache";
-  cacheTag(PUBLIC_DATA);
-  cacheLife("minutes");
+  publicData();
+  // Checked here because the name comes from the address: usernames are [a-z0-9._] and stored without regard to case.
+  const name = decodeURIComponent(username).toLowerCase();
+  if (!/^[a-z0-9._]{3,30}$/.test(name)) return null;
 
-  // Without Supabase (a fresh checkout, CI) the app shows the demo profiles.
-  if (!hasSupabase()) return demo as Dataset;
+  if (!hasSupabase()) {
+    const profile = demo.profiles.find((p) => p.username === name);
+    if (!profile) return null;
+    return { profiles: [profile], lists: demo.lists.filter((l) => l.owner_id === profile.id), follow_counts: demo.follow_counts.filter((f) => f.profile_id === profile.id), ...ofDemo((p) => p.owner_id === profile.id) };
+  }
 
   const db = createPublicClient();
-  const results = await Promise.all([
-    readAll((from, to) => db.from("profiles").select("id, username, display_name, avatar_url, bio, about, links, is_public, created_at, curation_status, curated_note").order("id").range(from, to)),
-    readAll((from, to) => db.from("lists").select("id, owner_id, slug, name, intro, cover_url, is_public, numbered, position, created_at, updated_at").order("id").range(from, to)),
-    readAll((from, to) => db.from("products").select("id, list_id, owner_id, slug, name, brand, brand_logo_url, image_url, image_urls, source_url, source_domain, position, created_at").order("id").range(from, to)),
-    readAll((from, to) => db.from("reviews").select("product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint").order("product_id").range(from, to)),
-    readAll((from, to) => db.from("referral_codes").select("product_id, code, link, benefit_text, status, kind, last_seen_at").order("product_id").range(from, to)),
-    readAll((from, to) => db.from("profile_follow_counts").select("profile_id, followers, following").order("profile_id").range(from, to)),
-    readAll((from, to) => db.from("product_like_counts").select("product_id, likes").order("product_id").range(from, to)),
+  const [profile] = must(await db.from("profiles").select(PROFILE).eq("username", name).limit(1)) as unknown as ProfileRow[];
+  if (!profile) return null;
+  cacheTag(creatorTag(profile.id));
+  const [lists, products, follows] = await Promise.all([
+    readAll((from, to) => db.from("lists").select(LIST).eq("owner_id", profile.id).order("id").range(from, to)),
+    readAll((from, to) => db.from("products").select(PRODUCT).eq("owner_id", profile.id).order("id").range(from, to)),
+    db.from("profile_follow_counts").select("profile_id, followers, following").eq("profile_id", profile.id),
   ]);
-  // The other issues a product was recommended in. Asked for on its own and allowed to fail, so the
-  // site builds whether or not 20261214000000_more_mentions.sql is applied yet; fold it into the
-  // reviews read above once it is.
-  const mentions = await readAll((from, to) => db.from("reviews").select("product_id, also_sources").order("product_id").range(from, to));
-  const also = new Map((mentions.error ? [] : mentions.data as unknown as Pick<ReviewRow, "product_id" | "also_sources">[]).map((m) => [m.product_id, m.also_sources]));
-  const [profiles, lists, products, reviews, codes, follows, likes] = results;
-  const failed = results.find((r) => r.error);
-  if (failed?.error) throw new Error(`Could not load the public data: ${failed.error.message}`);
-
   return {
-    profiles: (profiles.data ?? []) as unknown as ProfileRow[],
-    lists: (lists.data ?? []) as ListRow[],
-    products: await withBrands(db, (products.data ?? []) as ProductRow[]),
-    reviews: ((reviews.data ?? []) as unknown as ReviewRow[]).map((r) => ({ ...r, also_sources: also.get(r.product_id) ?? [] })),
-    referral_codes: (codes.data ?? []) as unknown as CodeRow[],
-    follow_counts: (follows.data ?? []) as Dataset["follow_counts"],
-    like_counts: (likes.data ?? []) as Dataset["like_counts"],
+    profiles: [profile], lists: must(lists) as ListRow[], follow_counts: must(follows) as Dataset["follow_counts"],
+    ...unpack(must(products) as unknown as WholeProduct[]),
+  };
+}
+
+/** Some products, whole: at most what one mixed page shows. */
+export async function loadProducts(ids: string[]): Promise<ProductRows> {
+  "use cache";
+  publicData();
+  const wanted = new Set(ids);
+  if (!hasSupabase()) return ofDemo((p) => wanted.has(p.id));
+  if (!ids.length) return { products: [], reviews: [], referral_codes: [], like_counts: [] };
+  const db = createPublicClient();
+  // The ids travel in the address of the request, which has a limit of its own: a hundred at a time.
+  const parts = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+  const answers = await Promise.all(parts.map((part) => db.from("products").select(PRODUCT).in("id", part)));
+  const whole = answers.flatMap((a) => must(a) as unknown as WholeProduct[]);
+  // A page's tags are limited too (128): a very long mixed page goes without the last creators' and catches up within the hour.
+  cacheTag(...[...new Set(whole.map((p) => p.owner_id))].slice(0, 60).map(creatorTag));
+  return unpack(whole);
+}
+
+/** Every public profile. */
+export async function loadProfiles(): Promise<ProfileRow[]> {
+  "use cache";
+  publicData();
+  if (!hasSupabase()) return demo.profiles;
+  const db = createPublicClient();
+  return must(await readAll((from, to) => db.from("profiles").select(PROFILE).order("id").range(from, to))) as unknown as ProfileRow[];
+}
+
+/** Followers and following of every public profile. */
+export async function loadFollowCounts(): Promise<Dataset["follow_counts"]> {
+  "use cache";
+  publicData(FOLLOW_COUNTS);
+  if (!hasSupabase()) return demo.follow_counts;
+  const db = createPublicClient();
+  return must(await readAll((from, to) => db.from("profile_follow_counts").select("profile_id, followers, following").order("profile_id").range(from, to))) as Dataset["follow_counts"];
+}
+
+export interface Catalogue { profiles: ProfileRow[]; lists: ListRow[]; products: CatalogueRow[] }
+
+/** Every public product, light: no review text, no pictures but the first. About 400 bytes each. */
+export async function loadCatalogue(): Promise<Catalogue> {
+  "use cache";
+  publicData();
+  if (!hasSupabase()) {
+    const reviewOf = new Map(demo.reviews.map((r) => [r.product_id, r]));
+    const itemOf = new Map(demo.item_links.products.map((l) => [l.id, l]));
+    const paid = new Set(demo.item_links.sponsored);
+    return {
+      profiles: demo.profiles, lists: demo.lists,
+      products: demo.products.map((p) => ({ ...p, item_id: itemOf.get(p.id)?.item ?? null, is_book: itemOf.get(p.id)?.book ?? false, review: { ...reviewOf.get(p.id)!, body_text: undefined, sponsored: paid.has(p.id) } })),
+    };
+  }
+  const db = createPublicClient();
+  const [profiles, lists, products] = await Promise.all([
+    loadProfiles(),
+    readAll((from, to) => db.from("lists").select(LIST).order("id").range(from, to)),
+    readAll((from, to) => db.from("products")
+      .select("id, list_id, owner_id, slug, name, brand, image_url, position, item_id, is_book, reviews(published_at, updated_at, is_verbatim, source_published_at, sponsored)")
+      .order("id").range(from, to), 2),
+  ]);
+  return {
+    profiles, lists: must(lists) as ListRow[],
+    products: (must(products) as unknown as (Omit<CatalogueRow, "review"> & { reviews: One<CatalogueRow["review"]> })[])
+      .flatMap(({ reviews, ...p }) => rows(reviews).slice(0, 1).map((review) => ({ ...p, review }))),
   };
 }

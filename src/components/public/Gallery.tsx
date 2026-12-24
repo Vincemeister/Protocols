@@ -1,8 +1,7 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
 import { useRef } from "react";
-import { Icon } from "@/components/ui";
+import { CARD, Icon, Photo } from "@/components/ui";
 import { useSlides } from "./useSlides";
 
 /**
@@ -25,7 +24,7 @@ export function Gallery({ images, name }: { images: string[]; name: string }) {
   if (images.length < 2) {
     return (
       <div className="fv-product-image product-hero">
-        {images[0] ? <img src={images[0]} alt={name} /> : <Icon name="image" size="lg" />}
+        {images[0] ? <Photo src={images[0]} {...CARD} eager alt={name} /> : <Icon name="image" size="lg" />}
       </div>
     );
   }
@@ -47,7 +46,7 @@ export function Gallery({ images, name }: { images: string[]; name: string }) {
         <div className="gallery-track" ref={track} onScroll={onScroll} tabIndex={0} aria-label={`Pictures of ${name}`}>
           {images.map((src, i) => (
             <div className="fv-product-image product-hero gallery-slide" key={src}>
-              <img src={src} alt={i === 0 ? name : `${name}, picture ${i + 1}`} loading={i === 0 ? undefined : "lazy"} draggable={false} />
+              <Photo src={src} {...CARD} eager={i === 0} alt={i === 0 ? name : `${name}, picture ${i + 1}`} draggable={false} />
             </div>
           ))}
         </div>
@@ -62,7 +61,7 @@ export function Gallery({ images, name }: { images: string[]; name: string }) {
       <div className="gallery-strip" ref={strip}>
         {images.map((src, i) => (
           <button key={src} type="button" aria-label={`Picture ${i + 1} of ${images.length}`} aria-current={i === at ? "true" : undefined} onClick={() => go(i)}>
-            <img src={src} alt="" loading="lazy" />
+            <Photo src={src} widths={[200]} />
           </button>
         ))}
       </div>

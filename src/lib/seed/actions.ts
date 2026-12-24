@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { shareLogoFromPage } from "@/lib/brands/store";
 import { MAX_REVIEW } from "@/lib/creator/limits";
 import { ownFolder, ownImagePaths } from "@/lib/creator/pictures";
 import { requireCreator } from "@/lib/creator/session";
-import { PUBLIC_DATA } from "@/lib/data/dataset";
+import { ownersOfBrand, ownersOfProducts } from "@/lib/data/owners";
+import { refreshCreators, refreshEverything } from "@/lib/data/refresh";
 import { normaliseUrl } from "@/lib/scrape/extract";
 import { picturesFromPage, readProduct } from "@/lib/seed/pictures";
 
@@ -16,11 +17,8 @@ import { picturesFromPage, readProduct } from "@/lib/seed/pictures";
 export type CurationState = { error?: string; done?: string } | null;
 
 const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
-/** Anything the curation screens or the public pages show may have changed. */
-function refresh() {
-  updateTag(PUBLIC_DATA);
-  revalidatePath("/admin/curation", "layout");
-}
+/** The curation screens read afresh. The public pages are refreshed beside it: one creator's after a save, all of them after a takedown (refresh.ts). */
+const refreshScreens = () => revalidatePath("/admin/curation", "layout");
 
 /** One candidate to approve: into which list, and the review if it was changed on the screen. */
 export interface ApproveItem { candidate: string; list: string; review?: string }
@@ -46,15 +44,18 @@ export async function approveCandidates(items: ApproveItem[]): Promise<ApproveAn
   if (!good.length) return refused;
   const { data, error } = await me.db.rpc("seed_approve_many", { items: good.map((i) => ({ candidate: i.candidate, list: i.list, review: i.review?.trim() || null })) });
   if (error) return [...refused, ...good.map((i) => ({ candidate: i.candidate, error: explain(error.message) ?? "We couldn't approve it. Try again." }))];
-  refresh();
-  return [...refused, ...((data ?? []) as { candidate: string; product: string | null; problem: string | null }[])
+  const answers = (data ?? []) as { candidate: string; product: string | null; problem: string | null }[];
+  refreshCreators(await ownersOfProducts(me.db, answers.flatMap((a) => a.product ?? [])));
+  refreshScreens();
+  return [...refused, ...answers
     .map((r) => ({ candidate: r.candidate, product: r.product ?? undefined, error: r.product ? undefined : explain(r.problem ?? undefined) ?? "We couldn't approve it. Try again." }))];
 }
 
-/** After a run of picture fetching: the public pages and these screens read afresh. */
-export async function finishPictures(): Promise<void> {
-  await requireCreator();
-  refresh();
+/** After a run of picture fetching: the pages that show these products, and the curation screens, read afresh. */
+export async function finishPictures(products: string[]): Promise<void> {
+  const me = await requireCreator();
+  refreshCreators(await ownersOfProducts(me.db, (Array.isArray(products) ? products : []).filter(isId)));
+  refreshScreens();
 }
 
 /**
@@ -70,7 +71,8 @@ export async function fetchPictures(_: CurationState, form: FormData): Promise<C
   if (!url) return { error: "Paste the address of a page that shows the product." };
   const pictures = await picturesFromPage(me, product, url, { logo: false });
   if (!pictures) return { error: "No pictures could be fetched from that page. Try another page that shows the product." };
-  refresh();
+  refreshCreators(await ownersOfProducts(me.db, [product]));
+  refreshScreens();
   return { done: `${pictures} ${pictures === 1 ? "picture" : "pictures"} from that page.` };
 }
 
@@ -89,7 +91,7 @@ export async function setPictureOrder(product: string, order: string[]): Promise
   if (!same) return { error: "The pictures changed meanwhile. Reload the page." };
   const { error } = await me.db.rpc("seed_set_pictures", { product, pictures: order, logo: null });
   if (error) return { error: "We couldn't save the order. Try again." };
-  updateTag(PUBLIC_DATA);
+  refreshCreators(await ownersOfProducts(me.db, [product]));
   return { done: "Order saved." };
 }
 
@@ -103,7 +105,8 @@ export async function fetchLogo(_: CurationState, form: FormData): Promise<Curat
   const { data: brand } = await me.db.rpc("seed_brand_of", { product });
   if (!brand?.id) return { error: "This product has no brand to give a logo to." };
   if (!(await shareLogoFromPage(me.db, brand.id, url))) return { error: "No logo could be found on that page. Try the brand's home page." };
-  refresh();
+  refreshCreators(await ownersOfBrand(me.db, brand.id));
+  refreshScreens();
   return { done: `Logo saved for every ${brand.name} product.` };
 }
 
@@ -127,7 +130,8 @@ export async function saveReview(_: CurationState, form: FormData): Promise<Cura
   if (review.length > MAX_REVIEW) return { error: `Trim the review to ${MAX_REVIEW} characters.` };
   const { error } = await me.db.rpc("seed_set_review", { product, review });
   if (error) return { error: explain(error.message) };
-  refresh();
+  refreshCreators(await ownersOfProducts(me.db, [product]));
+  refreshScreens();
   return { done: "Saved." };
 }
 
@@ -170,10 +174,11 @@ export async function importIssues(profile: string, issues: IssueUpload[]): Prom
   return answers;
 }
 
-/** After an upload: published reviews may have changed, so the public pages and the curation screens read afresh. */
-export async function finishImport(): Promise<void> {
+/** After an upload: this creator's published reviews may have changed, so their pages and the curation screens read afresh. */
+export async function finishImport(profile: string): Promise<void> {
   await requireCreator();
-  refresh();
+  refreshCreators(isId(profile) ? [profile] : null);
+  refreshScreens();
 }
 
 /** Drop a candidate. It can be taken back with restoreCandidate. */
@@ -202,7 +207,8 @@ export async function moveProduct(product: string, list: string): Promise<Curati
   if (!isId(product) || !isId(list)) return { error: "Choose a list first." };
   const { error } = await me.db.rpc("seed_move", { product, target_list: list });
   if (error) return { error: "We couldn't move it. Try again." };
-  refresh();
+  refreshCreators(await ownersOfProducts(me.db, [product]));
+  refreshScreens();
   return { done: "Moved." };
 }
 
@@ -215,7 +221,8 @@ export async function takeBack(product: string): Promise<CurationState> {
   // Files are stored once per product, in the folder of the admin who fetched them; another admin's cannot be removed here.
   const paths = ownImagePaths((data ?? []) as string[], ownFolder(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", me.uid), me.uid);
   if (paths.length) await me.db.storage.from("images").remove(paths).catch(() => undefined);
-  refresh();
+  refreshEverything();
+  refreshScreens();
   return { done: "Back in Waiting." };
 }
 
@@ -224,6 +231,7 @@ export async function setPagePublic(username: string, shown: boolean): Promise<C
   const me = await requireCreator();
   const { error } = await me.db.rpc("seed_set_public", { who: String(username), shown: shown === true });
   if (error) return { error: /asked for/.test(error.message) ? explain(error.message) : "We couldn't change it. Try again." };
-  refresh();
+  refreshEverything();
+  refreshScreens();
   return { done: shown ? "Shown." : "Hidden." };
 }

@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Avatar } from "./Avatar";
@@ -6,6 +5,7 @@ import type { ShopMark } from "@/lib/shop-mark";
 import { BrandChip, type BrandBadge } from "./BrandChip";
 import { CodeFrame } from "./CodeFrame";
 import { Icon } from "./Icon";
+import { CARD, Photo } from "./Photo";
 
 export interface ProductCardProps {
   /** Shown top left with the list name. Leave out on a list page, where `number` takes its place. */
@@ -28,6 +28,8 @@ export interface ProductCardProps {
   href?: string;
   /** Image frame ratio; the screens use "4 / 3" in lists (the component default is square). */
   imageRatio?: CSSProperties["aspectRatio"];
+  /** Load the picture with the page: for the first cards of a feed. */
+  eager?: boolean;
   /** Replaces the default action row (like, comment, share, go to product). */
   actions?: ReactNode;
   /** Straight under the review: where a quoted review comes from (seed pipeline). */
@@ -39,9 +41,9 @@ export interface ProductCardProps {
 }
 
 export function ProductCard({
-  creator, listName, product, review, code, codeLabel, likes, comments, number, href, imageRatio, actions, reviewNote, codeSlot, media,
+  creator, listName, product, review, code, codeLabel, likes, comments, number, href, imageRatio, actions, reviewNote, codeSlot, media, eager,
 }: ProductCardProps) {
-  const image = product.image ? <img src={product.image} alt={product.name || ""} /> : <Icon name="image" size="lg" />;
+  const image = product.image ? <Photo src={product.image} {...CARD} eager={eager} alt={product.name || ""} /> : <Icon name="image" size="lg" />;
   const frameStyle = imageRatio ? { aspectRatio: imageRatio } : undefined;
   return (
     <article className="fv-product">
