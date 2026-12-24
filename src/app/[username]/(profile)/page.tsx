@@ -14,7 +14,6 @@ export default async function ListsTab({ params }: { params: Promise<{ username:
       {page.lists.map((l) => (
         <ListCard
           key={l.id} size="sm" name={l.name} count={plural(l.productCount, "product")} cover={l.cover} pictures={l.pictures} href={l.href}
-          creator={{ name: page.profile.username, avatar: page.profile.avatar }}
         />
       ))}
     </div>

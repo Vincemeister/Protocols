@@ -23,8 +23,8 @@ function nav(viewer: Viewer | null, current?: NavLabel): SideNavItem[] {
   return items.map((it) => ({ ...it, current: it.label === current }));
 }
 
-/** The frame every page outside the focused creator forms sits in. `except` keeps the creator being viewed out of the suggestions; `current` marks the navigation item. */
-export function AppFrame({ children, except, current }: { children: ReactNode; except?: string; current?: NavLabel }) {
+/** The frame every page outside the focused creator forms sits in. `except` keeps the creator being viewed out of the suggestions; `current` marks the navigation item; `wide` gives the column the room beside the rails, for pages that lead with a grid of covers. */
+export function AppFrame({ children, except, current, wide }: { children: ReactNode; except?: string; current?: NavLabel; wide?: boolean }) {
   return (
     <>
       <div className="app-frame">
@@ -39,7 +39,7 @@ export function AppFrame({ children, except, current }: { children: ReactNode; e
           </ForViewer>
         </div>
         <main className="app-main">
-          <div className="app-column">{children}</div>
+          <div className={wide ? "app-column is-wide" : "app-column"}>{children}</div>
         </main>
         <div className="app-aside">
           <Suggestions except={except} />

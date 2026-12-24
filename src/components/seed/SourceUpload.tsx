@@ -26,7 +26,7 @@ interface Outcome { stored: number; sections: number; reviews: number; kept: str
  */
 export function SourceUpload({ profiles, stored, store, finish }: {
   profiles: CuratedProfile[]; stored: StoredSources[];
-  store: (profile: string, issues: IssueUpload[]) => Promise<IssueAnswer[]>; finish: () => Promise<void>;
+  store: (profile: string, issues: IssueUpload[]) => Promise<IssueAnswer[]>; finish: (profile: string) => Promise<void>;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [profile, setProfile] = useState(profiles[0]?.id ?? "");
@@ -71,7 +71,7 @@ export function SourceUpload({ profiles, stored, store, finish }: {
         }
         setProgress(Math.min(at + BATCH, issues.length));
       }
-      await finish().catch(() => undefined);
+      await finish(profile).catch(() => undefined);
       setOutcome(result);
     });
   }

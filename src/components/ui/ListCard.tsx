@@ -12,7 +12,8 @@ export interface ListCardProps {
   cover?: string;
   /** Beyond index.d.ts: the list's product pictures. When there are any, the cover is a mosaic of them and `cover` is only the fallback. */
   pictures?: string[];
-  creator: { name: string; avatar?: string; followers?: string };
+  /** Optional beyond index.d.ts: left out on the creator's own page, where every cover would repeat it over its pictures. */
+  creator?: { name: string; avatar?: string; followers?: string };
   href?: string;
   /** sm for 2-column mobile grids and the suggestions rail. */
   size?: "md" | "sm";
@@ -26,13 +27,15 @@ export function ListCard({ name, count, cover, pictures, creator, href = "#", si
   const content = (
     <>
       {pictures?.length ? <CoverMosaic pictures={pictures} /> : cover ? <Photo src={cover} widths={[480]} /> : null}
-      <div className="fv-list-top">
-        <Avatar name={creator.name} src={creator.avatar} size={size === "sm" ? 24 : 32} />
-        <div>
-          <div className="fv-name">{breakable(creator.name)}</div>
-          {creator.followers ? <div className="fv-followers">{creator.followers}</div> : null}
+      {creator ? (
+        <div className="fv-list-top">
+          <Avatar name={creator.name} src={creator.avatar} size={size === "sm" ? 24 : 32} />
+          <div>
+            <div className="fv-name">{breakable(creator.name)}</div>
+            {creator.followers ? <div className="fv-followers">{creator.followers}</div> : null}
+          </div>
         </div>
-      </div>
+      ) : null}
       <div className="fv-list-bottom">
         <h3 className="fv-list-title">{name}</h3>
         <p className="fv-list-count">{count}</p>

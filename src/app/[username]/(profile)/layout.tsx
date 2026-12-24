@@ -59,7 +59,7 @@ export default async function ProfileLayout({ children, params }: { children: Re
   };
 
   return (
-    <AppFrame except={profile.username}>
+    <AppFrame except={profile.username} wide>
       <StructuredData data={profileData(page, siteUrl())} />
       <div className="app-mobile-only">
         <TopBar
