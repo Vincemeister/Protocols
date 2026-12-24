@@ -19,11 +19,7 @@ type Params = Promise<{ username: string; list: string }>;
 
 // Naming some addresses here is also what makes Next keep a finished page for the others after their first
 // visit. Without it (until 24 Dec 2026) every visit to a list was worked out from the database again.
-export async function generateStaticParams() {
-  const all = await getListAddresses();
-  // At least one is required; "favolist" can never be a profile, so this builds the not-found page.
-  return all.length ? all.map(({ username, list }) => ({ username, list })) : [{ username: "favolist", list: "none" }];
-}
+export const generateStaticParams = getListAddresses;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { username, list } = await params;

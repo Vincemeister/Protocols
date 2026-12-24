@@ -142,6 +142,7 @@ function productsOf(ds: Dataset, list: ListRow, owner: ProfileRow, ix: ReturnTyp
 export async function getProfilePage(username: string) {
   "use cache";
   publicData();
+  if (username === SAMPLE) return null;
   const ds = await loadCreator(username);
   if (!ds) return null;
   const [owner] = ds.profiles;
@@ -172,6 +173,7 @@ async function listPage(username: string, listSlug: string) {
 export async function getListPage(username: string, listSlug: string) {
   "use cache";
   publicData();
+  if (listSlug === SAMPLE) return null;
   return listPage(username, listSlug);
 }
 
@@ -179,6 +181,7 @@ export async function getListPage(username: string, listSlug: string) {
 export async function getProductPage(username: string, listSlug: string, productSlug: string) {
   "use cache";
   publicData();
+  if (productSlug === SAMPLE) return null;
   const page = await listPage(username, listSlug);
   const product = page?.products.find((p) => p.slug === productSlug);
   if (!page || !product) return null;
@@ -193,6 +196,7 @@ export async function getProductPage(username: string, listSlug: string, product
 export async function getMovedProduct(username: string, productSlug: string) {
   "use cache";
   publicData();
+  if (productSlug === SAMPLE) return null;
   const ds = await loadCreator(username);
   if (!ds) return null;
   const [owner] = ds.profiles;
@@ -202,13 +206,25 @@ export async function getMovedProduct(username: string, productSlug: string) {
   return found.length === 1 ? `/${owner.username}/${lists.get(found[0].list_id)}/${productSlug}` : null;
 }
 
-/** The addresses worth building ahead: every list, and the first product of each. The rest are built on their first visit and kept. */
-export async function getListAddresses(): Promise<{ username: string; list: string; product?: string }[]> {
+/**
+ * An address nothing can ever have, built first in every group of pages (generateStaticParams).
+ *
+ * When a finished page is thrown away because something on it changed, Next answers the next visitor from a
+ * shell made at build time, and puts the data of the first page it built in that group into the shell. With a
+ * real page there, that visitor saw the page as it was at build time, a product taken down since included.
+ * This one is a not-found page that reads nothing, so there is nothing old to show.
+ */
+export const SAMPLE = "-";
+
+/** The list pages to build ahead: every list, each creator's group opening with the sample. Product pages are built on their first visit and kept. */
+export async function getListAddresses(): Promise<{ username: string; list: string }[]> {
   "use cache";
   publicData();
-  const { profiles, lists, entries } = await catalogue();
-  const first = new Map(entries.filter((e) => e.position === 1).map((e) => [e.list.id, e.slug]));
-  return profiles.filter((p) => p.is_public).flatMap((owner) => publicLists(lists, owner.id).map((l) => ({ username: owner.username, list: l.slug, product: first.get(l.id) })));
+  const { profiles, lists } = await catalogue();
+  return [
+    { username: SAMPLE, list: SAMPLE },
+    ...profiles.filter((p) => p.is_public).flatMap((owner) => [SAMPLE, ...publicLists(lists, owner.id).map((l) => l.slug)].map((list) => ({ username: owner.username, list }))),
+  ];
 }
 
 // ---------------------------------------------------------------------------
