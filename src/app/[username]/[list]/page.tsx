@@ -9,6 +9,12 @@ import { FollowSmall, SaveButton, ShareIcon } from "@/components/social/controls
 import { Avatar, Button, CoverMosaic, EmptyState, TopBar } from "@/components/ui";
 import { getListPage } from "@/lib/data/public";
 import { plural } from "@/lib/format";
+import { isDemo } from "@/lib/data/demo";
+import { pageMeta } from "@/lib/share/meta";
+import { siteUrl } from "@/lib/share/site";
+import { listData } from "@/lib/share/structured";
+import { listDescription } from "@/lib/share/text";
+import { StructuredData } from "@/components/share/StructuredData";
 
 type Params = Promise<{ username: string; list: string }>;
 
@@ -16,7 +22,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { username, list } = await params;
   const page = await getListPage(username, list);
   if (!page) return { title: "Not found" };
-  return { title: `${page.list.name} by ${page.profile.name}`, description: page.list.intro };
+  return pageMeta({
+    title: `${page.list.name} by ${page.profile.name}`,
+    description: listDescription({ name: page.list.name, intro: page.list.intro, owner: page.profile.name, products: page.products.map((p) => p.name) }),
+    path: page.list.href, hidden: isDemo(page.profile.id),
+  });
 }
 
 // A2 List page: one list as a reading experience. Cover, intro, then the products in the creator's order.
@@ -29,6 +39,7 @@ export default async function ListPage({ params }: { params: Params }) {
 
   return (
     <AppFrame except={profile.username}>
+      <StructuredData data={listData(page, siteUrl())} />
       <TopBar
         title={profile.username} backHref={profileHref} backLabel={`Back to ${profile.name}`}
         trailing={<ShareIcon title={`${list.name} by ${profile.name}`} label="Share list" />}

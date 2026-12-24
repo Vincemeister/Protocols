@@ -88,3 +88,10 @@ test("cards show the words alone, and a bold opening label is still recognised a
   assert.equal(withoutLeadingName(review, "Travel Tumbler", "Kinto"), "It has *not* leaked once.");
   assert.equal(withoutLeadingName("**Kinto Travel Tumbler.** It has not leaked once.", "Travel Tumbler", "Kinto"), "It has not leaked once.");
 });
+
+test("an author's initial does not end the label a review opens with", () => {
+  assert.equal(
+    withoutLeadingName("**A Wizard of Earthsea by Ursula K. Le Guin.** First and foremost, huge thanks.", "A Wizard of Earthsea", "Ursula K. Le Guin"),
+    "First and foremost, huge thanks.",
+  );
+});

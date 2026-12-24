@@ -39,6 +39,8 @@ export interface PublicList {
   /** The list's product pictures, in order: what its cover is made of. */
   pictures: string[];
   productCount: number; updated: string; updatedExact: string; href: string;
+  /** The same moment as a plain date, for the sitemap and search engines. */
+  updatedAt: string;
 }
 export interface PublicProduct {
   id: string; slug: string; name: string; brand?: string; brandLogo?: string; url?: string; domain?: string;
@@ -50,6 +52,8 @@ export interface PublicProduct {
   image?: string; images: string[];
   review: string; source?: ReviewSource; code?: PublicCode; likes: number;
   added: string; addedExact: string; edited?: string;
+  /** The same moment as a plain date, for the sitemap and search engines. */
+  datedAt: string;
   /** The date is the source's (a curated review), not when it was added here. */
   addedFromSource?: boolean;
   list: { name: string; slug: string; href: string }; position: number; href: string;
@@ -81,6 +85,7 @@ function toList(l: ListRow, owner: ProfileRow, productCount: number, now: Date, 
     id: l.id, slug: l.slug, name: l.name, intro: l.intro ?? undefined, cover: l.cover_url ?? undefined, numbered: l.numbered,
     pictures: products.flatMap((p) => (p.image ? [p.image] : [])).slice(0, 9),
     productCount, updated: ago(l.updated_at, now), updatedExact: exactDate(l.updated_at), href: `/${owner.username}/${l.slug}`,
+    updatedAt: l.updated_at,
   };
 }
 
@@ -109,7 +114,7 @@ function toProduct(pr: ProductRow, list: ListRow, owner: ProfileRow, position: n
         }
       : undefined,
     likes: ix.likesOf.get(pr.id) ?? 0,
-    added: ago(datedAt(review), now), addedExact: exactDate(datedAt(review)), addedFromSource: fromSource(review) || undefined,
+    added: ago(datedAt(review), now), addedExact: exactDate(datedAt(review)), addedFromSource: fromSource(review) || undefined, datedAt: datedAt(review),
     edited: edited ? ago(review.updated_at, now) : undefined,
     list: { name: list.name, slug: list.slug, href: listHref }, position, href: `${listHref}/${pr.slug}`,
     creator: { id: owner.id, username: owner.username, name: owner.display_name, avatar: owner.avatar_url ?? undefined },

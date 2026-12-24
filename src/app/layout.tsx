@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { APP_NAME } from "@/lib/config";
+import { DESCRIPTION, TAGLINE, robotsFor } from "@/lib/share/meta";
+import { siteUrl } from "@/lib/share/site";
 import { productViewInitScript } from "@/lib/product-view";
 import { themeInitScript } from "@/lib/theme";
 import "@/styles/tokens.css";
@@ -37,8 +39,13 @@ const reading = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description: "The products people actually use, reviewed in their own words.",
+  metadataBase: new URL(siteUrl()),
+  title: { default: `${APP_NAME}: ${TAGLINE}`, template: `%s · ${APP_NAME}` },
+  description: DESCRIPTION,
+  openGraph: { siteName: APP_NAME, type: "website", title: `${APP_NAME}: ${TAGLINE}`, description: DESCRIPTION },
+  // The large picture in a post; the picture itself is the page's opengraph-image.
+  twitter: { card: "summary_large_image" },
+  robots: robotsFor(false),
   icons: { icon: "/brand/favicon-128.png", apple: "/brand/app-icon-180.png" },
 };
 
