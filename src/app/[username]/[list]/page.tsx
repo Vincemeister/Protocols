@@ -41,7 +41,7 @@ export default async function ListPage({ params }: { params: Params }) {
   const profileHref = `/${profile.username}`;
 
   return (
-    <AppFrame except={profile.username}>
+    <AppFrame except={profile.username} wide>
       <StructuredData data={listData(page, siteUrl())} />
       <TopBar
         title={profile.username} backHref={profileHref} backLabel={`Back to ${profile.name}`}

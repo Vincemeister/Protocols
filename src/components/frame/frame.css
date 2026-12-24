@@ -1,6 +1,12 @@
 /* The page frame (brand book, Layout): on desktop a navigation rail, a content
    column and, from 1200px, a suggestions rail; below 992px the rails go and a
    bar sits at the bottom. Tokens only. */
+/* The middle leads (Vince, 24 Dec: the covers should have "more room to
+   display themselves and dominate the screen"). Three sizes differ from the
+   tokens: the frame is 1440px (page-max 1280), the suggestions rail 280px
+   (rail-aside 320), and a page that leads with covers has a column of up to
+   880px (content-max 640). Fold into the design system at its next re-export. */
+.app-frame { --page-max: 1440px; --rail-aside: 280px; --content-wide: 880px; }
 .app-frame { max-width: var(--page-max); margin: 0 auto; display: flex; align-items: stretch; min-height: 100vh; min-height: 100dvh; background: var(--surface); color: var(--ink); }
 .app-rail, .app-aside { display: none; }
 .app-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; padding-bottom: var(--space-16); }
@@ -10,6 +16,16 @@
 .app-desktop-only { display: none; }
 .app-toast { position: fixed; left: 0; right: 0; bottom: calc(var(--bar-mobile) + var(--space-4)); z-index: var(--z-toast); display: flex; justify-content: center; pointer-events: none; }
 .app-toast > * { pointer-events: auto; }
+
+/* One surface, one kind of boundary. What rests in the page (rails, product
+   cards, the desktop top bar) sits on the page's own surface and is separated
+   by hairlines and space, as the light theme shows it; bundle.css gives these
+   surface-raised, which in the dark theme drew lighter bands beside the lines.
+   surface-raised is for what floats: menus, dialogs, toasts, chips and a
+   phone's two bars. Fold into the design system at its next re-export. */
+.app-frame .fv-rail, .app-frame .fv-aside, .app-frame .fv-product { background: var(--surface); }
+/* On that ground surface-sunken is all but invisible in the dark theme, so what is pointed at lifts instead. */
+[data-theme="dark"] .app-frame :is(.fv-rail-item, .fv-btn-tertiary, .fv-notification, .me-menu a, .me-menu button):hover { background: var(--surface-raised); }
 
 /* The signed-out bar at the bottom of a phone: one sentence and one way in. */
 .visitor-bar { display: flex; align-items: center; gap: var(--space-3); height: var(--bar-mobile); padding: 0 var(--space-3) 0 var(--space-4); box-sizing: border-box; background: var(--surface-raised); border-top: 1px solid var(--line); }
@@ -104,7 +120,7 @@
   .app-column .fv-product { padding: var(--space-6) 0; }
   .app-column .fv-profile { padding: var(--space-10) 0 var(--space-6); gap: var(--space-4); }
   .app-column .fv-tabs { padding: 0; gap: var(--space-6); }
-  .app-column .fv-topbar { padding: 0; margin: 0 calc(var(--space-3) * -1); border-bottom: 0; }
+  .app-column .fv-topbar { padding: 0; margin: 0 calc(var(--space-3) * -1); border-bottom: 0; background: var(--surface); }
   .app-pad { padding: var(--space-6) 0; }
   .app-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-6) 0 var(--space-12); }
   .view-switch { padding: var(--space-4) 0 0; }
@@ -116,7 +132,20 @@
   .card-gallery:hover .gallery-arrow:disabled { opacity: var(--opacity-disabled); }
   .gallery-strip { padding-left: 0; padding-right: 0; }
 }
+@media (min-width: 992px) {
+  .app-column.is-wide { max-width: var(--content-wide); }
+  /* Covers and tiles use all of it; cards with their reviews keep the reading width, in the middle. */
+  .is-wide .fv-product { width: 100%; max-width: var(--content-max); margin: 0 auto; }
+  .is-wide .app-about, .is-wide .list-intro > p { max-width: var(--content-max); }
+  .is-wide .list-cover { height: 280px; }
+}
 @media (min-width: 1200px) {
+  /* The narrower rail: covers one above the other, three by two pictures instead of three by three. */
+  .app-aside .fv-aside { padding-left: var(--space-5); padding-right: var(--space-5); }
+  .app-aside .fv-aside-grid { grid-template-columns: 1fr; }
+  .app-aside .fv-list-card { aspect-ratio: 3 / 2; }
+  .app-aside .cover-mosaic img:nth-child(n + 7) { display: none; }
+  .app-aside .fv-user-card { gap: var(--space-2); }
   .app-aside { display: block; flex: 0 0 var(--rail-aside); position: sticky; top: 0; height: 100vh; align-self: flex-start; overflow-y: auto; }
 }
 
