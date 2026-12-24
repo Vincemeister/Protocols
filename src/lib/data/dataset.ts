@@ -1,6 +1,8 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import demo from "../../../supabase/seed/demo.json";
+import type { BrandBadge } from "@/components/ui/BrandChip";
+import { withBrands } from "@/lib/brands/public";
 import { hasSupabase } from "@/lib/supabase/env";
 import { createPublicClient } from "@/lib/supabase/server";
 
@@ -27,6 +29,10 @@ export interface ListRow {
 export interface ProductRow {
   id: string; list_id: string; owner_id: string; slug: string; name: string; brand: string | null; brand_logo_url?: string | null; image_urls?: string[] | null;
   image_url: string | null; source_url: string | null; source_domain: string | null; position: number; created_at: string;
+  /** From the product's brand (withBrands): how its badge looks. `brand_logo_url` is then the brand's shared logo. */
+  brand_badge?: BrandBadge;
+  /** A book, whatever its list is called: `brand` is its author. */
+  brand_is_author?: boolean;
 }
 export interface ReviewRow {
   product_id: string; body_text: string; tidied: boolean; published_at: string | null; updated_at: string;
@@ -82,7 +88,7 @@ export async function loadDataset(): Promise<Dataset> {
   return {
     profiles: (profiles.data ?? []) as unknown as ProfileRow[],
     lists: (lists.data ?? []) as ListRow[],
-    products: (products.data ?? []) as ProductRow[],
+    products: await withBrands(db, (products.data ?? []) as ProductRow[]),
     reviews: ((reviews.data ?? []) as unknown as ReviewRow[]).map((r) => ({ ...r, also_sources: also.get(r.product_id) ?? [] })),
     referral_codes: (codes.data ?? []) as unknown as CodeRow[],
     follow_counts: (follows.data ?? []) as Dataset["follow_counts"],

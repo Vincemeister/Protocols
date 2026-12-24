@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { groundOf, type Ground } from "@/lib/logo-ground";
 import type { ShopMark } from "@/lib/shop-mark";
 import { SHOP_NAMES } from "@/lib/shop-mark";
+
+/** How a brand's badge looks: by the logo's shape, the logo alone, or the logo with the name beside it. */
+export type BrandBadge = "auto" | "logo" | "logo_name";
 
 export interface BrandChipProps {
   name: string;
@@ -13,6 +17,8 @@ export interface BrandChipProps {
    * could not be read. Which one it is comes from its shape (see `WORDMARK`).
    */
   logo?: string;
+  /** Beyond index.d.ts: the brand's own setting (Brands tab of the curation screen); "auto", by shape, when it has none. */
+  badge?: BrandBadge;
   /** Beyond index.d.ts: for a book (no brand, so no logo), the mark of the shop its link leads to. It stands alone: the author's name is not shown in the chip (Vini, 14 Dec 2026). */
   mark?: ShopMark;
 }
@@ -32,7 +38,7 @@ const MARKS: Record<ShopMark, string> = {
  */
 const WORDMARK = 2.5;
 
-export function BrandChip({ name, logo, mark }: BrandChipProps) {
+export function BrandChip({ name, logo, mark, badge = "auto" }: BrandChipProps) {
   const img = useRef<HTMLImageElement>(null);
   const [wordmark, setWordmark] = useState(false);
   const measure = () => {
@@ -43,13 +49,22 @@ export function BrandChip({ name, logo, mark }: BrandChipProps) {
   useEffect(() => {
     if (img.current?.complete) measure();
   }, [logo]);
-  const alone = Boolean((mark && !logo) || (logo && wordmark && name));
+  // A black logo on nothing would vanish on the dark theme's chip (and a white one on the light theme's):
+  // that chip then takes the other theme's colours, which the tokens give to anything inside a data-theme.
+  const [ground, setGround] = useState<{ logo: string; needs?: Ground }>();
+  useEffect(() => {
+    if (!logo) return;
+    let current = true;
+    void groundOf(logo).then((needs) => { if (current) setGround({ logo, needs }); });
+    return () => { current = false; };
+  }, [logo]);
+  const alone = Boolean((mark && !logo) || (logo && name && (badge === "logo" || (badge === "auto" && wordmark))));
   const gap = name && !alone ? "var(--space-2)" : 0;
   return (
-    <span className="fv-brand-chip" title={mark && !logo ? SHOP_NAMES[mark] : name}>
+    <span className="fv-brand-chip" data-theme={logo && ground?.logo === logo ? ground.needs : undefined} title={mark && !logo ? SHOP_NAMES[mark] : name}>
       {logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- brand logos are tiny and vary in aspect ratio
-        <img ref={img} src={logo} alt={wordmark ? name : ""} onLoad={measure} style={{ height: 20, maxWidth: wordmark ? 112 : 64, objectFit: "contain", marginRight: gap }} />
+        <img ref={img} src={logo} alt={alone ? name : ""} onLoad={measure} style={{ height: 20, maxWidth: alone ? 112 : 64, objectFit: "contain", marginRight: gap }} />
       ) : mark ? (
         <svg viewBox="0 0 24 24" width={20} height={20} fill="currentColor" role="img" aria-label={SHOP_NAMES[mark]} style={{ marginRight: gap, flex: "none" }}>
           <path d={MARKS[mark]} />

@@ -45,7 +45,7 @@ export function ProductFeed({ products, profile, as, numbered }: { products: Pub
           creator={as === "mixed" ? { name: p.creator.username, avatar: p.creator.avatar } : as === "profile" && profile ? { name: profile.username, avatar: profile.avatar } : undefined}
           listName={as === "list" ? undefined : p.list.name}
           number={as === "list" && numbered ? ordinal(p.position) : undefined}
-          product={{ name: p.name, image: p.image, brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandMark: p.brandMark }}
+          product={{ name: p.name, image: p.image, brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark }}
           review={withoutLinks(withoutLeadingName(p.review, p.name, p.brand))}
           reviewNote={p.source ? <SourceLine source={p.source} /> : undefined}
           codeSlot={p.code ? <SeenCode code={p.code} /> : undefined}
