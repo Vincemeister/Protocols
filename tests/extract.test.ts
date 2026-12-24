@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   amazonAsin, appStoreLookupUrl, extractProduct, fromAppStoreJson, fromAxesso, fromOpenLibrary, fromShopifyJson, isIsbn10, isWall,
-  nameFromAmazonSlug, normaliseUrl, shopifyJsonUrl, stripSiteName,
+  nameFromAmazonSlug, normaliseUrl, shopifyJsonUrl, stripSiteName, withoutLegalForm,
 } from "../src/lib/scrape/extract.ts";
 
 test("JSON-LD product wins over tags", () => {
@@ -90,9 +90,18 @@ test("The sharing picture is still used when it is all a page has", () => {
 test("App Store", () => {
   assert.equal(appStoreLookupUrl("https://apps.apple.com/id/app/things-3/id904237743"), "https://itunes.apple.com/lookup?id=904237743&country=id");
   assert.equal(appStoreLookupUrl("https://example.com/id123"), null);
-  const p = fromAppStoreJson(JSON.stringify({ results: [{ trackName: "Things 3", sellerName: "Cultured Code GmbH & Co. KG", artworkUrl512: "https://is1-ssl.mzstatic.com/a/512x512bb.jpg", trackViewUrl: "https://apps.apple.com/us/app/things-3/id904237743?uo=4" }] }), "https://apps.apple.com/us/app/things-3/id904237743");
+  const p = fromAppStoreJson(JSON.stringify({ results: [{ trackName: "Things 3", sellerName: "Cultured Code GmbH & Co. KG", artworkUrl512: "https://is1-ssl.mzstatic.com/a/512x512bb.jpg", artworkUrl100: "https://is1-ssl.mzstatic.com/a/100x100bb.jpg", trackViewUrl: "https://apps.apple.com/us/app/things-3/id904237743?uo=4" }] }), "https://apps.apple.com/us/app/things-3/id904237743");
   assert.equal(p?.name, "Things 3");
+  assert.equal(p?.brand, "Cultured Code");
+  assert.deepEqual(p?.images, ["https://is1-ssl.mzstatic.com/a/512x512bb.jpg"]);
   assert.equal(p?.url, "https://apps.apple.com/us/app/things-3/id904237743");
+});
+
+test("a company's legal form is not part of the brand", () => {
+  for (const [company, brand] of [
+    ["Favolist Pte. Ltd.", "Favolist"], ["Notion Labs, Incorporated", "Notion Labs"], ["Bending Spoons S.p.A.", "Bending Spoons"],
+    ["Spotify AB", "Spotify"], ["Nike, Inc", "Nike"], ["Waking Up LLC", "Waking Up"], ["Tesco", "Tesco"], ["Co", "Co"], ["Marco Arment", "Marco Arment"],
+  ]) assert.equal(withoutLegalForm(company), brand);
 });
 
 test("normaliseUrl and stripSiteName", () => {
