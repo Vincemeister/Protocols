@@ -12,6 +12,12 @@ import { getCreators, getProfilePage } from "@/lib/data/public";
 import { APP_NAME } from "@/lib/config";
 import { compact } from "@/lib/format";
 import { CONTACT_EMAIL } from "@/lib/legal";
+import { isDemo } from "@/lib/data/demo";
+import { pageMeta } from "@/lib/share/meta";
+import { siteUrl } from "@/lib/share/site";
+import { profileData } from "@/lib/share/structured";
+import { profileDescription } from "@/lib/share/text";
+import { StructuredData } from "@/components/share/StructuredData";
 
 type Params = Promise<{ username: string }>;
 
@@ -26,7 +32,13 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const page = await getProfilePage((await params).username);
   if (!page) return { title: "Not found" };
-  return { title: `${page.profile.name} (@${page.profile.username})`, description: page.profile.bio };
+  const { profile, lists, products } = page;
+  return pageMeta({
+    // A curated creator does not use the handle: the title says what the page holds instead.
+    title: profile.curated ? `Products ${profile.name} recommends` : `${profile.name} (@${profile.username})`,
+    description: profileDescription({ name: profile.name, bio: profile.bio, lists: lists.map((l) => l.name), products: products.length }),
+    path: `/${profile.username}`, type: "profile", hidden: isDemo(profile.id),
+  });
 }
 
 // A1 Creator profile: the header and tabs, shared by the four tab pages below it.
@@ -60,6 +72,7 @@ export default async function ProfileLayout({ children, params }: { children: Re
 
   return (
     <AppFrame except={profile.username}>
+      <StructuredData data={profileData(page, siteUrl())} />
       <div className="app-mobile-only">
         <TopBar
           brand
