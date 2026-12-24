@@ -33,10 +33,12 @@ export interface ProfileHeaderProps {
    * and a way for the creator to ask for changes to it.
    */
   curated?: { note: string; claimHref?: string; changesHref?: string };
+  /** A photo used under an open licence: who took it and which licence, as the licence asks. */
+  photoCredit?: { author: string; source: string; licence: string; licenceUrl: string };
 }
 
 export function ProfileHeader({
-  name, handle, avatar, bio, links, link, counts, large, own, following, onFollow, onEdit, onShare, curated,
+  name, handle, avatar, bio, links, link, counts, large, own, following, onFollow, onEdit, onShare, curated, photoCredit,
 }: ProfileHeaderProps) {
   const allLinks = links || (link ? [link] : []);
   return (
@@ -62,6 +64,12 @@ export function ProfileHeader({
           {curated.note}
           {curated.claimHref ? <> · <Link href={curated.claimHref}>Claim this page</Link></> : null}
           {curated.changesHref ? <> · <Link href={curated.changesHref}>Ask for changes</Link></> : null}
+        </p>
+      ) : null}
+      {photoCredit ? (
+        <p className="caption profile-curated">
+          Photo: <a href={photoCredit.source} target="_blank" rel="noopener">{photoCredit.author}</a>,{" "}
+          <a href={photoCredit.licenceUrl} target="_blank" rel="noopener license">{photoCredit.licence}</a>, cropped
         </p>
       ) : null}
       {allLinks.length ? (
