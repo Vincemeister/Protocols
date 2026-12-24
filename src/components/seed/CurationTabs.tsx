@@ -13,22 +13,25 @@ const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one
 
 /**
  * The parts of the curation screen: what is waiting, what is already on a
- * profile, the brands' logos, and what has been read. On one creator's screen
- * the first two stay with that creator.
+ * profile, the brands' logos, what has been read, and what creators ask for.
+ * On one creator's screen the first two stay with that creator.
  */
-export function CurationTabs({ selected, creators, creator }: { selected: "waiting" | "published" | "brands" | "sources"; creators: CreatorSummary[]; creator?: CreatorSummary }) {
+export function CurationTabs({ selected, creators, creator, requests }: { selected: "waiting" | "published" | "brands" | "sources" | "requests"; creators: CreatorSummary[]; creator?: CreatorSummary; requests?: number }) {
   const of = creator ? [creator] : creators;
   const at = creator ? `/${creator.username}` : "";
   return (
-    <Tabs
-      selected={selected}
-      items={[
-        { id: "waiting", label: "Waiting", count: of.reduce((n, c) => n + c.waiting, 0), href: `/admin/curation${at}` },
-        { id: "published", label: "Published", count: of.reduce((n, c) => n + c.published, 0), href: `/admin/curation/published${at}` },
-        { id: "brands", label: "Brands", href: "/admin/curation/brands" },
-        { id: "sources", label: "Sources", href: "/admin/curation/sources" },
-      ]}
-    />
+    <div className="curation-tabs">
+      <Tabs
+        selected={selected}
+        items={[
+          { id: "waiting", label: "Waiting", count: of.reduce((n, c) => n + c.waiting, 0), href: `/admin/curation${at}` },
+          { id: "published", label: "Published", count: of.reduce((n, c) => n + c.published, 0), href: `/admin/curation/published${at}` },
+          { id: "brands", label: "Brands", href: "/admin/curation/brands" },
+          { id: "sources", label: "Sources", href: "/admin/curation/sources" },
+          { id: "requests", label: "Requests", count: requests || undefined, href: "/admin/curation/requests" },
+        ]}
+      />
+    </div>
   );
 }
 

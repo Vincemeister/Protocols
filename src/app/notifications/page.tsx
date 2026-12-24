@@ -46,11 +46,14 @@ async function Notifications() {
         const product = n.productId ? productOf.get(n.productId) : undefined;
         const list = n.listId ? listOf.get(n.listId) : undefined;
         const listSlug = product ? (Array.isArray(product.lists) ? product.lists[0]?.slug : product.lists?.slug) : undefined;
-        const message = n.kind === "follow" ? "started following you."
+        // A request about a curated page (only whoever runs Favolist gets these): the page is the "actor".
+        const message = n.kind === "request" ? "has a request about their page."
+          : n.kind === "follow" ? "started following you."
           : product ? `saved ${product.name}.`
           : list ? `saved your list ${list.name}.`
           : "saved something of yours.";
-        const href = n.kind === "follow" || (!product && !list) ? (actor ? `/${actor.username}` : "/follows")
+        const href = n.kind === "request" ? "/admin/curation/requests"
+          : n.kind === "follow" || (!product && !list) ? (actor ? `/${actor.username}` : "/follows")
           : product && listSlug ? `/${profile.username}/${listSlug}/${product.slug}`
           : list ? `/${profile.username}/${list.slug}` : "/";
         return { id: n.id, actor: { name: actor?.name ?? "Someone", avatar: actor?.avatar }, message, time: ago(n.createdAt, now), read: n.read, href };

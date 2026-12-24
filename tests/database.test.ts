@@ -4,32 +4,13 @@
 // this also proves they apply cleanly from scratch.
 //
 // Supabase brings a few things of its own (the auth and storage schemas, the
-// anon / authenticated roles); SUPABASE_STANDIN below is the least that the
-// migrations need of them.
+// anon / authenticated roles); tests/postgres.ts stands in for them.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
-import { PGlite } from "@electric-sql/pglite";
-import { citext } from "@electric-sql/pglite/contrib/citext";
+import type { PGlite } from "@electric-sql/pglite";
+import { dir, emptyDatabase } from "./postgres.ts";
 
-const SUPABASE_STANDIN = `
-  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-  grant usage on schema public to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
-  create schema auth;
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text);
-  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  grant usage on schema auth to anon, authenticated;
-  create schema storage;
-  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
-  alter table storage.objects enable row level security;
-  grant usage on schema storage to anon, authenticated; grant all on storage.objects to anon, authenticated;
-  create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
-`;
-
-const dir = new URL("../supabase/migrations/", import.meta.url);
 let db: PGlite;
 const one = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0];
 const fails = (sql: string, params: unknown[], message: RegExp) => assert.rejects(db.query(sql, params), message);
@@ -47,11 +28,7 @@ const PASSAGE = "The Art of Learning by Josh Waitzkin. I’ve read this book thr
 const LONGER = "I’ve read this book three times.\n\nIt is the single best book on meta-learning I know, and I gift it constantly.";
 
 before(async () => {
-  db = new PGlite({ extensions: { citext } });
-  await db.exec(SUPABASE_STANDIN);
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
-    await db.exec(readFileSync(new URL(file, dir), "utf8")).catch((error) => { throw new Error(`${file}: ${error.message}`); });
-  }
+  db = await emptyDatabase();
   tim = (await one<{ id: string }>(
     `insert into profiles (username, display_name, curation_status, curated_note) values ('tim.ferriss', 'Tim Ferriss', 'curated', 'Curated by Favolist from Tim''s public newsletter and podcast · not yet claimed') returning id`,
   ))!.id;
@@ -639,6 +616,17 @@ test("the queue at scale: one creator at a time, many approved in one call, and 
     assert.deepEqual(await badges(), [{ product_name: "Knife", logo_url: null, book: false, needs_logo: true }, { product_name: "Novel", logo_url: null, book: true, needs_logo: false }]);
     await db.query(`update brands set logo_url = 'https://x/images/brands/maker.png' where name = 'Maker'`);
     assert.deepEqual((await badges())[0], { product_name: "Knife", logo_url: "https://x/images/brands/maker.png", book: false, needs_logo: false });
+
+    // What Rosa asked for holds: the taken-down novel is off the list and stays put, and a page of short quotes offers no passage.
+    const asked = (values: string) => db.exec(`reset role; insert into page_requests (profile_id, kind, email, status, ${values}); set role authenticated`);
+    await asked(`product_ids, less_text) values ('${rosa}', 'changes', 'rosa@example.com', 'done', '{${of(novel).product}}', true`);
+    assert.deepEqual((await db.query<{ product_name: string; passage: string | null }>(`select product_name, passage from seed_published_of('rosa.reads')`)).rows, [{ product_name: "Knife", passage: null }, { product_name: "Pan", passage: null }]);
+    assert.equal((await overview() as { published: number }).published, 2);
+    assert.equal((await db.query(`select 1 from seed_waiting('rosa.reads') where passage is not null`)).rows.length, 0);
+    await fails(`select seed_take_back($1)`, [of(novel).product], /may change/);
+    await asked(`take_down) values ('${rosa}', 'changes', 'rosa@example.com', 'done', true`);
+    await fails(`select seed_set_public('rosa.reads', true)`, [], /asked for this page/);
+    await db.exec(`reset role; delete from page_requests; set role authenticated`);
 
     // Moved: the end of the other list, the same last part of its address.
     await db.query(`select seed_move($1, $2)`, [product, novels]);

@@ -23,7 +23,7 @@ export async function getMyProfile(db: SupabaseClient): Promise<MyProfile | null
 }
 
 export interface MyNotification {
-  id: string; kind: "follow" | "save"; actorId: string; read: boolean; createdAt: string;
+  id: string; kind: "follow" | "save" | "request"; actorId: string; read: boolean; createdAt: string;
   productId: string | null; listId: string | null;
 }
 
@@ -31,7 +31,7 @@ export async function getNotifications(db: SupabaseClient, profileId: string, li
   const { data } = await db.from("notifications")
     .select("id, kind, actor_id, read_at, created_at, target_product_id, target_list_id")
     .eq("user_id", profileId).order("created_at", { ascending: false }).limit(limit);
-  type Row = { id: string; kind: "follow" | "save"; actor_id: string; read_at: string | null; created_at: string; target_product_id: string | null; target_list_id: string | null };
+  type Row = { id: string; kind: "follow" | "save" | "request"; actor_id: string; read_at: string | null; created_at: string; target_product_id: string | null; target_list_id: string | null };
   return ((data ?? []) as Row[]).map((n) => ({
     id: n.id, kind: n.kind, actorId: n.actor_id, read: Boolean(n.read_at), createdAt: n.created_at, productId: n.target_product_id, listId: n.target_list_id,
   }));

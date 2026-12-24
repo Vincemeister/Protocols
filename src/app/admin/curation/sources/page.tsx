@@ -4,6 +4,7 @@ import { Screen } from "@/components/me/Screen";
 import { CurationTabs } from "@/components/seed/CurationTabs";
 import { SourceUpload } from "@/components/seed/SourceUpload";
 import { requireCreator } from "@/lib/creator/session";
+import { countOpenRequests } from "@/lib/requests/data";
 import { finishImport, importIssues } from "@/lib/seed/actions";
 import { getCuratedProfiles, getOverview, getStoredSources, isAdmin } from "@/lib/seed/data";
 
@@ -23,10 +24,10 @@ export default function SourcesPage() {
 async function Sources() {
   const { db } = await requireCreator();
   if (!(await isAdmin(db))) notFound();
-  const [creators, profiles, stored] = await Promise.all([getOverview(db), getCuratedProfiles(db), getStoredSources(db)]);
+  const [creators, profiles, stored, requests] = await Promise.all([getOverview(db), getCuratedProfiles(db), getStoredSources(db), countOpenRequests(db)]);
   return (
     <>
-      <CurationTabs selected="sources" creators={creators} />
+      <CurationTabs selected="sources" creators={creators} requests={requests} />
       <SourceUpload profiles={profiles} stored={stored} store={importIssues} finish={finishImport} />
     </>
   );

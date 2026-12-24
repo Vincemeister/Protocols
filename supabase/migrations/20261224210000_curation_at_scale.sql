@@ -22,6 +22,10 @@
 --     read here: row-level security hides those rows from the admin as from
 --     anyone else.
 --
+-- What a creator asked for (20261224200100_page_requests.sql) holds here too:
+-- a product they had taken down is not listed as published and cannot be
+-- taken back to Waiting, and a page set to short quotes offers no longer passage.
+--
 -- Everything answers to an admin only and stops at a claimed profile, as
 -- before. The functions this replaces stay in place, so the app that is live
 -- now keeps working when this is applied before the new one.
@@ -59,7 +63,7 @@ language sql stable security definer set search_path = '' as $$
     select count(*)::integer as published,
            (count(*) filter (where cardinality(coalesce(pr.image_urls, '{}')) = 0))::integer as without_pictures
     from public.products pr join public.reviews r on r.product_id = pr.id
-    where pr.owner_id = p.id and r.is_verbatim
+    where pr.owner_id = p.id and r.is_verbatim and not private.asked_down(pr.id, p.id)
   ) d on true
   where private.is_admin() and p.curation_status = 'curated'
   order by p.display_name;
@@ -76,7 +80,7 @@ create function public.seed_waiting(who text) returns table (
 language sql stable security definer set search_path = '' as $$
   select c.id, c.profile_id, p.username::text, p.display_name,
          c.product_name, c.brand, c.product_url, c.category, c.item_kind = 'book', c.speaker::text,
-         c.quote, c.raw_excerpt, c.quote_start_hint, c.code, c.code_url, c.code_terms, c.confidence,
+         c.quote, case when not private.quotes_only(c.profile_id) then c.raw_excerpt end, c.quote_start_hint, c.code, c.code_url, c.code_terms, c.confidence,
          c.doubt, c.tie, c.dedupe_key,
          -- the creator's own second mention of a product already here joins it (approve_candidate)
          c.speaker = 'creator' and exists (
@@ -105,7 +109,7 @@ language sql stable security definer set search_path = '' as $$
          case when pr.brand_id is null then pr.brand_logo_url
               when pr.show_brand_logo then coalesce(b.logo_url, pr.brand_logo_url) end,
          b.badge, pr.brand is not null and pr.brand_id is null,
-         r.body_text, c.raw_excerpt, r.source_title, r.source_url, r.source_published_at,
+         r.body_text, case when not private.quotes_only(p.id) then c.raw_excerpt end, r.source_title, r.source_url, r.source_published_at,
          private.section_of(r.source_id, coalesce(c.short_quote, r.body_text)) is not null
   from public.reviews r
   join public.products pr on pr.id = r.product_id
@@ -117,7 +121,7 @@ language sql stable security definer set search_path = '' as $$
     where c.matched_product_id = pr.id and c.source_id = r.source_id and c.status in ('approved', 'merged')
     order by c.reviewed_at desc nulls last limit 1
   ) c on true
-  where private.is_admin() and p.username::text = lower(who) and r.is_verbatim and p.curation_status <> 'claimed'
+  where private.is_admin() and p.username::text = lower(who) and r.is_verbatim and p.curation_status <> 'claimed' and not private.asked_down(pr.id, p.id)
   order by l.position, l.name, lower(pr.name);
 $$;
 
@@ -170,7 +174,8 @@ language plpgsql security definer set search_path = '' as $$
 begin
   perform private.must_be_admin();
   update public.candidates c set status = 'pending', reviewed_at = null, reviewed_by = null, review_note = null
-  where c.id = candidate and c.status = 'rejected';
+  where c.id = candidate and c.status = 'rejected'
+    and exists (select 1 from public.profiles p where p.id = c.profile_id and p.curation_status <> 'claimed');
   if not found then raise exception 'no rejected candidate with that id'; end if;
 end;
 $$;
@@ -211,7 +216,7 @@ begin
   perform private.must_be_admin();
   select array_remove(coalesce(pr.image_urls, '{}') || pr.image_url || pr.brand_logo_url, null) into files
   from public.products pr join public.profiles p on p.id = pr.owner_id
-  where pr.id = product and p.curation_status <> 'claimed'
+  where pr.id = product and p.curation_status <> 'claimed' and not private.asked_down(pr.id, p.id)
     and exists (select 1 from public.candidates c where c.matched_product_id = pr.id and c.status in ('approved', 'merged'));
   if files is null then raise exception 'not a product the pipeline may change'; end if;
   update public.candidates c

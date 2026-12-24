@@ -97,7 +97,8 @@ const wordsOf = (t: string) => t.toLowerCase().replace(/[’']s\b/g, "").replace
  */
 export function withoutLeadingName(review: string, name: string, brand?: string): string {
   // The first full stop that ends something (the dots inside an address do not), with the emphasis that may close on it.
-  const stop = /\.(\**)(\s|$)/.exec(review);
+  // Nor does the dot of an initial: "A Wizard of Earthsea by Ursula K. Le Guin." is one label.
+  const stop = /(?<!(?:^|[\s.])\p{Lu})\.(\**)(\s|$)/u.exec(review);
   if (!stop) return review;
   const end = stop.index;
   const rest = review.slice(end + 1 + stop[1].length).trimStart();

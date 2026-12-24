@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Screen } from "@/components/me/Screen";
 import { CreatorRows, CurationTabs } from "@/components/seed/CurationTabs";
 import { requireCreator } from "@/lib/creator/session";
+import { countOpenRequests } from "@/lib/requests/data";
 import { getOverview, isAdmin } from "@/lib/seed/data";
 
 export const metadata: Metadata = { title: "Published reviews", robots: { index: false } };
@@ -19,10 +20,10 @@ export default function PublishedPage() {
 async function Creators() {
   const { db } = await requireCreator();
   if (!(await isAdmin(db))) notFound();
-  const creators = await getOverview(db);
+  const [creators, requests] = await Promise.all([getOverview(db), countOpenRequests(db)]);
   return (
     <>
-      <CurationTabs selected="published" creators={creators} />
+      <CurationTabs selected="published" creators={creators} requests={requests} />
       <CreatorRows creators={creators} show="published" />
     </>
   );

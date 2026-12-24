@@ -4,6 +4,7 @@ import { Screen } from "@/components/me/Screen";
 import { CurationQueue } from "@/components/seed/CurationQueue";
 import { CreatorHead, CurationTabs } from "@/components/seed/CurationTabs";
 import { requireCreator } from "@/lib/creator/session";
+import { countOpenRequests } from "@/lib/requests/data";
 import { approveCandidates, finishPictures, rejectCandidate, restoreCandidate, setPagePublic } from "@/lib/seed/actions";
 import { getLists, getOverview, getWaiting, isAdmin } from "@/lib/seed/data";
 
@@ -29,11 +30,11 @@ async function Queue({ params }: { params: Params }) {
   const creators = await getOverview(db);
   const creator = creators.find((c) => c.username === username);
   if (!creator) notFound();
-  const [candidates, lists] = await Promise.all([getWaiting(db, username), getLists(db, creator.id)]);
+  const [candidates, lists, requests] = await Promise.all([getWaiting(db, username), getLists(db, creator.id), countOpenRequests(db)]);
   return (
     <>
       <CreatorHead creator={creator} setPublic={setPagePublic} />
-      <CurationTabs selected="waiting" creators={creators} creator={creator} />
+      <CurationTabs selected="waiting" creators={creators} creator={creator} requests={requests} />
       <CurationQueue
         key={username} candidates={candidates} lists={lists}
         actions={{ approve: approveCandidates, reject: rejectCandidate, restore: restoreCandidate, finish: finishPictures }}

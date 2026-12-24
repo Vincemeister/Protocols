@@ -1,4 +1,6 @@
 /* C18 Curation queue: candidates stacked like product cards, separated by hairlines. Tokens only. */
+/* Four tabs with their counts on a phone: closer together, and scrolling sideways if they still do not fit. */
+@media (max-width: 991px) { .curation-tabs .fv-tabs { gap: var(--space-3); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } }
 .curation { display: flex; flex-direction: column; }
 /* One brand on the Brands tab. */
 .curation-item { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-4); border-bottom: 1px solid var(--line); }

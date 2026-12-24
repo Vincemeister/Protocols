@@ -110,6 +110,8 @@ export async function fetchLogo(_: CurationState, form: FormData): Promise<Curat
 function explain(message?: string) {
   if (!message) return undefined;
   if (/word for word/.test(message)) return "The review must be the source's own words, in order. Copy from the passage below.";
+  if (/asked for this product/.test(message)) return "The creator asked for this product to be taken down. See Requests.";
+  if (/asked for this page/.test(message)) return "The creator asked for this page to be taken down. See Requests.";
   if (/longer than/.test(message)) return `Trim the review to ${MAX_REVIEW} characters.`;
   return message;
 }
@@ -220,7 +222,7 @@ export async function takeBack(product: string): Promise<CurationState> {
 export async function setPagePublic(username: string, shown: boolean): Promise<CurationState> {
   const me = await requireCreator();
   const { error } = await me.db.rpc("seed_set_public", { who: String(username), shown: shown === true });
-  if (error) return { error: "We couldn't change it. Try again." };
+  if (error) return { error: /asked for/.test(error.message) ? explain(error.message) : "We couldn't change it. Try again." };
   refresh();
   return { done: shown ? "Shown." : "Hidden." };
 }

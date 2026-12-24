@@ -15,6 +15,9 @@ export async function demoFetchOne(product: string): Promise<number> {
   await wait(500);
   return product.endsWith("3") ? 0 : 5;
 }
+export async function demoAnswer(): Promise<{ done: string }> {
+  return { done: "Answered." };
+}
 export async function demoReject(): Promise<CurationState> {
   return { done: "Rejected." };
 }

@@ -232,7 +232,7 @@ export async function publishReview(_prev: FormState, form: FormData): Promise<F
   const me = await requireCreator();
   const productId = text(form, "product", 40);
   if (!isId(productId)) return { error: "That product no longer exists." };
-  const body = long(form, "body", 4000);
+  const body = long(form, "body", MAX_REVIEW + 1); // one over the limit is enough to know it is too long
   if (body.length < MIN_REVIEW) return { fields: { body: "Say a little more: at least a couple of sentences." } };
   // Too long is the creator's to trim; cutting it here would decide for them which words go.
   if (body.length > MAX_REVIEW) return { fields: { body: `Trim it to ${MAX_REVIEW} characters.` } };

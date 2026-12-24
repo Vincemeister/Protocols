@@ -4,6 +4,7 @@ import { Screen } from "@/components/me/Screen";
 import { CreatorHead, CurationTabs } from "@/components/seed/CurationTabs";
 import { PublishedReviews } from "@/components/seed/PublishedReviews";
 import { requireCreator } from "@/lib/creator/session";
+import { countOpenRequests } from "@/lib/requests/data";
 import { fetchLogo, fetchPictures, finishPictures, moveProduct, saveReview, setPagePublic, setPictureOrder, takeBack } from "@/lib/seed/actions";
 import { getLists, getOverview, getPublishedOf, isAdmin } from "@/lib/seed/data";
 
@@ -29,11 +30,11 @@ async function Published({ params }: { params: Params }) {
   const creators = await getOverview(db);
   const creator = creators.find((c) => c.username === username);
   if (!creator) notFound();
-  const [reviews, lists] = await Promise.all([getPublishedOf(db, username), getLists(db, creator.id)]);
+  const [reviews, lists, requests] = await Promise.all([getPublishedOf(db, username), getLists(db, creator.id), countOpenRequests(db)]);
   return (
     <>
       <CreatorHead creator={creator} setPublic={setPagePublic} />
-      <CurationTabs selected="published" creators={creators} creator={creator} />
+      <CurationTabs selected="published" creators={creators} creator={creator} requests={requests} />
       <PublishedReviews
         key={username} reviews={reviews} lists={lists}
         actions={{ save: saveReview, fetchPictures, fetchLogo, setOrder: setPictureOrder, move: moveProduct, takeBack, finish: finishPictures }}
