@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Gallery } from "@/components/public/Gallery";
 import { ReviewText } from "@/components/public/ReviewText";
 import { SeenCode } from "@/components/public/SeenCode";
@@ -9,7 +9,7 @@ import { AppFrame } from "@/components/frame/AppFrame";
 import { ForViewer } from "@/components/frame/ForViewer";
 import { FollowSmall, IconToggle, SaveButton, ShareIcon } from "@/components/social/controls";
 import { Avatar, BrandChip, Button, Icon, TopBar } from "@/components/ui";
-import { getProductPage } from "@/lib/data/public";
+import { getMovedProduct, getProductPage } from "@/lib/data/public";
 import { withoutLeadingName, withoutLinks } from "@/lib/review-text";
 
 type Params = Promise<{ username: string; list: string; product: string }>;
@@ -25,7 +25,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function ProductPage({ params }: { params: Params }) {
   const { username, list: listSlug, product: productSlug } = await params;
   const page = await getProductPage(username, listSlug, productSlug);
-  if (!page) notFound();
+  if (!page) {
+    const moved = await getMovedProduct(username, productSlug);
+    if (moved) permanentRedirect(moved);
+    notFound();
+  }
   const { profile, list, product } = page;
 
   return (

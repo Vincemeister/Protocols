@@ -1,326 +1,299 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
-import { chipOf } from "@/lib/shop-mark";
+import { useMemo, useState, useTransition } from "react";
+import { Modal } from "@/components/me/Modal";
 import { SourceLine } from "@/components/public/SourceLine";
-import { Alert, Badge, BrandChip, EmptyState, Select, Tabs, TextArea, TextField } from "@/components/ui";
-import { useDragOrder } from "@/components/creator/useDragOrder";
+import { Alert, Badge, Button, EmptyState, Icon, SearchField, Select, TextArea } from "@/components/ui";
 import { MAX_REVIEW } from "@/lib/creator/limits";
-import type { CurationState } from "@/lib/seed/actions";
-import type { CurationList, PublishedReview, QueuedCandidate } from "@/lib/seed/data";
+import type { ApproveAnswer, ApproveItem, CurationState } from "@/lib/seed/actions";
+import type { CurationList, QueuedCandidate } from "@/lib/seed/data";
+import { inBulk, isKind, productsIn, suggestedList, toCheck, type Kind } from "@/lib/seed/queue";
+import { withoutEmphasis, withoutLeadingName, withoutLinks } from "@/lib/review-text";
+import { Chip, ListFilter, matches, Passage } from "./parts";
+import { usePictureRun, type FetchOne } from "./usePictureRun";
 import "./curation.css";
 
-type Act = (state: CurationState, form: FormData) => Promise<CurationState>;
-type SetOrder = (product: string, order: string[]) => Promise<CurationState>;
+/** Server Actions behind the screen; `fetchOne` stands in for the picture endpoint on /dev/screens. */
+export interface QueueActions {
+  approve: (items: ApproveItem[]) => Promise<ApproveAnswer[]>;
+  reject: (candidate: string) => Promise<CurationState>;
+  restore: (candidate: string) => Promise<CurationState>;
+  finish: () => Promise<void>;
+  fetchOne?: FetchOne;
+}
+
+/** What has been done to a candidate since the screen opened. "gone": approved among many, no longer shown. */
+type Outcome = "approved" | "rejected" | "gone";
+interface Edit { review?: string; list?: string }
+
+const many = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+/** Sent this many at a time, so a creator's hundred is a few quick calls with a count in between. */
+const BATCH = 20;
+const FAILED = "We couldn't reach the server. Try again.";
+
 /**
- * C18 Curation queue: what the seed pipeline proposes for a curated profile,
- * one candidate at a time. Each is the creator's own words from a named
- * source; approving publishes it as that product's review, rejecting drops it.
- * Nothing reaches a profile any other way.
+ * C18 Curation queue, one creator: what the seed pipeline proposes, list by
+ * list, each a compact row to read and approve or reject, or to open and
+ * change first. A whole list or everything in view is approved at once.
  *
- * The review is a field: it starts as the creator's whole passage about the
- * product (the short quote the extraction chose, where no stored section holds
- * it) and can be shortened before approving. The database refuses anything
- * that is not the source's own words.
+ * Bulk approval leaves out what needs a look: a doubt the extraction noted, a
+ * low confidence, or no list to go into. Sponsor reads and products the
+ * creator has a stake in are marked, not held back.
  *
- * Built from the system's components on the form-page template (no artboard;
- * the inventory lists it as v2). `approve` and `reject` are Server Actions;
- * `suggested` is the list each candidate most likely belongs in.
+ * The screen keeps its own copy of the queue: a row that is dealt with stays
+ * where it is, so nothing jumps under the finger. Approving is quick;
+ * pictures follow by themselves (usePictureRun). Nothing reaches a profile
+ * any other way, and the database refuses a review that is not the source's
+ * own words.
+ *
+ * Built from the system's components (no artboard; the inventory lists it as v2).
  */
-export function CurationQueue({ candidates, lists, suggested, approve, reject }: {
-  candidates: QueuedCandidate[]; lists: CurationList[]; suggested: Record<string, string | undefined>; approve: Act; reject: Act;
-}) {
-  // Approve all: every candidate's own form is sent in turn, exactly as its Approve button would send it
-  // (the review as it stands in the field, the list chosen), so each still gets its pictures.
-  const forms = useRef<HTMLDivElement>(null);
-  const [run, setRun] = useState<{ done: number; total: number; failed: string[] } | null>(null);
-  const [running, startRun] = useTransition();
-  function approveAll() {
-    const waiting = [...(forms.current?.querySelectorAll<HTMLFormElement>("form[data-name]") ?? [])].map((form) => ({ name: form.dataset.name ?? "", data: new FormData(form) }));
-    if (!waiting.length) return;
-    setRun({ done: 0, total: waiting.length, failed: [] });
-    startRun(async () => {
-      const failed: string[] = [];
-      for (const [i, one] of waiting.entries()) {
-        const answer = await approve(null, one.data).catch(() => ({ error: "We couldn't approve it. Try again." }) as CurationState);
-        if (answer?.error) failed.push(`${one.name}: ${answer.error}`);
-        setRun({ done: i + 1, total: waiting.length, failed: [...failed] });
-      }
-    });
-  }
+export function CurationQueue({ candidates: given, lists, actions }: { candidates: QueuedCandidate[]; lists: CurationList[]; actions: QueueActions }) {
+  const [candidates] = useState(given);
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [edits, setEdits] = useState<Record<string, Edit>>({});
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [open, setOpen] = useState<string>();
+  const [kind, setKind] = useState<Kind>("all");
+  const [list, setList] = useState("");
+  const [typed, setTyped] = useState("");
+  const [asking, setAsking] = useState<{ title: string; items: QueuedCandidate[]; left: number }>();
+  const [bulk, setBulk] = useState<{ done: number; total: number; refused: number; running: boolean }>();
+  const [, start] = useTransition();
+  const { run, add } = usePictureRun({ fetchOne: actions.fetchOne, finish: actions.finish });
 
-  return (
-    <div className="curation">
-      {candidates.length > 1 || run ? (
-        <div className="curation-bar">
-          {candidates.length > 1 ? (
-            <div className="curation-actions">
-              <button className="fv-btn fv-btn-tertiary" type="button" onClick={approveAll} disabled={running}>
-                {running && run ? `Approving ${Math.min(run.done + 1, run.total)} of ${run.total}` : `Approve all ${candidates.length}`}
-              </button>
-            </div>
-          ) : null}
-          {run && !running ? (
-            run.failed.length
-              ? <Alert tone="warning" message={`Approved ${run.total - run.failed.length} of ${run.total}. Not approved: ${run.failed.join(" · ")}`} />
-              : <Alert tone="success" message={`Approved ${run.total}.`} />
-          ) : null}
-        </div>
-      ) : null}
-      {candidates.length ? (
-        <div ref={forms}>
-          {candidates.map((c) => (
-            <Candidate key={c.id} candidate={c} locked={running} lists={lists.filter((l) => l.profileId === c.profileId)} suggested={suggested[c.id]} approve={approve} reject={reject} />
-          ))}
-        </div>
-      ) : (
-        <EmptyState icon="check" title="Nothing waiting" message="New candidates appear here after the next newsletter or episode is read." />
-      )}
-    </div>
-  );
-}
+  const home = useMemo(() => new Map(candidates.map((c) => [c.id, suggestedList(c, lists) ?? ""])), [candidates, lists]);
+  const mentions = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const c of candidates) if (c.speaker === "creator") count.set(c.sameAs, (count.get(c.sameAs) ?? 0) + 1);
+    return count;
+  }, [candidates]);
 
-function Candidate({ candidate: c, locked, lists, suggested, approve, reject }: { candidate: QueuedCandidate; locked: boolean; lists: CurationList[]; suggested?: string; approve: Act; reject: Act }) {
-  // useActionState runs a Server Action from a form and gives back its answer and whether it is still running.
-  const [approved, approveAction, approving] = useActionState(approve, null);
-  const [rejected, rejectAction, rejecting] = useActionState(reject, null);
-  const state = approved ?? rejected;
-  const busy = approving || rejecting || locked;
-  return (
-    <article className="curation-item">
-      <div className="curation-head">
-        <div>
-          <div className="fv-overline">@{c.username}{c.category ? ` · ${c.category}` : ""}</div>
-          <h2 className="heading-6">{c.name}</h2>
-        </div>
-        <Chip brand={c.brand} url={c.url} list={c.category} />
-      </div>
-      <SourceLine source={{ ...c.source, hint: c.hint }} />
-      <div className="curation-facts caption">
-        {c.speaker === "sponsor_read" ? <Badge label="Sponsor read" /> : null}
-        {c.code ? <span>Code <code>{c.code}</code>{c.codeTerms ? ` · ${c.codeTerms}` : ""}</span> : null}
-        {c.confidence != null && c.confidence < 0.6 ? <Badge label="Low confidence" tone="warning" /> : null}
-        {c.url ? <a href={c.url} target="_blank" rel="noopener">Product page</a> : <span>No product page: it will have no picture</span>}
-      </div>
-      {state?.error ? <Alert tone="danger" message={state.error} /> : null}
-      {state?.done ? <Alert tone="success" message={state.done} /> : (
-        <form className="curation-form" data-name={c.name}>
-          <input type="hidden" name="candidate" value={c.id} />
-          <input type="hidden" name="url" value={c.url ?? ""} />
-          {/* The field starts as the whole passage; it can still be shortened here. */}
-          <TextArea id={`review-${c.id}`} name="review" label="Review" value={c.passage ?? c.quote} rows={c.passage ? 8 : 5} maxLength={MAX_REVIEW} />
-          <div className="curation-choose">
-            <Select id={`list-${c.id}`} name="list" label="List" value={suggested} options={lists.map((l) => ({ value: l.id, label: l.name }))} />
-            <div className="curation-actions">
-              {/* formAction sends this form to a different action than the form's own: one form, two buttons. */}
-              {/* Neutral buttons: a queue repeats them on every item, and the accent is for one action per screen. */}
-              <button className="fv-btn fv-btn-tertiary" type="submit" formAction={approveAction} disabled={busy}>{approving ? "Approving" : "Approve"}</button>
-              <button className="fv-btn fv-btn-link" type="submit" formAction={rejectAction} disabled={busy}>{rejecting ? "Rejecting" : "Reject"}</button>
-            </div>
-          </div>
-        </form>
-      )}
-    </article>
-  );
-}
+  const waits = (c: QueuedCandidate) => !outcomes[c.id];
+  const left = candidates.filter(waits);
+  // Rows on screen: what matches the filters, with what was just dealt with still in its place.
+  const shown = candidates.filter((c) => outcomes[c.id] !== "gone" && isKind(c, kind, lists) && (!list || home.get(c.id) === list) && matches(typed, c.name, c.brand, c.passage ?? c.quote));
+  const shownLeft = shown.filter(waits);
+  const all = inBulk(shownLeft, kind, lists);
+  const narrowed = kind !== "all" || Boolean(list) || Boolean(typed.trim());
 
-
-/** The passage a shortened review is taken from, for copying more of it back in. Never shown publicly. */
-function Passage({ text }: { text?: string }) {
-  if (!text) return null;
-  return (
-    <div className="curation-passage">
-      <div className="fv-overline">The whole passage</div>
-      {text.split(/\n\s*\n/).filter(Boolean).map((paragraph, i) => <p key={i} className="body-sm">{paragraph}</p>)}
-    </div>
-  );
-}
-
-/** The three parts of the curation screen: what is waiting, what is already on a profile, and what has been read. */
-export function CurationTabs({ selected, waiting, published }: { selected: "waiting" | "published" | "sources"; waiting: number; published: number }) {
-  return (
-    <Tabs
-      selected={selected}
-      items={[
-        { id: "waiting", label: "Waiting", count: waiting, href: "/admin/curation" },
-        { id: "published", label: "Published", count: published, href: "/admin/curation/published" },
-        { id: "sources", label: "Sources", href: "/admin/curation/sources" },
-      ]}
-    />
-  );
-}
-
-/**
- * Reviews the pipeline has already published, each editable the same way.
- * A review is its whole passage unless it was shortened here; then the
- * passage shows underneath. One that no stored source holds says so.
- */
-export function PublishedReviews({ reviews, save, fetchPictures, fetchLogo, fillLogos, refetchAll, setOrder }: { reviews: PublishedReview[]; save: Act; fetchPictures?: Act; fetchLogo?: Act; fillLogos?: Act; refetchAll?: Act; setOrder?: SetOrder }) {
-  const [filled, fillAction, filling] = useActionState(fillLogos ?? (async () => null), null);
-  const [refetched, refetchAction, refetching] = useActionState(refetchAll ?? (async () => null), null);
-  const needLogo = reviews.filter(wantsLogo).length;
-  if (!reviews.length) {
-    return <EmptyState icon="check" title="Nothing published yet" message="Approved candidates appear here, where their reviews can still be changed." />;
-  }
-  return (
-    <div className="curation">
-      {(fillLogos && needLogo) || filled || refetchAll ? (
-        <div className="curation-bar">
-          {fillLogos && needLogo ? (
-            <form className="curation-actions" action={fillAction}>
-              <button className="fv-btn fv-btn-tertiary" type="submit" disabled={filling}>{filling ? "Looking for logos" : `Fill ${needLogo} missing ${needLogo === 1 ? "logo" : "logos"}`}</button>
-            </form>
-          ) : null}
-          {filled?.error ? <Alert tone="danger" message={filled.error} /> : null}
-          {filled?.done ? <Alert tone="success" message={filled.done} /> : null}
-          {refetchAll ? (
-            <form className="curation-actions" action={refetchAction}>
-              <button className="fv-btn fv-btn-tertiary" type="submit" disabled={refetching}>{refetching ? "Fetching pictures" : "Fetch more pictures for all"}</button>
-            </form>
-          ) : null}
-          {refetched?.error ? <Alert tone="danger" message={refetched.error} /> : null}
-          {refetched?.done ? <Alert tone="success" message={refetched.done} /> : null}
-        </div>
-      ) : null}
-      {reviews.map((r) => <Published key={r.productId} review={r} save={save} fetchPictures={fetchPictures} fetchLogo={fetchLogo} setOrder={setOrder} />)}
-    </div>
-  );
-}
-
-function Published({ review: r, save, fetchPictures, fetchLogo, setOrder }: { review: PublishedReview; save: Act; fetchPictures?: Act; fetchLogo?: Act; setOrder?: SetOrder }) {
-  const [state, saveAction, saving] = useActionState(save, null);
-  return (
-    <article className="curation-item">
-      <div className="curation-head">
-        <div>
-          <div className="fv-overline">@{r.username} · {r.list}</div>
-          <h2 className="heading-6">{r.name}</h2>
-        </div>
-        <Chip brand={r.brand} logo={r.logo} url={r.url} list={r.list} />
-      </div>
-      <SourceLine source={r.source} />
-      {r.matched ? null : <div className="curation-facts caption"><Badge label="No source matched" tone="warning" /><span>Kept as it is until its issue is stored on Sources.</span></div>}
-      {state?.error ? <Alert tone="danger" message={state.error} /> : null}
-      {state?.done ? <Alert tone="success" message={state.done} /> : null}
-      <form className="curation-form" action={saveAction}>
-        <input type="hidden" name="product" value={r.productId} />
-        <TextArea id={`review-${r.productId}`} name="review" label="Review" value={r.review} rows={5} maxLength={MAX_REVIEW} />
-        {r.passage && r.passage.trim() !== r.review.trim() ? <Passage text={r.passage} /> : null}
-        <div className="curation-actions">
-          <button className="fv-btn fv-btn-tertiary" type="submit" disabled={saving}>{saving ? "Saving" : "Save review"}</button>
-        </div>
-      </form>
-      {fetchPictures ? <Pictures review={r} fetch={fetchPictures} setOrder={setOrder} /> : null}
-      {fetchLogo && takesLogo(r) ? <Logo review={r} fetch={fetchLogo} /> : null}
-    </article>
-  );
-}
-
-/**
- * A published product's pictures: how many it has, and a way to fetch them
- * again, from its own page or from another page that shows it (a publisher's
- * page for a book whose newsletter gave no link). Opens by itself when the
- * product has none.
- */
-function Pictures({ review: r, fetch, setOrder }: { review: PublishedReview; fetch: Act; setOrder?: SetOrder }) {
-  const [state, fetchAction, fetching] = useActionState(fetch, null);
-  const count = r.pictures ? `${r.pictures} ${r.pictures === 1 ? "picture" : "pictures"}` : "No picture yet";
-  return (
-    <details className="curation-pictures" open={!r.pictures}>
-      <summary className="caption">{count}{r.pictures ? " · reorder or fetch again" : ""}</summary>
-      {setOrder && r.images.length > 1 ? <PictureOrder product={r.productId} images={r.images} save={setOrder} /> : null}
-      <form className="curation-form" action={fetchAction}>
-        <input type="hidden" name="product" value={r.productId} />
-        <TextField
-          id={`pictures-${r.productId}`} name="url" type="url" inputMode="url" autoCapitalize="none" spellCheck={false}
-          label="Page to fetch pictures from" value={r.url ?? ""} placeholder="https://"
-          help="Its first ten pictures replace the ones the product has now."
-        />
-        {state?.error ? <Alert tone="danger" message={state.error} /> : null}
-        {state?.done ? <Alert tone="success" message={state.done} /> : null}
-        <div className="curation-actions">
-          <button className="fv-btn fv-btn-tertiary" type="submit" disabled={fetching}>{fetching ? "Fetching" : "Fetch pictures"}</button>
-        </div>
-      </form>
-    </details>
-  );
-}
-
-/**
- * A published product's pictures as a strip of squares, reordered by holding
- * one and dragging it into place (useDragOrder). The order saves by itself
- * when a picture is let go, as a list's products do.
- */
-function PictureOrder({ product, images, save }: { product: string; images: string[]; save: SetOrder }) {
-  const [order, setOrder] = useState(images);
-  const [saved, setSaved] = useState<CurationState>(null);
-  const [saving, startSaving] = useTransition();
-  const drop = (final: string[]) => {
-    if (final.join() === images.join() && !saved) return;
-    startSaving(async () => {
-      const answer = await save(product, final);
-      setSaved(answer);
-      if (answer?.error) setOrder(images); // put back
-    });
+  const itemOf = (c: QueuedCandidate): ApproveItem => {
+    const edit = edits[c.id] ?? {};
+    const review = edit.review?.trim();
+    return { candidate: c.id, list: edit.list ?? home.get(c.id) ?? "", review: review && review !== (c.passage ?? c.quote).trim() ? review : undefined };
   };
-  const dragging = useDragOrder({ keys: order, move: setOrder, drop, disabled: saving });
+
+  /** Approve some candidates and take in the answers. Returns how many were refused. */
+  async function approve(some: QueuedCandidate[], outcome: Outcome) {
+    const answers = await actions.approve(some.map(itemOf)).catch(() => some.map((c) => ({ candidate: c.id, error: FAILED }) as ApproveAnswer));
+    const byId = new Map(answers.map((a) => [a.candidate, a]));
+    const good = some.filter((c) => byId.get(c.id)?.product);
+    const bad = some.filter((c) => !byId.get(c.id)?.product);
+    setOutcomes((o) => ({ ...o, ...Object.fromEntries(good.map((c) => [c.id, outcome])) }));
+    setErrors((e) => ({ ...e, ...Object.fromEntries(good.map((c) => [c.id, ""])), ...Object.fromEntries(bad.map((c) => [c.id, byId.get(c.id)?.error ?? FAILED])) }));
+    add(good.map((c) => ({ product: byId.get(c.id)!.product!, name: c.name, want: "first" as const })));
+    return bad.length;
+  }
+
+  /** One row's button: mark it busy, do it, let go. */
+  function one(c: QueuedCandidate, work: () => Promise<void>) {
+    setBusy((b) => new Set(b).add(c.id));
+    start(async () => {
+      await work();
+      setBusy((b) => { const next = new Set(b); next.delete(c.id); return next; });
+    });
+  }
+  const approveOne = (c: QueuedCandidate) => one(c, async () => { if (!(await approve([c], "approved"))) setOpen((o) => (o === c.id ? undefined : o)); });
+  const rejectOne = (c: QueuedCandidate) => one(c, async () => {
+    const answer = await actions.reject(c.id).catch(() => ({ error: FAILED }) as CurationState);
+    setErrors((e) => ({ ...e, [c.id]: answer?.error ?? "" }));
+    if (!answer?.error) { setOutcomes((o) => ({ ...o, [c.id]: "rejected" })); setOpen((o) => (o === c.id ? undefined : o)); }
+  });
+  const restoreOne = (c: QueuedCandidate) => one(c, async () => {
+    const answer = await actions.restore(c.id).catch(() => ({ error: FAILED }) as CurationState);
+    setErrors((e) => ({ ...e, [c.id]: answer?.error ?? "" }));
+    if (!answer?.error) setOutcomes((o) => { const next = { ...o }; delete next[c.id]; return next; });
+  });
+
+  function approveMany(items: QueuedCandidate[]) {
+    setAsking(undefined);
+    setBulk({ done: 0, total: items.length, refused: 0, running: true });
+    start(async () => {
+      let refused = 0;
+      for (let i = 0; i < items.length; i += BATCH) {
+        refused += await approve(items.slice(i, i + BATCH), "gone");
+        setBulk({ done: Math.min(i + BATCH, items.length), total: items.length, refused, running: true });
+      }
+      setBulk({ done: items.length, total: items.length, refused, running: false });
+    });
+  }
+
+  const count = (k: Kind) => left.filter((c) => isKind(c, k, lists)).length;
+  const kinds = ([["check", "To check"], ["sponsor", "Sponsor reads"], ["tie", "Creator has a stake"]] as const).filter(([k]) => k === kind || count(k));
+  const working = Boolean(bulk?.running);
+
   return (
-    <div className="curation-order">
-      <div className="curation-covers" role="list" aria-label="Pictures, in order">
-        {order.map((src, i) => (
-          <div key={src} role="listitem" className="curation-cover" aria-label={i === 0 ? "The first picture" : `Picture ${i + 1}`} {...dragging.bind(src)}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- a stored picture, shown small */}
-            <img src={src} alt="" loading="lazy" draggable={false} />
-            {i === 0 ? <span className="curation-cover-n caption">Cover</span> : null}
+    <div className="curation">
+      {candidates.length ? (
+        <div className="curation-bar">
+          <div className="curation-filters">
+            <ListFilter id="waiting-list" lists={lists} value={list} onChange={setList} countOf={(l) => left.filter((c) => home.get(c.id) === l).length} />
+            <Select id="waiting-kind" label="Show" value={kind} onChange={(k) => setKind(k as Kind)} options={[{ value: "all", label: "Everything" }, ...kinds.map(([k, label]) => ({ value: k, label: `${label} (${count(k)})` }))]} />
           </div>
-        ))}
-      </div>
-      <p className="caption curation-hint">{saving ? "Saving the order…" : "Hold a picture and drag it into place. The first is the one cards and list covers show."}</p>
-      {saved?.error ? <Alert tone="danger" message={saved.error} /> : null}
+          <SearchField placeholder="Search what is waiting" onChange={setTyped} />
+          {all.length || working ? (
+            <div className="curation-all">
+              <Button
+                variant="primary" disabled={working}
+                label={working ? `Approving ${bulk!.done} of ${bulk!.total}` : `Approve ${narrowed ? "these" : "all"} ${all.length}`}
+                onClick={() => setAsking({ title: `Approve ${many(productsIn(all), "product")}?`, items: all, left: shownLeft.length - all.length })}
+              />
+              {shownLeft.length > all.length ? <span className="caption curation-note">{shownLeft.length - all.length} to check stay behind</span> : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <Progress bulk={bulk} run={run} />
+
+      {candidates.length && !lists.length ? (
+        <EmptyState icon="list" title="No lists yet" message="This profile needs a list before anything can be approved into it." />
+      ) : !left.length && !shown.length ? (
+        <EmptyState icon="check" title="Nothing waiting" message={candidates.length ? "Everything here has been dealt with." : "New candidates appear here after the next newsletter or episode is read."} />
+      ) : !shown.length ? (
+        <EmptyState icon="search" title="Nothing matches" message="Try another list, or clear the search." />
+      ) : (
+        lists.map((l) => {
+          const rows = shown.filter((c) => home.get(c.id) === l.id);
+          if (!rows.length) return null;
+          const waiting = rows.filter(waits);
+          const some = inBulk(waiting, kind, lists);
+          return (
+            <section key={l.id} className="curation-group" aria-label={l.name}>
+              <div className="curation-group-head">
+                <h3 className="heading-6">{l.name} <span className="curation-note">{waiting.length || ""}</span></h3>
+                {some.length > 1 ? (
+                  <Button
+                    size="sm" label={`Approve ${some.length}`} ariaLabel={`Approve ${some.length} in ${l.name}`} disabled={working}
+                    onClick={() => setAsking({ title: `Approve ${many(productsIn(some), "product")} into ${l.name}?`, items: some, left: waiting.length - some.length })}
+                  />
+                ) : null}
+              </div>
+              {rows.map((c) => (
+                <Row
+                  key={c.id} candidate={c} lists={lists} check={toCheck(c, lists)} mentions={mentions.get(c.sameAs) ?? 1}
+                  outcome={outcomes[c.id]} error={errors[c.id]} busy={busy.has(c.id) || working} open={open === c.id}
+                  edit={{ review: edits[c.id]?.review ?? c.passage ?? c.quote, list: edits[c.id]?.list ?? home.get(c.id) }}
+                  toggle={() => setOpen(open === c.id ? undefined : c.id)}
+                  change={(edit) => setEdits((e) => ({ ...e, [c.id]: { ...e[c.id], ...edit } }))}
+                  approve={() => approveOne(c)} reject={() => rejectOne(c)} restore={() => restoreOne(c)}
+                />
+              ))}
+            </section>
+          );
+        })
+      )}
+
+      {asking ? (
+        <Modal
+          title={asking.title} onClose={() => setAsking(undefined)}
+          body={<BulkSummary items={asking.items} left={asking.left} />}
+          actions={[
+            { label: "Cancel", variant: "tertiary", onClick: () => setAsking(undefined) },
+            { label: "Approve", variant: "primary", onClick: () => approveMany(asking.items) },
+          ]}
+        />
+      ) : null}
     </div>
   );
 }
 
-/** A book's "brand" is its author, who has no logo; every other product could have one. */
-function takesLogo(r: PublishedReview) {
-  return !!r.brand && !/^books?$/i.test(r.list.trim());
-}
-/** Products still without a logo, for "Fill N missing logos". */
-function wantsLogo(r: PublishedReview) {
-  return !r.logo && takesLogo(r);
-}
-
-/** Marketplaces show their own logo, never the brand's, so their address is no help here. */
-const MARKETPLACE = /(^|\.)(amazon\.[a-z.]+|a\.co|amzn\.to|ebay\.[a-z.]+|etsy\.com|aliexpress\.com|tokopedia\.com|shopee\.[a-z.]+|lazada\.[a-z.]+|walmart\.com|target\.com|bestbuy\.com)$/i;
-function brandPage(url?: string) {
-  try { return url && !MARKETPLACE.test(new URL(url).hostname) ? url : ""; } catch { return ""; }
-}
-
-/** A published product's missing brand logo, from the brand's own site. */
-function Logo({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
-  const [state, fetchAction, fetching] = useActionState(fetch, null);
-  if (state?.done) return <Alert tone="success" message={state.done} />;
+/** What is about to be approved, in the words that matter: how many, what is among them, what stays. */
+function BulkSummary({ items, left }: { items: QueuedCandidate[]; left: number }) {
+  const sponsors = items.filter((c) => c.speaker === "sponsor_read").length;
+  const ties = items.filter((c) => c.tie).length;
+  const products = productsIn(items);
+  const among = [sponsors ? many(sponsors, "sponsor read") : "", ties ? `${ties} the creator has a stake in` : ""].filter(Boolean).join(" and ");
   return (
-    <details className="curation-pictures">
-      <summary className="caption">{r.logo ? "Brand logo · replace it" : "No brand logo · add one"}</summary>
-      <form className="curation-form" action={fetchAction}>
-        <input type="hidden" name="product" value={r.productId} />
-        <TextField
-          id={`logo-${r.productId}`} name="url" type="url" inputMode="url" autoCapitalize="none" spellCheck={false}
-          label={`${r.brand}'s own site`} value={brandPage(r.url)} placeholder="https://"
-          help="The logo is read from this page. A marketplace page shows the shop's logo, not the brand's."
-        />
-        {state?.error ? <Alert tone="danger" message={state.error} /> : null}
-        <div className="curation-actions">
-          <button className="fv-btn fv-btn-tertiary" type="submit" disabled={fetching}>{fetching ? "Fetching" : "Fetch logo"}</button>
-        </div>
-      </form>
-    </details>
+    <p>
+      They go onto {items[0].creator}&apos;s page, each into its list, and their pictures are fetched afterwards.
+      {products < items.length ? ` ${items.length} mentions make ${many(products, "product")}: a product recommended twice cites both.` : ""}
+      {among ? ` Among them: ${among}.` : ""}
+      {left ? ` ${left} to check ${left === 1 ? "stays" : "stay"} here.` : ""}
+      {" "}A product can be taken back from Published.
+    </p>
   );
 }
 
-/** The chip as the public page will show it: a book shows its shop's mark or nothing, never the author. */
-function Chip({ brand, logo, url, list }: { brand?: string; logo?: boolean; url?: string; list?: string }) {
-  const chip = chipOf({ brand, logo: logo ? "stored" : null, url }, list);
-  return chip.name || chip.mark ? <BrandChip name={chip.name ?? ""} mark={chip.mark} /> : null;
+/** How the approving and the pictures are getting on. Stays in view while it runs. */
+function Progress({ bulk, run }: { bulk?: { done: number; total: number; refused: number; running: boolean }; run: ReturnType<typeof usePictureRun>["run"] }) {
+  if (!bulk && !run) return null;
+  const parts: string[] = [];
+  if (bulk) parts.push(bulk.running ? `Approving ${bulk.done} of ${bulk.total}.` : `Approved ${bulk.total - bulk.refused}${bulk.refused ? `. ${bulk.refused} could not be approved: the reason is on each` : ""}.`);
+  if (run?.running) parts.push(`Fetching pictures: ${run.done} of ${run.total}. Keep this page open, or fetch the rest later from Published.`);
+  else if (run) parts.push(run.missing.length ? `Pictures for ${run.found} of ${run.total}. Without: ${run.missing.slice(0, 5).join(", ")}${run.missing.length > 5 ? ` and ${run.missing.length - 5} more, listed on Published` : ""}.` : run.total === 1 ? "Its pictures are in." : `Pictures for all ${run.total}.`);
+  const going = Boolean(bulk?.running || run?.running);
+  return <div className="curation-progress"><Alert tone={going ? undefined : bulk?.refused || run?.missing.length ? "warning" : "success"} message={parts.join(" ")} /></div>;
+}
+
+function Row({ candidate: c, lists, check, mentions, outcome, error, busy, open, edit, toggle, change, approve, reject, restore }: {
+  candidate: QueuedCandidate; lists: CurationList[]; check?: string; mentions: number; outcome?: Outcome; error?: string; busy: boolean; open: boolean; edit: { review: string; list?: string };
+  toggle: () => void; change: (edit: Edit) => void; approve: () => void; reject: () => void; restore: () => void;
+}) {
+  if (outcome) {
+    return (
+      <div className="curation-settled body-sm" role="status">
+        <Icon name={outcome === "rejected" ? "x" : "check"} size="sm" />
+        <span className="curation-settled-text">{outcome === "rejected" ? "Rejected" : "Approved"} · {c.name}</span>
+        {outcome === "rejected" ? <Button variant="link" size="sm" label="Undo" disabled={busy} onClick={restore} /> : null}
+      </div>
+    );
+  }
+  const passage = c.passage ?? c.quote;
+  const deal = [c.codeTerms, c.code ? `code ${c.code}` : c.codeUrl ? "through a link" : ""].filter(Boolean).join(", ");
+  return (
+    <article className="curation-row" aria-busy={busy}>
+      <div className="curation-row-top">
+        <button type="button" className="curation-open" aria-expanded={open} onClick={toggle}>
+          <span className="curation-name">{c.name}</span>
+          <span className="caption curation-note">{[c.brand !== c.name ? c.brand : "", c.source.title, c.source.date].filter(Boolean).join(" · ")}</span>
+          {open ? null : <span className="curation-says">{withoutEmphasis(withoutLinks(withoutLeadingName(passage, c.name, c.brand)))}</span>}
+        </button>
+        <div className="curation-quick">
+          <button type="button" className="fv-icon-btn" aria-label={`Approve ${c.name}`} disabled={busy} onClick={approve}><Icon name="check" /></button>
+          <button type="button" className="fv-icon-btn" aria-label={`Reject ${c.name}`} disabled={busy} onClick={reject}><Icon name="x" /></button>
+        </div>
+      </div>
+      {check || c.tie || c.speaker === "sponsor_read" || mentions > 1 || c.onProfile ? (
+        <div className="curation-facts caption">
+          {check ? <span><Badge label="Check" tone="warning" /> {check}</span> : null}
+          {c.tie ? <span><Badge label="Stake" tone="accent" /> {c.tie}</span> : null}
+          {c.speaker === "sponsor_read" ? <span><Badge label="Sponsor" />{deal ? ` ${deal}` : ""}</span> : null}
+          {c.onProfile ? <span>Already on the page: adds this source to it</span> : mentions > 1 ? <span>One of {mentions} mentions, one product</span> : null}
+        </div>
+      ) : null}
+      {error ? <Alert tone="danger" message={error} /> : null}
+      {open ? (
+        <div className="curation-form">
+          <div className="curation-facts caption">
+            <Chip brand={c.brand} url={c.url} list={c.category} />
+            {c.url ? <a href={c.url} target="_blank" rel="noopener">Product page</a> : <span>No product page: it will have no picture</span>}
+            {c.speaker === "creator" && deal ? <span>Deal: {deal}</span> : null}
+          </div>
+          <SourceLine source={{ ...c.source, hint: c.hint }} />
+          {/* The field starts as the whole passage; it can be shortened here. */}
+          <TextArea id={`review-${c.id}`} label="Review" value={edit.review} rows={c.passage ? 8 : 5} maxLength={MAX_REVIEW} onChange={(review) => change({ review })} />
+          {c.passage && edit.review.trim() !== c.passage.trim() ? <Passage text={c.passage} /> : null}
+          <div className="curation-choose">
+            <Select id={`list-${c.id}`} label="List" value={edit.list} onChange={(list) => change({ list })} options={lists.map((l) => ({ value: l.id, label: l.name }))} />
+            <div className="curation-actions">
+              <Button label={busy ? "Working" : "Approve"} disabled={busy} onClick={approve} />
+              <Button variant="link" label="Reject" disabled={busy} onClick={reject} />
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </article>
+  );
 }

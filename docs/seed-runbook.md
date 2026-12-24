@@ -27,7 +27,7 @@ insert into lists (owner_id, name, slug, position) values
   (:profile, 'Apps & software', 'apps-software', 8), (:profile, 'Games & fun', 'games-fun', 9);
 ```
 
-**The ten categories** (Vini, 15 Dec 2026, chosen once Tim's page passed 200 products; the first seven had become lopsided, with "Gadgets" a catch-all). Start a new creator from the same ten and drop what stays empty. What goes where: consumables in Food & drink, the tools that make them in Kitchen & coffee; pills, powders and drink mixes in Supplements; training and bodywork tools in Fitness & recovery; bed, air, grooming, pets and things for the house in Home & sleep; anything worn or carried outdoors in Outdoors & clothing; microphones, headphones, chargers and desk gear in Tech & audio; board games, puzzles and toys in Games & fun. A candidate's `category` must be one of the list names exactly: the Waiting screen preselects the list called the same. Moving a product afterwards is `update products set list_id = …` (there is no screen for it on Published yet), and its address changes with its list.
+**The ten categories** (Vini, 15 Dec 2026, chosen once Tim's page passed 200 products; the first seven had become lopsided, with "Gadgets" a catch-all). Start a new creator from the same ten and drop what stays empty. What goes where: consumables in Food & drink, the tools that make them in Kitchen & coffee; pills, powders and drink mixes in Supplements; training and bodywork tools in Fitness & recovery; bed, air, grooming, pets and things for the house in Home & sleep; anything worn or carried outdoors in Outdoors & clothing; microphones, headphones, chargers and desk gear in Tech & audio; board games, puzzles and toys in Games & fun. A candidate's `category` must be one of the list names exactly: the Waiting screen preselects the list called the same. A product is moved afterwards on the Published tab (open it, choose another list): its address changes with its list, and the old one leads to the new one.
 
 The bio is the creator's own one-liner from their site, not ours. No avatar unless we have the right to the picture.
 
@@ -75,6 +75,8 @@ The rules (seed-pipeline §5), in short:
 - `deal_from` (since `20261213000000_deal_out_of_review.sql`; Vini, 13 Dec: the deal belongs in the deal, not in the review): for a `sponsor_read` whose passage ends in an offer (a code, a discount, "go to …/tim", a date it runs to), the first three to six words of the offer exactly as the source has them, e.g. `Go to EightSleep.com/Tim`. The passage a review may show then ends before those words; everything before stays word for word. Choose the first sentence that is offer rather than reason, and put the offer itself in `code`, `code_url` and `code_terms` as before. A marker that is not the source's own words is refused. Leave it empty when a sponsor's passage has no offer.
 - `code`, `code_url`, `code_terms` only when the source states them; copy exactly.
 - `category`: which of the creator's lists it belongs in. `confidence` below 0.6 is still inserted; it is the approver's cue.
+- `doubt` (since `20261224030000_curation_at_scale.sql`): one plain sentence when a person should look before this goes on the page ("They only name the brand: the exact model is our guess"). Shown on Waiting under "Check"; approving in bulk leaves it waiting. Leave it empty when there is none: a doubt on everything is a doubt on nothing.
+- `tie` (same migration): what the creator has to do with the maker, and whether the review says so ("Invested in the company, and says so"). Shown as "Stake"; it holds nothing back. Neither is ever public.
 - Return nothing rather than guess.
 - **What was left out on purpose in the 2020 to 2026 backfill**, and should be again: articles, essays, podcasts, films and music; people, charities and events; tips and recipes; things he says he is only looking into; giveaways (the passage is about the giveaway); an item whose section is only the shop's description with no word of his own; his own products (the Coyote game); a sponsor whose read has no first-person sentence (Incogni, Gusto, Harbor).
 
@@ -113,7 +115,7 @@ Several sponsors share one code string, so always pass the hint. Monthly, and af
 
 ## 5. Approval (Vini decides, in the app)
 
-The queue is a screen: **`/admin/curation`**, for whoever is in `private.admins` (everyone else gets "not found"). Each candidate shows the creator's words, their source, any code, and a list to put it in; Approve publishes it, Reject drops it. To make someone an admin, as the database's owner:
+The queue is a screen: **`/admin/curation`**, for whoever is in `private.admins` (everyone else gets "not found"). It opens on the creators with something waiting; each has their own queue, list by list, one compact row per candidate: tick approves, cross rejects (with Undo), and opening a row lets the review be shortened or another list chosen. "Approve all", or the button on a list's heading, approves many at once and leaves whatever is marked Check. Pictures follow by themselves while the page stays open; what is left can be fetched on Published. "Show page" makes a hidden profile public once something is on it. To make someone an admin, as the database's owner:
 
 ```sql
 insert into private.admins (profile_id) select id from public.profiles where username = '…';
@@ -131,7 +133,7 @@ select reject_candidate(:candidate, 'vini', 'why');
 
 ## 6. Pictures
 
-Approving on the screen also gives the product its pictures: the app reads the candidate's `product_url` the way it reads a creator's pasted link, copies up to ten pictures (the shop's own gallery first, its sharing picture last) and the brand's logo into storage, and saves them (`seed_set_pictures`). So a candidate should carry the address of the product's own page, not of a search or an article. A candidate without one, or whose page cannot be read (Amazon often), is approved without a picture; approving by SQL never fetches any.
+After an approval on the screen the page fetches the product's pictures, four products at a time (`/api/curation/pictures`): the app reads the candidate's `product_url` the way it reads a creator's pasted link, copies up to ten pictures (the shop's own gallery first, its sharing picture last) and the brand's logo into storage, and saves them (`seed_set_pictures`). So a candidate should carry the address of the product's own page, not of a search or an article. A candidate without one, or whose page cannot be read (Amazon often), is approved without a picture; approving by SQL never fetches any.
 
 The files sit in the approving admin's own storage folder. Deleting that admin's account would empty the folder and take the curated products' pictures with it.
 
@@ -149,4 +151,4 @@ Tim Ferriss: all 344 issues of 5-Bullet Friday, 2020 to 2026, are stored with li
 - The same upload for podcast transcripts and web pages (the blog's gift guides): the reader only knows the newsletter export's shape.
 - The weekly run as a scheduled Claude task (and its entry in the Automations Registry).
 - The database fetching sources itself (`http` extension), which would make the weekly run independent of Vini's computer.
-- Moving a product to another list from the Published tab; the claim flow.
+- The claim flow.

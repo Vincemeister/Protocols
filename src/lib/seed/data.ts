@@ -11,16 +11,35 @@ export interface QueuedCandidate {
   quote: string;
   /** The whole passage the quote comes from, for whoever approves; never shown publicly. */
   passage?: string;
-  hint?: string; code?: string; codeTerms?: string; confidence?: number;
+  hint?: string; code?: string; codeUrl?: string; codeTerms?: string; confidence?: number;
+  /** Why a person should look first, in the extraction's words. Approving in bulk leaves it waiting. */
+  doubt?: string;
+  /** What the creator has to do with the maker: "Invested in the company". */
+  tie?: string;
+  /** Candidates with the same key are mentions of one product, and become one when approved. */
+  sameAs: string;
+  /** That product is already on the profile: approving adds this source to it. */
+  onProfile?: boolean;
   source: { title: string; url?: string; date?: string };
 }
 export interface CurationList { id: string; profileId: string; name: string }
 
+/** A curated profile with what waits for it and what is on it (seed_overview). */
+export interface CreatorSummary {
+  id: string; username: string; name: string; avatar?: string; isPublic: boolean;
+  /** Candidates waiting, and how many products they are once mentions of the same one join. */
+  waiting: number; products: number; sponsors: number; ties: number; toCheck: number;
+  published: number; withoutPictures: number;
+}
+
 interface QueueRow {
   id: string; profile_id: string; username: string; display_name: string; product_name: string; brand: string | null; product_url: string | null;
-  category: string | null; speaker: string; quote: string; passage: string | null; quote_start_hint: string | null; code: string | null; code_terms: string | null;
-  confidence: number | null; source_title: string; source_url: string | null; source_published_at: string | null;
+  category: string | null; speaker: string; quote: string; passage: string | null; quote_start_hint: string | null; code: string | null; code_url: string | null; code_terms: string | null;
+  confidence: number | null; doubt: string | null; tie: string | null; same_as: string; on_profile: boolean;
+  source_title: string; source_url: string | null; source_published_at: string | null;
 }
+
+const day = (at: string | null) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : undefined);
 
 /** Whether the signed-in person runs Favolist. False as well when the database has no curation queue yet. */
 export async function isAdmin(db: SupabaseClient) {
@@ -28,31 +47,45 @@ export async function isAdmin(db: SupabaseClient) {
   return !error && data === true;
 }
 
-export async function getQueue(db: SupabaseClient): Promise<{ candidates: QueuedCandidate[]; lists: CurationList[] }> {
-  const [queue, lists] = await Promise.all([db.rpc("seed_queue"), db.rpc("seed_lists")]);
-  if (queue.error || lists.error) throw new Error(`Could not load the curation queue: ${(queue.error ?? lists.error)!.message}`);
-  return {
-    candidates: ((queue.data ?? []) as QueueRow[]).map((c) => ({
-      id: c.id, profileId: c.profile_id, username: c.username, creator: c.display_name,
-      name: c.product_name, brand: c.brand ?? undefined, url: c.product_url ?? undefined, category: c.category ?? undefined,
-      speaker: c.speaker === "sponsor_read" ? "sponsor_read" : "creator",
-      quote: c.quote, passage: c.passage ?? undefined, hint: c.quote_start_hint ?? undefined, code: c.code ?? undefined, codeTerms: c.code_terms ?? undefined,
-      confidence: c.confidence ?? undefined,
-      source: {
-        title: c.source_title, url: c.source_url ?? undefined,
-        date: c.source_published_at ? new Date(c.source_published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : undefined,
-      },
-    })),
-    lists: ((lists.data ?? []) as { id: string; profile_id: string; name: string }[]).map((l) => ({ id: l.id, profileId: l.profile_id, name: l.name })),
-  };
+/** Every curated profile with its counts, by name. */
+export async function getOverview(db: SupabaseClient): Promise<CreatorSummary[]> {
+  const { data, error } = await db.rpc("seed_overview");
+  if (error) throw new Error(`Could not load the curated profiles: ${error.message}`);
+  return ((data ?? []) as { profile_id: string; username: string; display_name: string; avatar_url: string | null; is_public: boolean; waiting: number; products: number; sponsors: number; ties: number; to_check: number; published: number; without_pictures: number }[])
+    .map((r) => ({
+      id: r.profile_id, username: r.username, name: r.display_name, avatar: r.avatar_url ?? undefined, isPublic: r.is_public,
+      waiting: r.waiting, products: r.products, sponsors: r.sponsors, ties: r.ties, toCheck: r.to_check, published: r.published, withoutPictures: r.without_pictures,
+    }));
+}
+
+/** One profile's lists, in its own order. */
+export async function getLists(db: SupabaseClient, profileId: string): Promise<CurationList[]> {
+  const { data, error } = await db.rpc("seed_lists").eq("profile_id", profileId);
+  if (error) throw new Error(`Could not load the lists: ${error.message}`);
+  return ((data ?? []) as { id: string; profile_id: string; name: string }[]).map((l) => ({ id: l.id, profileId: l.profile_id, name: l.name }));
+}
+
+/** What waits for one creator. */
+export async function getWaiting(db: SupabaseClient, username: string): Promise<QueuedCandidate[]> {
+  const { data, error } = await db.rpc("seed_waiting", { who: username });
+  if (error) throw new Error(`Could not load the curation queue: ${error.message}`);
+  return ((data ?? []) as QueueRow[]).map((c) => ({
+    id: c.id, profileId: c.profile_id, username: c.username, creator: c.display_name,
+    name: c.product_name, brand: c.brand ?? undefined, url: c.product_url ?? undefined, category: c.category ?? undefined,
+    speaker: c.speaker === "sponsor_read" ? "sponsor_read" : "creator",
+    quote: c.quote, passage: c.passage ?? undefined, hint: c.quote_start_hint ?? undefined,
+    code: c.code ?? undefined, codeUrl: c.code_url ?? undefined, codeTerms: c.code_terms ?? undefined,
+    confidence: c.confidence ?? undefined, doubt: c.doubt ?? undefined, tie: c.tie ?? undefined, sameAs: c.same_as, onProfile: c.on_profile,
+    source: { title: c.source_title, url: c.source_url ?? undefined, date: day(c.source_published_at) },
+  }));
 }
 
 export interface PublishedReview {
-  productId: string; username: string; creator: string; list: string; name: string; brand?: string;
+  productId: string; username: string; creator: string; listId: string; list: string; name: string; brand?: string;
   review: string; passage?: string; source: { title: string; url?: string; date?: string };
-  /** The product's own page, and how many pictures it shows. */
-  url?: string; pictures: number;
-  /** Those pictures, the cover first. */
+  /** The product's own page. */
+  url?: string;
+  /** Its pictures, the cover first. */
   images: string[];
   /** Whether the brand chip has a logo. */
   logo: boolean;
@@ -60,29 +93,20 @@ export interface PublishedReview {
   matched: boolean;
 }
 interface PublishedRow {
-  product_id: string; username: string; display_name: string; list_name: string; product_name: string; brand: string | null;
+  product_id: string; username: string; display_name: string; list_id: string; list_name: string; product_name: string; brand: string | null;
+  product_url: string | null; image_urls: string[] | null; has_logo: boolean;
   review: string; passage: string | null; source_title: string | null; source_url: string | null; source_published_at: string | null; matched: boolean | null;
 }
-const day = (at: string | null) => (at ? new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : undefined);
 
-/** What the pipeline has published on curated profiles, each review with the passage it was taken from. */
-export async function getPublished(db: SupabaseClient): Promise<PublishedReview[]> {
-  const { data, error } = await db.rpc("seed_published");
+/** What the pipeline has published for one creator, each review with the passage it was taken from. Works on a hidden profile too. */
+export async function getPublishedOf(db: SupabaseClient, username: string): Promise<PublishedReview[]> {
+  const { data, error } = await db.rpc("seed_published_of", { who: username });
   if (error) throw new Error(`Could not load the published reviews: ${error.message}`);
-  const rows = (data ?? []) as PublishedRow[];
-  // Each product's address and pictures, read like any visitor reads a published product.
-  const { data: products } = rows.length
-    ? await db.from("products").select("id, source_url, image_urls, brand_logo_url").in("id", rows.map((r) => r.product_id))
-    : { data: [] };
-  const own = new Map(((products ?? []) as { id: string; source_url: string | null; image_urls: string[] | null; brand_logo_url: string | null }[]).map((p) => [p.id, p]));
-  return rows.map((r) => ({
-    productId: r.product_id, username: r.username, creator: r.display_name, list: r.list_name, name: r.product_name, brand: r.brand ?? undefined,
+  return ((data ?? []) as PublishedRow[]).map((r) => ({
+    productId: r.product_id, username: r.username, creator: r.display_name, listId: r.list_id, list: r.list_name, name: r.product_name, brand: r.brand ?? undefined,
     review: r.review, passage: r.passage ?? undefined,
     source: { title: r.source_title ?? "", url: r.source_url ?? undefined, date: day(r.source_published_at) },
-    url: own.get(r.product_id)?.source_url ?? undefined, pictures: own.get(r.product_id)?.image_urls?.length ?? 0,
-    images: own.get(r.product_id)?.image_urls ?? [],
-    logo: Boolean(own.get(r.product_id)?.brand_logo_url),
-    matched: r.matched === true,
+    url: r.product_url ?? undefined, images: r.image_urls ?? [], logo: r.has_logo, matched: r.matched === true,
   }));
 }
 
@@ -110,11 +134,4 @@ export async function getStoredSources(db: SupabaseClient): Promise<StoredSource
   if (error) return [];
   return ((data ?? []) as { profile_id: string; username: string; sources: number; with_sections: number; first_published: string | null; last_published: string | null }[])
     .map((r) => ({ profileId: r.profile_id, username: r.username, sources: r.sources, withSections: r.with_sections, first: day(r.first_published), last: day(r.last_published) }));
-}
-
-/** The list a candidate most likely belongs in: the one named like its category, else the profile's first. */
-export function suggestedList(candidate: { profileId: string; category?: string }, lists: CurationList[]) {
-  const own = lists.filter((l) => l.profileId === candidate.profileId);
-  const named = candidate.category ? own.find((l) => l.name.toLowerCase() === candidate.category!.toLowerCase()) : undefined;
-  return (named ?? own[0])?.id;
 }

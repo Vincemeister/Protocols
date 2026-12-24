@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { storeImageFromUrl } from "@/lib/creator/images";
 import { MAX_REVIEW } from "@/lib/creator/limits";
+import { ownFolder, ownImagePaths } from "@/lib/creator/pictures";
 import { requireCreator } from "@/lib/creator/session";
 import { PUBLIC_DATA } from "@/lib/data/dataset";
-import { scrapeProduct } from "@/lib/scrape";
+import { logoFromPage, picturesFromPage, readProduct } from "@/lib/seed/pictures";
 
 // Approving and rejecting in the curation queue. The database decides who may
 // (seed_approve and friends answer "not allowed" to anyone but an admin), so
@@ -14,56 +14,45 @@ import { scrapeProduct } from "@/lib/scrape";
 export type CurationState = { error?: string; done?: string } | null;
 
 const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
-/** How many of a product page's pictures an approved product starts with: a store's gallery, not just its first shot. */
-const PICTURES = 10;
-
-/**
- * Approve one candidate into the chosen list, then give the new product its
- * pictures: the product's own page is read the way a creator's pasted link is,
- * and its first pictures and the brand's logo are copied into storage. If the
- * page cannot be read the product is still approved, just without a picture.
- */
-export async function approveCandidate(_: CurationState, form: FormData): Promise<CurationState> {
-  const me = await requireCreator();
-  const candidate = form.get("candidate"), list = form.get("list");
-  const url = String(form.get("url") ?? "");
-  if (!isId(candidate) || !isId(list)) return { error: "Choose a list first." };
-
-  // The review as edited on the screen. The database takes it only if every word is in the source.
-  const review = String(form.get("review") ?? "").trim();
-  if (review.length > MAX_REVIEW) return { error: `Trim the review to ${MAX_REVIEW} characters.` };
-
-  const { data: product, error } = await me.db.rpc("seed_approve", { candidate, target_list: list, review: review || null });
-  if (error || !isId(product)) return { error: explain(error?.message) ?? "We couldn't approve it. Try again." };
-
-  const pictures = await picturesFromPage(me, product, url);
-
+/** Anything the curation screens or the public pages show may have changed. */
+function refresh() {
   updateTag(PUBLIC_DATA);
-  revalidatePath("/admin/curation");
-  return { done: pictures ? `Approved, with ${pictures} ${pictures === 1 ? "picture" : "pictures"}.` : "Approved. No picture could be fetched from its page." };
+  revalidatePath("/admin/curation", "layout");
 }
 
-type Admin = Awaited<ReturnType<typeof requireCreator>>;
+/** One candidate to approve: into which list, and the review if it was changed on the screen. */
+export interface ApproveItem { candidate: string; list: string; review?: string }
+/** What became of it: the product it made or joined, or why it was refused. */
+export interface ApproveAnswer { candidate: string; product?: string; error?: string }
 
 /**
- * Read a product's page the way a creator's pasted link is read, copy its
- * first pictures and the brand's logo into storage, and give them to the
- * product (the logo only when asked: another site's logo is not the
- * product's brand). Answers how many pictures it now has from that page (0 when the
- * page could not be read or showed none; the product is then left as it was).
+ * Approve candidates, up to fifty at a time (the screen sends more in turns).
+ * Each stands alone: one the database refuses does not hold up the rest.
+ * Pictures are not fetched here, because reading a shop's page takes seconds
+ * and a whole creator would take many minutes: the screen asks for them
+ * afterwards, product by product (/api/curation/pictures).
  */
-async function picturesFromPage(me: Admin, product: string, url: string, withLogo = true, moreThan = 0): Promise<number> {
-  if (!/^https?:\/\//.test(url)) return 0;
-  const found = await scrapeProduct(url).catch(() => null);
-  if (!found?.ok || Math.min(found.product.images.length, PICTURES) <= moreThan) return 0;
-  const [stored, logo] = await Promise.all([
-    Promise.all(found.product.images.slice(0, PICTURES).map((image) => storeImageFromUrl(me.db, me.uid, image))),
-    withLogo && found.product.logo ? storeImageFromUrl(me.db, me.uid, found.product.logo) : null,
-  ]);
-  const kept = stored.filter((address): address is string => Boolean(address));
-  if (!kept.length || kept.length <= moreThan) return 0;
-  const saved = await me.db.rpc("seed_set_pictures", { product, pictures: kept, logo });
-  return saved.error ? 0 : kept.length;
+export async function approveCandidates(items: ApproveItem[]): Promise<ApproveAnswer[]> {
+  const me = await requireCreator();
+  const all = (Array.isArray(items) ? items : []).slice(0, 50).filter((i) => isId(i?.candidate));
+  const refused: ApproveAnswer[] = [];
+  const good = all.filter((i) => {
+    const error = !isId(i.list) ? "Choose a list first." : (i.review?.length ?? 0) > MAX_REVIEW ? `Trim the review to ${MAX_REVIEW} characters.` : undefined;
+    if (error) refused.push({ candidate: i.candidate, error });
+    return !error;
+  });
+  if (!good.length) return refused;
+  const { data, error } = await me.db.rpc("seed_approve_many", { items: good.map((i) => ({ candidate: i.candidate, list: i.list, review: i.review?.trim() || null })) });
+  if (error) return [...refused, ...good.map((i) => ({ candidate: i.candidate, error: explain(error.message) ?? "We couldn't approve it. Try again." }))];
+  refresh();
+  return [...refused, ...((data ?? []) as { candidate: string; product: string | null; problem: string | null }[])
+    .map((r) => ({ candidate: r.candidate, product: r.product ?? undefined, error: r.product ? undefined : explain(r.problem ?? undefined) ?? "We couldn't approve it. Try again." }))];
+}
+
+/** After a run of picture fetching: the public pages and these screens read afresh. */
+export async function finishPictures(): Promise<void> {
+  await requireCreator();
+  refresh();
 }
 
 /**
@@ -77,42 +66,10 @@ export async function fetchPictures(_: CurationState, form: FormData): Promise<C
   const url = String(form.get("url") ?? "").trim();
   if (!isId(product)) return { error: "That product is no longer there." };
   if (!/^https?:\/\/\S+$/.test(url)) return { error: "Paste the address of a page that shows the product." };
-  const pictures = await picturesFromPage(me, product, url, false);
+  const pictures = await picturesFromPage(me, product, url, { logo: false });
   if (!pictures) return { error: "No pictures could be fetched from that page. Try another page that shows the product." };
-  updateTag(PUBLIC_DATA);
-  revalidatePath("/admin/curation/published");
+  refresh();
   return { done: `${pictures} ${pictures === 1 ? "picture" : "pictures"} from that page.` };
-}
-
-/**
- * Every published product's pictures again, from its own page, read the way
- * pasted links are read now (the shop's gallery first, its sharing banner
- * only as a last resort, up to ten). A product's pictures are replaced only
- * when its page now gives more than it has, so nothing ends up with fewer.
- * Amazon pages mostly turn servers away, so a book or an Amazon product
- * usually stays as it is: "Fetch from another page" below it takes a shop's
- * or publisher's page instead.
- */
-export async function refetchAllPictures(): Promise<CurationState> {
-  const me = await requireCreator();
-  const { data, error } = await me.db.rpc("seed_published");
-  if (error) return { error: "We couldn't read the published products. Try again." };
-  const ids = ((data ?? []) as { product_id: string }[]).map((r) => r.product_id);
-  if (!ids.length) return { done: "Nothing to fetch." };
-  const { data: rows } = await me.db.from("products").select("id, source_url, image_urls").in("id", ids);
-  const all = (rows ?? []) as { id: string; source_url: string | null; image_urls: string[] | null }[];
-  const todo = all.filter((r) => r.source_url && (r.image_urls?.length ?? 0) < PICTURES);
-  let better = 0;
-  // A few at a time: each reads a page and copies up to ten pictures.
-  for (let i = 0; i < todo.length; i += 4) {
-    const got = await Promise.all(todo.slice(i, i + 4).map((r) => picturesFromPage(me, r.id, r.source_url!, false, r.image_urls?.length ?? 0)));
-    better += got.filter(Boolean).length;
-  }
-  if (better) updateTag(PUBLIC_DATA);
-  revalidatePath("/admin/curation/published");
-  const many = (n: number) => `${n} ${n === 1 ? "product" : "products"}`;
-  const same = todo.length - better;
-  return { done: `${better ? `${many(better)} got more pictures.` : "No product's page gave more pictures than it has."}${same ? ` ${many(same)} left as ${same === 1 ? "it was" : "they were"}; try another page below each one.` : ""}` };
 }
 
 /**
@@ -125,32 +82,13 @@ export async function refetchAllPictures(): Promise<CurationState> {
 export async function setPictureOrder(product: string, order: string[]): Promise<CurationState> {
   const me = await requireCreator();
   if (!isId(product)) return { error: "That product is no longer there." };
-  const { data } = await me.db.from("products").select("image_urls").eq("id", product).maybeSingle();
-  const pictures = ((data?.image_urls ?? []) as string[]).slice(0, 20);
+  const pictures = (await readProduct(me.db, product))?.images ?? [];
   const same = order.length === pictures.length && order.every((p) => pictures.includes(p));
   if (!same) return { error: "The pictures changed meanwhile. Reload the page." };
   const { error } = await me.db.rpc("seed_set_pictures", { product, pictures: order, logo: null });
   if (error) return { error: "We couldn't save the order. Try again." };
   updateTag(PUBLIC_DATA);
   return { done: "Order saved." };
-}
-
-/**
- * Store the brand's logo found on a page (its own site, or the product's page
- * when that is the brand's shop) and give it to a published product, keeping
- * its pictures. Answers whether a logo was stored.
- */
-async function logoFromPage(me: Admin, product: string, url: string): Promise<boolean> {
-  if (!/^https?:\/\/\S+$/.test(url)) return false;
-  const found = await scrapeProduct(url).catch(() => null);
-  if (!found?.ok || !found.product.logo) return false;
-  const logo = await storeImageFromUrl(me.db, me.uid, found.product.logo);
-  if (!logo) return false;
-  // seed_set_pictures sets pictures and logo together: send the pictures it has now, unchanged.
-  const { data } = await me.db.from("products").select("image_urls").eq("id", product).maybeSingle();
-  const pictures = ((data?.image_urls ?? []) as string[]).slice(0, 20);
-  const saved = await me.db.rpc("seed_set_pictures", { product, pictures, logo });
-  return !saved.error;
 }
 
 /** One published product's brand logo, from a page the admin names. */
@@ -161,37 +99,8 @@ export async function fetchLogo(_: CurationState, form: FormData): Promise<Curat
   if (!isId(product)) return { error: "That product is no longer there." };
   if (!/^https?:\/\/\S+$/.test(url)) return { error: "Paste the address of the brand's own site." };
   if (!(await logoFromPage(me, product, url))) return { error: "No logo could be found on that page. Try the brand's home page." };
-  updateTag(PUBLIC_DATA);
-  revalidatePath("/admin/curation/published");
+  refresh();
   return { done: "Logo saved." };
-}
-
-/** Marketplaces: their pages show the shop's logo, never the brand's. */
-const MARKETPLACE = /(^|\.)(amazon\.[a-z.]+|a\.co|amzn\.to|ebay\.[a-z.]+|etsy\.com|aliexpress\.com|tokopedia\.com|shopee\.[a-z.]+|lazada\.[a-z.]+|walmart\.com|target\.com|bestbuy\.com)$/i;
-
-/**
- * Every published product without a logo, at once, from its own page where
- * that page is the brand's (not a marketplace's). Books are left out: their
- * "brand" is the author. The rest need the brand's site named one by one.
- */
-export async function fillLogos(): Promise<CurationState> {
-  const me = await requireCreator();
-  const { data, error } = await me.db.rpc("seed_published");
-  if (error) return { error: "We couldn't read the published products. Try again." };
-  const ids = ((data ?? []) as { product_id: string; list_name: string }[]).filter((r) => !/^books?$/i.test(r.list_name.trim())).map((r) => r.product_id);
-  if (!ids.length) return { done: "Nothing to fill." };
-  const { data: rows } = await me.db.from("products").select("id, source_url, brand_logo_url").in("id", ids);
-  const missing = ((rows ?? []) as { id: string; source_url: string | null; brand_logo_url: string | null }[]).filter((r) => !r.brand_logo_url);
-  const own = missing.filter((r) => {
-    try { return r.source_url && !MARKETPLACE.test(new URL(r.source_url).hostname); } catch { return false; }
-  });
-  let filled = 0;
-  for (const r of own) if (await logoFromPage(me, r.id, r.source_url!)) filled += 1;
-  if (filled) updateTag(PUBLIC_DATA);
-  revalidatePath("/admin/curation/published");
-  const left = missing.length - filled;
-  const many = (n: number) => `${n} ${n === 1 ? "logo" : "logos"}`;
-  return { done: `${filled ? `Filled ${many(filled)}.` : "No logo found on the shops' own pages."}${left ? ` ${left} still need the brand's site, below each product.` : ""}` };
 }
 
 /** The database's refusals, in the screen's words. */
@@ -212,8 +121,7 @@ export async function saveReview(_: CurationState, form: FormData): Promise<Cura
   if (review.length > MAX_REVIEW) return { error: `Trim the review to ${MAX_REVIEW} characters.` };
   const { error } = await me.db.rpc("seed_set_review", { product, review });
   if (error) return { error: explain(error.message) };
-  updateTag(PUBLIC_DATA);
-  revalidatePath("/admin/curation/published");
+  refresh();
   return { done: "Saved." };
 }
 
@@ -259,18 +167,57 @@ export async function importIssues(profile: string, issues: IssueUpload[]): Prom
 /** After an upload: published reviews may have changed, so the public pages and the curation screens read afresh. */
 export async function finishImport(): Promise<void> {
   await requireCreator();
-  updateTag(PUBLIC_DATA);
-  revalidatePath("/admin/curation");
-  revalidatePath("/admin/curation/published");
-  revalidatePath("/admin/curation/sources");
+  refresh();
 }
 
-export async function rejectCandidate(_: CurationState, form: FormData): Promise<CurationState> {
+/** Drop a candidate. It can be taken back with restoreCandidate. */
+export async function rejectCandidate(candidate: string): Promise<CurationState> {
   const me = await requireCreator();
-  const candidate = form.get("candidate");
   if (!isId(candidate)) return { error: "That candidate is no longer in the queue." };
   const { error } = await me.db.rpc("seed_reject", { candidate, note: null });
   if (error) return { error: error.message };
-  revalidatePath("/admin/curation");
+  revalidatePath("/admin/curation", "layout");
   return { done: "Rejected." };
+}
+
+/** Undo a rejection: it waits again. */
+export async function restoreCandidate(candidate: string): Promise<CurationState> {
+  const me = await requireCreator();
+  if (!isId(candidate)) return { error: "That candidate is no longer there." };
+  const { error } = await me.db.rpc("seed_restore", { candidate });
+  if (error) return { error: "We couldn't undo it. Try again." };
+  revalidatePath("/admin/curation", "layout");
+  return { done: "Waiting again." };
+}
+
+/** A published product into another of its creator's lists, at the end of it. Its old address leads to the new one. */
+export async function moveProduct(product: string, list: string): Promise<CurationState> {
+  const me = await requireCreator();
+  if (!isId(product) || !isId(list)) return { error: "Choose a list first." };
+  const { error } = await me.db.rpc("seed_move", { product, target_list: list });
+  if (error) return { error: "We couldn't move it. Try again." };
+  refresh();
+  return { done: "Moved." };
+}
+
+/** A published product off its page and back to Waiting, with its stored pictures removed (approving it again fetches them afresh). */
+export async function takeBack(product: string): Promise<CurationState> {
+  const me = await requireCreator();
+  if (!isId(product)) return { error: "That product is no longer there." };
+  const { data, error } = await me.db.rpc("seed_take_back", { product });
+  if (error) return { error: "We couldn't take it back. Try again." };
+  // Files are stored once per product, in the folder of the admin who fetched them; another admin's cannot be removed here.
+  const paths = ownImagePaths((data ?? []) as string[], ownFolder(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", me.uid), me.uid);
+  if (paths.length) await me.db.storage.from("images").remove(paths).catch(() => undefined);
+  refresh();
+  return { done: "Back in Waiting." };
+}
+
+/** Show a curated page to everyone, or hide it again. */
+export async function setPagePublic(username: string, shown: boolean): Promise<CurationState> {
+  const me = await requireCreator();
+  const { error } = await me.db.rpc("seed_set_public", { who: String(username), shown: shown === true });
+  if (error) return { error: "We couldn't change it. Try again." };
+  refresh();
+  return { done: shown ? "Shown." : "Hidden." };
 }

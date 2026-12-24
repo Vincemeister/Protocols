@@ -1,0 +1,61 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { storeImageFromUrl } from "@/lib/creator/images";
+import { scrapeProduct } from "@/lib/scrape";
+
+// A curated product's pictures and brand logo, read from a page the way a
+// creator's pasted link is and copied into storage. Used one product at a
+// time: by /api/curation/pictures for a run of many, and by the actions
+// behind the Published tab's own forms. The database refuses anyone but an
+// admin, and any product of a claimed profile (seed_set_pictures).
+
+/** How many of a product page's pictures an approved product starts with: a store's gallery, not just its first shot. */
+export const PICTURES = 10;
+
+/** Who is asking: their database session, and the storage folder the files go into. */
+export interface Fetcher { db: SupabaseClient; uid: string }
+
+/** A product as it is now, on a hidden profile too (row-level security would hide it from a plain read). */
+export async function readProduct(db: SupabaseClient, product: string) {
+  const { data } = await db.rpc("seed_product", { product });
+  const row = ((data ?? []) as { source_url: string | null; image_urls: string[]; brand_logo_url: string | null }[])[0];
+  return row ? { url: row.source_url ?? undefined, images: row.image_urls.slice(0, 20), logo: row.brand_logo_url ?? undefined } : null;
+}
+
+/**
+ * Copy a page's first pictures, and the brand's logo when asked (another
+ * site's logo is not the product's brand), and give them to the product.
+ * Answers how many pictures it now has from that page: 0 when the page could
+ * not be read or gives no more than `moreThan`; the product is then left as it was.
+ */
+export async function picturesFromPage(me: Fetcher, product: string, url: string, { logo = true, moreThan = 0 } = {}): Promise<number> {
+  if (!/^https?:\/\//.test(url)) return 0;
+  const found = await scrapeProduct(url).catch(() => null);
+  if (!found?.ok || Math.min(found.product.images.length, PICTURES) <= moreThan) return 0;
+  const [stored, mark] = await Promise.all([
+    Promise.all(found.product.images.slice(0, PICTURES).map((image) => storeImageFromUrl(me.db, me.uid, image))),
+    logo && found.product.logo ? storeImageFromUrl(me.db, me.uid, found.product.logo) : null,
+  ]);
+  const kept = stored.filter((address): address is string => Boolean(address));
+  if (!kept.length || kept.length <= moreThan) return 0;
+  const saved = await me.db.rpc("seed_set_pictures", { product, pictures: kept, logo: mark });
+  return saved.error ? 0 : kept.length;
+}
+
+/**
+ * Store the brand's logo found on a page (its own site, or the product's page
+ * when that is the brand's shop) and give it to a published product, keeping
+ * its pictures. Answers whether a logo was stored.
+ */
+export async function logoFromPage(me: Fetcher, product: string, url: string): Promise<boolean> {
+  if (!/^https?:\/\/\S+$/.test(url)) return false;
+  const found = await scrapeProduct(url).catch(() => null);
+  if (!found?.ok || !found.product.logo) return false;
+  const logo = await storeImageFromUrl(me.db, me.uid, found.product.logo);
+  if (!logo) return false;
+  // seed_set_pictures sets pictures and logo together: send the pictures it has now, unchanged.
+  const now = await readProduct(me.db, product);
+  if (!now) return false;
+  const saved = await me.db.rpc("seed_set_pictures", { product, pictures: now.images, logo });
+  return !saved.error;
+}

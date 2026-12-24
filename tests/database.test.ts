@@ -568,3 +568,87 @@ test("a product recommended in two issues is one product that cites both; a spon
   const sponsor = (await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [await add(y2020, "One of the best books about writing.", { speaker: "sponsor_read" }), books]))!.id;
   assert.notEqual(sponsor, product);
 });
+
+test("the queue at scale: one creator at a time, many approved in one call, and every step can be taken back", async () => {
+  const user = (await one<{ id: string }>(`insert into auth.users (email) values ('curator@example.com') returning id`))!.id;
+  const curator = (await one<{ id: string }>(`insert into profiles (username, display_name, auth_user_id) values ('curator', 'Curator', $1) returning id`, [user]))!.id;
+  await db.query(`insert into private.admins (profile_id) values ($1)`, [curator]);
+  const nobody = (await one<{ id: string }>(`insert into auth.users (email) values ('nobody@example.com') returning id`))!.id;
+
+  // A creator whose page is still hidden, with two lists and two episodes.
+  const rosa = (await one<{ id: string }>(`insert into profiles (username, display_name, curation_status, curated_note, is_public) values ('rosa.reads', 'Rosa', 'curated', 'Curated by Favolist', false) returning id`))!.id;
+  const list = async (name: string, slug: string, position: number) => (await one<{ id: string }>(`insert into lists (owner_id, name, slug, position) values ($1, $2, $3, $4) returning id`, [rosa, name, slug, position]))!.id;
+  const tools = await list("Tools", "tools", 0), novels = await list("Novels", "novels", 1);
+  const episode = async (id: string, at: string, text: string) => (await one<{ id: string }>(`insert into sources (profile_id, kind, title, published_at, external_id, raw_text) values ($1, 'podcast', 'Rosa Reads', $2, $3, $4) returning id`, [rosa, at, id, text]))!.id;
+  const recent = await episode("e1", new Date(Date.now() - 86_400_000).toISOString(), "I love this knife. I love this novel. I love this lamp.");
+  const old = await episode("e2", "2023-01-05T00:00:00Z", "I still love this knife. I love this pan, use code ROSA.");
+  const add = async (source: string, name: string, quote: string, extra: Record<string, unknown> = {}) =>
+    (await candidate(quote, { profile_id: rosa, source_id: source, product_name: name, brand: "Maker", item_kind: "physical", category: "Tools", ...extra })).rows[0].id;
+  const knife = await add(recent, "Knife", "I love this knife."), knifeAgain = await add(old, "Knife", "I still love this knife.");
+  const novel = await add(recent, "Novel", "I love this novel.", { category: "Novels", tie: "Their sister wrote it." });
+  const lamp = await add(recent, "Lamp", "I love this lamp.", { doubt: "The model is our guess." });
+  const pan = await add(old, "Pan", "I love this pan", { speaker: "sponsor_read", code: "ROSA", code_terms: "10% off" });
+  await add(recent, "Guest's pick", "I love this lamp.", { speaker: "guest" });
+
+  await as(nobody, async () => {
+    for (const read of [`seed_overview()`, `seed_waiting('rosa.reads')`, `seed_published_of('rosa.reads')`]) assert.equal((await db.query(`select * from ${read}`)).rows.length, 0);
+    await fails(`select * from seed_approve_many('[]')`, [], /not allowed/);
+    await fails(`select seed_restore($1)`, [knife], /not allowed/);
+    await fails(`select seed_move($1, $2)`, [knife, novels], /not allowed/);
+    await fails(`select seed_take_back($1)`, [knife], /not allowed/);
+    await fails(`select seed_set_public('rosa.reads', true)`, [], /not allowed/);
+  });
+  await as(null, () => fails(`select * from seed_overview()`, [], /permission denied/));
+
+  await as(user, async () => {
+    const overview = () => one(`select waiting, products, sponsors, ties, to_check, published, without_pictures, is_public from seed_overview() where username = 'rosa.reads'`);
+    assert.deepEqual(await overview(), { waiting: 5, products: 4, sponsors: 1, ties: 1, to_check: 1, published: 0, without_pictures: 0, is_public: false });
+    const waiting = (await db.query<{ product_name: string; doubt: string | null; tie: string | null }>(`select product_name, doubt, tie from seed_waiting('Rosa.Reads')`)).rows;
+    assert.deepEqual(waiting.map((w) => w.product_name), ["Knife", "Knife", "Lamp", "Pan", "Novel"]);
+    assert.equal(waiting[2].doubt, "The model is our guess.");
+    assert.equal(waiting[4].tie, "Their sister wrote it.");
+
+    // Rejected, then not.
+    await db.query(`select seed_reject($1)`, [lamp]);
+    await db.query(`select seed_restore($1)`, [lamp]);
+    await fails(`select seed_restore($1)`, [lamp], /no rejected candidate/);
+
+    // Five in one call: the lamp's review is not Rosa's words, and that stops only the lamp.
+    const answers = (await db.query<{ candidate: string; product: string | null; problem: string | null }>(`select * from seed_approve_many($1)`, [JSON.stringify([
+      { candidate: knife, list: tools }, { candidate: lamp, list: tools, review: "The best lamp there is." }, { candidate: knifeAgain, list: tools }, { candidate: novel, list: novels, review: null }, { candidate: pan, list: tools },
+    ])])).rows;
+    const of = (id: string) => answers.find((a) => a.candidate === id)!;
+    assert.equal(answers.length, 5);
+    assert.match(of(lamp).problem!, /word for word/);
+    assert.equal(of(lamp).product, null);
+    assert.ok(of(knife).product);
+    assert.equal(of(knifeAgain).product, of(knife).product); // one product, two episodes
+    assert.deepEqual(await overview(), { waiting: 1, products: 1, sponsors: 0, ties: 0, to_check: 1, published: 3, without_pictures: 3, is_public: false });
+
+    // On a hidden page an admin still sees what is published, and its pictures.
+    const product = of(knife).product!;
+    const shared = "https://x/images/u/shared.jpg", own = "https://x/images/u/own.jpg";
+    await db.query(`select seed_set_pictures($1, $2)`, [product, [own, shared]]);
+    await db.query(`select seed_set_pictures($1, $2)`, [of(novel).product, [shared]]);
+    assert.deepEqual((await one<{ image_urls: string[] }>(`select image_urls from seed_product($1)`, [product]))?.image_urls, [own, shared]);
+    assert.equal((await db.query(`select 1 from products where id = $1`, [product])).rows.length, 0);
+
+    // Moved: the end of the other list, the same last part of its address.
+    await db.query(`select seed_move($1, $2)`, [product, novels]);
+    assert.deepEqual((await db.query<{ product_name: string }>(`select product_name from seed_published_of('rosa.reads') where list_name = 'Novels'`)).rows.map((r) => r.product_name), ["Knife", "Novel"]);
+    await fails(`select seed_move($1, $2)`, [product, books], /not one of this profile/);
+
+    // Taken back: both mentions wait again; a picture another product shows is not offered for removal.
+    assert.deepEqual((await one<{ files: string[] }>(`select seed_take_back($1) as files`, [product]))?.files, [own]);
+    await fails(`select seed_take_back($1)`, [product], /may change/);
+    assert.equal((await db.query(`select 1 from seed_waiting('rosa.reads') where product_name = 'Knife'`)).rows.length, 2);
+
+    await db.query(`select seed_set_public('rosa.reads', true)`);
+    assert.equal((await overview() as { is_public: boolean }).is_public, true);
+    await fails(`select seed_set_public('curator', false)`, [], /pipeline publishes/);
+  });
+  // The pan's offer is from 2023, so it was old the moment it was approved.
+  assert.equal((await one<{ status: string }>(`select rc.status::text as status from referral_codes rc join candidates c on c.matched_product_id = rc.product_id where c.id = $1`, [pan]))?.status, "expired");
+  // The moved product keeps the last part of its address.
+  assert.equal((await one<{ slug: string }>(`select p.slug from products p join candidates c on c.matched_product_id = p.id where c.id = $1`, [novel]))?.slug, "novel");
+});
