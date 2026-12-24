@@ -34,13 +34,18 @@ insert into public.products (id, list_id, owner_id, slug, name, brand, image_url
   ('86badf18-ff3b-55b5-ad3f-b7bc101872a2', '828e5706-c8bc-5594-a966-bface81d1686', '35df0732-07a1-5c54-acdf-ddde494f280e', 'hand-grinder', 'Hand grinder', 'Kopi & Co', null, null, null, 0, '2026-09-10T03:00:00+00:00'),
   ('03d769b9-8c89-5438-a54a-5837348bc5da', '87281383-040c-5b1e-a422-a4f9b15f6df0', '3d77bff1-6a15-55f5-a597-4dcb14aec420', 'trail-vest-5l', 'Trail vest 5L', 'Ridgeline', null, null, null, 0, '2026-08-18T03:00:00+00:00'),
   ('d983f032-7601-545c-a709-869eb96f07de', '87281383-040c-5b1e-a422-a4f9b15f6df0', '3d77bff1-6a15-55f5-a597-4dcb14aec420', 'soft-flask-500ml', 'Soft flask 500ml', 'Ridgeline', null, null, null, 1, '2026-08-18T03:00:00+00:00'),
-  ('4b88cd29-548c-541e-a515-7282be8df7f8', '87281383-040c-5b1e-a422-a4f9b15f6df0', '3d77bff1-6a15-55f5-a597-4dcb14aec420', 'headlamp-400', 'Headlamp 400', 'Nightjar', null, null, null, 2, '2026-10-05T03:00:00+00:00'),
+  ('cae1ef75-4524-5d17-ae41-6fe09a085aca', '87281383-040c-5b1e-a422-a4f9b15f6df0', '3d77bff1-6a15-55f5-a597-4dcb14aec420', 'dry-bag-10l', 'Dry bag 10L', 'Tidewater', null, null, null, 2, '2026-10-12T03:00:00+00:00'),
+  ('4b88cd29-548c-541e-a515-7282be8df7f8', '87281383-040c-5b1e-a422-a4f9b15f6df0', '3d77bff1-6a15-55f5-a597-4dcb14aec420', 'headlamp-400', 'Headlamp 400', 'Nightjar', null, null, null, 3, '2026-10-05T03:00:00+00:00'),
   ('8b6ffa42-83ed-533a-a661-c7848450eca3', '123e753a-0d5c-5190-a469-d3553f47ff26', '3d77bff1-6a15-55f5-a597-4dcb14aec420', 'trimming-tool-set', 'Trimming tool set', 'Clayworks', null, null, null, 0, '2026-09-08T03:00:00+00:00'),
-  ('b5a4b688-52fe-5240-a97f-8aeb0b69c3ab', '123e753a-0d5c-5190-a469-d3553f47ff26', '3d77bff1-6a15-55f5-a597-4dcb14aec420', 'split-leg-apron', 'Split-leg apron', 'Clayworks', null, null, null, 1, '2026-09-08T03:00:00+00:00'),
+  ('51537c0e-47a8-5315-a3c1-5d8ecd0f316e', '123e753a-0d5c-5190-a469-d3553f47ff26', '3d77bff1-6a15-55f5-a597-4dcb14aec420', 'hand-grinder', 'Hand grinder', 'Kopi & Co', null, null, null, 1, '2026-10-09T03:00:00+00:00'),
+  ('b5a4b688-52fe-5240-a97f-8aeb0b69c3ab', '123e753a-0d5c-5190-a469-d3553f47ff26', '3d77bff1-6a15-55f5-a597-4dcb14aec420', 'split-leg-apron', 'Split-leg apron', 'Clayworks', null, null, null, 2, '2026-09-08T03:00:00+00:00'),
   ('d1e54113-f57f-5668-a9e8-121fb4ed620d', 'edf4689d-a38b-5103-aebd-8d4ca5e296e6', '175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'rain-poncho', 'Rain poncho', 'Monsun', null, null, null, 0, '2026-08-25T03:00:00+00:00'),
   ('5e00bd05-574e-5c18-ac3a-da5623ab7ee8', 'edf4689d-a38b-5103-aebd-8d4ca5e296e6', '175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'phone-mount', 'Phone mount', 'Gripline', null, null, null, 1, '2026-08-25T03:00:00+00:00'),
-  ('5b27facc-02e3-5936-a3f9-dc32f08afae0', 'edf4689d-a38b-5103-aebd-8d4ca5e296e6', '175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'tyre-repair-kit', 'Tyre repair kit', 'Gripline', null, null, null, 2, '2026-09-30T03:00:00+00:00'),
-  ('ae0b3861-f8cf-587b-ad22-8a4cdd61cf79', '326e0162-69b5-56bb-a975-3f51071d6a56', '175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'insulated-bottle-600ml', 'Insulated bottle 600ml', 'Kaldu', null, null, null, 0, '2026-09-16T03:00:00+00:00')
+  ('d182a6ed-2f83-53fa-a20a-52b0ab1e0e50', 'edf4689d-a38b-5103-aebd-8d4ca5e296e6', '175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'dry-bag-10l', 'Dry bag 10L', 'Tidewater', null, null, null, 2, '2026-10-20T03:00:00+00:00'),
+  ('abca56e2-7af7-53ad-a871-1a5815f07f52', 'edf4689d-a38b-5103-aebd-8d4ca5e296e6', '175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'headlamp-400', 'Headlamp 400', 'Nightjar', null, null, null, 3, '2026-10-21T03:00:00+00:00'),
+  ('5b27facc-02e3-5936-a3f9-dc32f08afae0', 'edf4689d-a38b-5103-aebd-8d4ca5e296e6', '175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'tyre-repair-kit', 'Tyre repair kit', 'Gripline', null, null, null, 4, '2026-09-30T03:00:00+00:00'),
+  ('3fb1d7fb-5026-545e-ac08-e1f6f78b5c82', '326e0162-69b5-56bb-a975-3f51071d6a56', '175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'hand-grinder', 'Hand grinder', 'Kopi & Co', null, null, null, 0, '2026-09-18T03:00:00+00:00'),
+  ('ae0b3861-f8cf-587b-ad22-8a4cdd61cf79', '326e0162-69b5-56bb-a975-3f51071d6a56', '175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'insulated-bottle-600ml', 'Insulated bottle 600ml', 'Kaldu', null, null, null, 1, '2026-09-16T03:00:00+00:00')
 on conflict (id) do update set list_id = excluded.list_id, owner_id = excluded.owner_id, slug = excluded.slug, name = excluded.name, brand = excluded.brand, image_url = excluded.image_url, source_url = excluded.source_url, source_domain = excluded.source_domain, position = excluded.position, created_at = excluded.created_at;
 
 insert into public.reviews (product_id, body_text, tidied, published_at, updated_at) values
@@ -54,12 +59,17 @@ insert into public.reviews (product_id, body_text, tidied, published_at, updated
   ('86badf18-ff3b-55b5-ad3f-b7bc101872a2', 'Forty seconds of grinding and the kitchen smells right. I bought it for travel and it never left the house.', false, '2026-09-10T03:00:00+00:00', '2026-09-10T03:00:00+00:00'),
   ('03d769b9-8c89-5438-a54a-5837348bc5da', 'It doesn''t bounce, even full. I''ve washed it more times than I can count and the mesh hasn''t stretched.', false, '2026-08-18T03:00:00+00:00', '2026-08-18T03:00:00+00:00'),
   ('d983f032-7601-545c-a709-869eb96f07de', 'Shrinks as you drink, so nothing sloshes. Buy two; you will lose a cap.', false, '2026-08-18T03:00:00+00:00', '2026-08-18T03:00:00+00:00'),
+  ('cae1ef75-4524-5d17-ae41-6fe09a085aca', 'Two river crossings on the long loop, and my spare layer has stayed dry through both. I cut the shoulder strap off; you won''t need it under a vest.', false, '2026-10-12T03:00:00+00:00', '2026-10-12T03:00:00+00:00'),
   ('4b88cd29-548c-541e-a515-7282be8df7f8', 'For the 5am starts. Bright enough to see roots, light enough that I forget I''m wearing it by the second kilometre.', false, '2026-10-05T03:00:00+00:00', '2026-10-05T03:00:00+00:00'),
   ('8b6ffa42-83ed-533a-a661-c7848450eca3', 'Three loops, and I use one of them for nearly everything. They hold an edge far longer than the set I learned on.', false, '2026-09-08T03:00:00+00:00', '2026-09-08T03:00:00+00:00'),
+  ('51537c0e-47a8-5315-a3c1-5d8ecd0f316e', 'Lives next to the kettle in the studio. Quiet enough that I grind while someone is talking to me, and the handle still turns as smoothly as it did in spring.', false, '2026-10-09T03:00:00+00:00', '2026-10-09T03:00:00+00:00'),
   ('b5a4b688-52fe-5240-a97f-8aeb0b69c3ab', 'Covers both knees at the wheel. It took me two years of ruined trousers to buy one.', false, '2026-09-08T03:00:00+00:00', '2026-09-08T03:00:00+00:00'),
   ('d1e54113-f57f-5668-a9e8-121fb4ed620d', 'Long enough to cover my knees while riding, and the hood fits under a helmet. It lives under the seat from November to March.', false, '2026-08-25T03:00:00+00:00', '2026-08-25T03:00:00+00:00'),
   ('5e00bd05-574e-5c18-ac3a-da5623ab7ee8', 'Hasn''t dropped the phone once, including on the road to Kintamani, which drops everything.', false, '2026-08-25T03:00:00+00:00', '2026-08-25T03:00:00+00:00'),
+  ('d182a6ed-2f83-53fa-a20a-52b0ab1e0e50', 'Tools go in the bottom, rain poncho on top. Three wet seasons and the seams are still good.', false, '2026-10-20T03:00:00+00:00', '2026-10-20T03:00:00+00:00'),
+  ('abca56e2-7af7-53ad-a871-1a5815f07f52', 'Nightjar sent me this one. It has a red mode, which is what I use for repairs so I can still see the road afterwards.', false, '2026-10-21T03:00:00+00:00', '2026-10-21T03:00:00+00:00'),
   ('5b27facc-02e3-5936-a3f9-dc32f08afae0', 'Used it four times this year. Ten minutes by the roadside and I''m moving again, without pushing the bike to a workshop.', false, '2026-09-30T03:00:00+00:00', '2026-09-30T03:00:00+00:00'),
+  ('3fb1d7fb-5026-545e-ac08-e1f6f78b5c82', 'Grinds enough for two cups in under a minute. I''ve dropped it on the road twice and it only has the scratches to show for it.', false, '2026-09-18T03:00:00+00:00', '2026-09-18T03:00:00+00:00'),
   ('ae0b3861-f8cf-587b-ad22-8a4cdd61cf79', 'Coffee from home is still hot at the top of the pass. It fits the hook under the handlebars, which is the only reason I chose this size.', false, '2026-09-16T03:00:00+00:00', '2026-09-16T03:00:00+00:00')
 on conflict (product_id) do update set body_text = excluded.body_text, tidied = excluded.tidied, published_at = excluded.published_at, updated_at = excluded.updated_at;
 
@@ -81,7 +91,7 @@ on conflict do nothing;
 insert into public.likes (user_id, product_id) values
   ('3d77bff1-6a15-55f5-a597-4dcb14aec420', '0d1aed05-cbae-5284-a116-a55334331097'),
   ('175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', '0d1aed05-cbae-5284-a116-a55334331097'),
-  ('175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', '70c1569d-e378-5ae9-ae7d-cddf361a101a'),
+  ('175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'd182a6ed-2f83-53fa-a20a-52b0ab1e0e50'),
   ('35df0732-07a1-5c54-acdf-ddde494f280e', '03d769b9-8c89-5438-a54a-5837348bc5da'),
   ('35df0732-07a1-5c54-acdf-ddde494f280e', 'd1e54113-f57f-5668-a9e8-121fb4ed620d'),
   ('3d77bff1-6a15-55f5-a597-4dcb14aec420', 'd1e54113-f57f-5668-a9e8-121fb4ed620d')

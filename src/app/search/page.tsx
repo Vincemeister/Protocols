@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { MostRecommendedStrip, SectionHead } from "@/components/discover/MostRecommended";
 import { AppFrame } from "@/components/frame/AppFrame";
 import { ForViewer } from "@/components/frame/ForViewer";
 import { People } from "@/components/me/People";
@@ -7,7 +8,8 @@ import { ScreenLoading } from "@/components/me/Screen";
 import { SearchBox } from "@/components/me/SearchBox";
 import { ProductFeed } from "@/components/public/ProductFeed";
 import { EmptyState, ListCard, TopBar } from "@/components/ui";
-import { getCreators, searchPublic, type PublicProfile } from "@/lib/data/public";
+import { getDirectory, getMostRecommended } from "@/lib/data/discover";
+import { searchPublic, type PublicProfile } from "@/lib/data/public";
 import { plural } from "@/lib/format";
 import "@/components/me/me.css";
 
@@ -15,8 +17,9 @@ export const metadata: Metadata = { title: "Search" };
 
 type Props = { searchParams: Promise<{ q?: string }> };
 
-// A5 Search (with A6, the creators directory, as its starting state): find a
-// creator, a list or a product by name. Open to visitors.
+// A5 Search (with A6, the creators directory, as its starting state,
+// under what is recommended most): find a creator, a list or a product by name.
+// Open to visitors.
 export default function SearchPage({ searchParams }: Props) {
   return (
     <AppFrame current="Search">
@@ -29,13 +32,13 @@ export default function SearchPage({ searchParams }: Props) {
   );
 }
 
-function Creators({ creators }: { creators: PublicProfile[] }) {
+function Creators({ creators }: { creators: (PublicProfile & { products?: number })[] }) {
   return (
     <ForViewer>
       {(viewer) => (
         <People
           self={viewer?.profile?.id}
-          people={creators.map((c) => ({ id: c.id, name: c.name, username: c.username, avatar: c.avatar, meta: plural(c.followers, "follower"), following: !!viewer?.following.has(c.id) }))}
+          people={creators.map((c) => ({ id: c.id, name: c.name, username: c.username, avatar: c.avatar, meta: c.followers || !c.products ? plural(c.followers, "follower") : plural(c.products, "product"), following: !!viewer?.following.has(c.id) }))}
         />
       )}
     </ForViewer>
@@ -47,14 +50,15 @@ async function Results({ searchParams }: Props) {
   const box = <div className="me-search"><SearchBox key={query} query={query} /></div>;
 
   if (!query) {
-    const creators = await getCreators();
+    const [creators, most] = await Promise.all([getDirectory(), getMostRecommended()]);
     return (
       <>
         {box}
         {creators.length ? (
           <>
-            <div className="me-section"><h2 className="fv-overline">Creators</h2></div>
-            <Creators creators={creators} />
+            <MostRecommendedStrip items={most} />
+            <SectionHead title="Creators" href="/creators" all="See all creators" />
+            <Creators creators={creators.slice(0, 8).map((c) => ({ ...c.profile, products: c.products }))} />
           </>
         ) : (
           <EmptyState icon="search" title="Search Favolist" message="Find a creator, a list or a product by name." />

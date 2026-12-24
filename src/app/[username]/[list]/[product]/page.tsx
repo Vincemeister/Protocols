@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
+import { AlsoRecommended } from "@/components/discover/AlsoRecommended";
 import { Gallery } from "@/components/public/Gallery";
 import { ReviewText } from "@/components/public/ReviewText";
 import { SeenCode } from "@/components/public/SeenCode";
@@ -126,6 +127,7 @@ export default async function ProductPage({ params }: { params: Params }) {
           </p>
         ) : null}
       </div>
+      <AlsoRecommended product={product} />
     </AppFrame>
   );
 }

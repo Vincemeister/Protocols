@@ -295,6 +295,19 @@
       "created_at": "2026-08-18T03:00:00+00:00"
     },
     {
+      "id": "cae1ef75-4524-5d17-ae41-6fe09a085aca",
+      "list_id": "87281383-040c-5b1e-a422-a4f9b15f6df0",
+      "owner_id": "3d77bff1-6a15-55f5-a597-4dcb14aec420",
+      "slug": "dry-bag-10l",
+      "name": "Dry bag 10L",
+      "brand": "Tidewater",
+      "image_url": null,
+      "source_url": null,
+      "source_domain": null,
+      "position": 2,
+      "created_at": "2026-10-12T03:00:00+00:00"
+    },
+    {
       "id": "4b88cd29-548c-541e-a515-7282be8df7f8",
       "list_id": "87281383-040c-5b1e-a422-a4f9b15f6df0",
       "owner_id": "3d77bff1-6a15-55f5-a597-4dcb14aec420",
@@ -304,7 +317,7 @@
       "image_url": null,
       "source_url": null,
       "source_domain": null,
-      "position": 2,
+      "position": 3,
       "created_at": "2026-10-05T03:00:00+00:00"
     },
     {
@@ -321,6 +334,19 @@
       "created_at": "2026-09-08T03:00:00+00:00"
     },
     {
+      "id": "51537c0e-47a8-5315-a3c1-5d8ecd0f316e",
+      "list_id": "123e753a-0d5c-5190-a469-d3553f47ff26",
+      "owner_id": "3d77bff1-6a15-55f5-a597-4dcb14aec420",
+      "slug": "hand-grinder",
+      "name": "Hand grinder",
+      "brand": "Kopi & Co",
+      "image_url": null,
+      "source_url": null,
+      "source_domain": null,
+      "position": 1,
+      "created_at": "2026-10-09T03:00:00+00:00"
+    },
+    {
       "id": "b5a4b688-52fe-5240-a97f-8aeb0b69c3ab",
       "list_id": "123e753a-0d5c-5190-a469-d3553f47ff26",
       "owner_id": "3d77bff1-6a15-55f5-a597-4dcb14aec420",
@@ -330,7 +356,7 @@
       "image_url": null,
       "source_url": null,
       "source_domain": null,
-      "position": 1,
+      "position": 2,
       "created_at": "2026-09-08T03:00:00+00:00"
     },
     {
@@ -360,6 +386,32 @@
       "created_at": "2026-08-25T03:00:00+00:00"
     },
     {
+      "id": "d182a6ed-2f83-53fa-a20a-52b0ab1e0e50",
+      "list_id": "edf4689d-a38b-5103-aebd-8d4ca5e296e6",
+      "owner_id": "175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe",
+      "slug": "dry-bag-10l",
+      "name": "Dry bag 10L",
+      "brand": "Tidewater",
+      "image_url": null,
+      "source_url": null,
+      "source_domain": null,
+      "position": 2,
+      "created_at": "2026-10-20T03:00:00+00:00"
+    },
+    {
+      "id": "abca56e2-7af7-53ad-a871-1a5815f07f52",
+      "list_id": "edf4689d-a38b-5103-aebd-8d4ca5e296e6",
+      "owner_id": "175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe",
+      "slug": "headlamp-400",
+      "name": "Headlamp 400",
+      "brand": "Nightjar",
+      "image_url": null,
+      "source_url": null,
+      "source_domain": null,
+      "position": 3,
+      "created_at": "2026-10-21T03:00:00+00:00"
+    },
+    {
       "id": "5b27facc-02e3-5936-a3f9-dc32f08afae0",
       "list_id": "edf4689d-a38b-5103-aebd-8d4ca5e296e6",
       "owner_id": "175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe",
@@ -369,8 +421,21 @@
       "image_url": null,
       "source_url": null,
       "source_domain": null,
-      "position": 2,
+      "position": 4,
       "created_at": "2026-09-30T03:00:00+00:00"
+    },
+    {
+      "id": "3fb1d7fb-5026-545e-ac08-e1f6f78b5c82",
+      "list_id": "326e0162-69b5-56bb-a975-3f51071d6a56",
+      "owner_id": "175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe",
+      "slug": "hand-grinder",
+      "name": "Hand grinder",
+      "brand": "Kopi & Co",
+      "image_url": null,
+      "source_url": null,
+      "source_domain": null,
+      "position": 0,
+      "created_at": "2026-09-18T03:00:00+00:00"
     },
     {
       "id": "ae0b3861-f8cf-587b-ad22-8a4cdd61cf79",
@@ -382,7 +447,7 @@
       "image_url": null,
       "source_url": null,
       "source_domain": null,
-      "position": 0,
+      "position": 1,
       "created_at": "2026-09-16T03:00:00+00:00"
     }
   ],
@@ -458,6 +523,13 @@
       "updated_at": "2026-08-18T03:00:00+00:00"
     },
     {
+      "product_id": "cae1ef75-4524-5d17-ae41-6fe09a085aca",
+      "body_text": "Two river crossings on the long loop, and my spare layer has stayed dry through both. I cut the shoulder strap off; you won't need it under a vest.",
+      "tidied": false,
+      "published_at": "2026-10-12T03:00:00+00:00",
+      "updated_at": "2026-10-12T03:00:00+00:00"
+    },
+    {
       "product_id": "4b88cd29-548c-541e-a515-7282be8df7f8",
       "body_text": "For the 5am starts. Bright enough to see roots, light enough that I forget I'm wearing it by the second kilometre.",
       "tidied": false,
@@ -470,6 +542,13 @@
       "tidied": false,
       "published_at": "2026-09-08T03:00:00+00:00",
       "updated_at": "2026-09-08T03:00:00+00:00"
+    },
+    {
+      "product_id": "51537c0e-47a8-5315-a3c1-5d8ecd0f316e",
+      "body_text": "Lives next to the kettle in the studio. Quiet enough that I grind while someone is talking to me, and the handle still turns as smoothly as it did in spring.",
+      "tidied": false,
+      "published_at": "2026-10-09T03:00:00+00:00",
+      "updated_at": "2026-10-09T03:00:00+00:00"
     },
     {
       "product_id": "b5a4b688-52fe-5240-a97f-8aeb0b69c3ab",
@@ -493,11 +572,32 @@
       "updated_at": "2026-08-25T03:00:00+00:00"
     },
     {
+      "product_id": "d182a6ed-2f83-53fa-a20a-52b0ab1e0e50",
+      "body_text": "Tools go in the bottom, rain poncho on top. Three wet seasons and the seams are still good.",
+      "tidied": false,
+      "published_at": "2026-10-20T03:00:00+00:00",
+      "updated_at": "2026-10-20T03:00:00+00:00"
+    },
+    {
+      "product_id": "abca56e2-7af7-53ad-a871-1a5815f07f52",
+      "body_text": "Nightjar sent me this one. It has a red mode, which is what I use for repairs so I can still see the road afterwards.",
+      "tidied": false,
+      "published_at": "2026-10-21T03:00:00+00:00",
+      "updated_at": "2026-10-21T03:00:00+00:00"
+    },
+    {
       "product_id": "5b27facc-02e3-5936-a3f9-dc32f08afae0",
       "body_text": "Used it four times this year. Ten minutes by the roadside and I'm moving again, without pushing the bike to a workshop.",
       "tidied": false,
       "published_at": "2026-09-30T03:00:00+00:00",
       "updated_at": "2026-09-30T03:00:00+00:00"
+    },
+    {
+      "product_id": "3fb1d7fb-5026-545e-ac08-e1f6f78b5c82",
+      "body_text": "Grinds enough for two cups in under a minute. I've dropped it on the road twice and it only has the scratches to show for it.",
+      "tidied": false,
+      "published_at": "2026-09-18T03:00:00+00:00",
+      "updated_at": "2026-09-18T03:00:00+00:00"
     },
     {
       "product_id": "ae0b3861-f8cf-587b-ad22-8a4cdd61cf79",
@@ -560,16 +660,133 @@
       "likes": 2
     },
     {
-      "product_id": "70c1569d-e378-5ae9-ae7d-cddf361a101a",
-      "likes": 1
-    },
-    {
       "product_id": "03d769b9-8c89-5438-a54a-5837348bc5da",
       "likes": 1
     },
     {
       "product_id": "d1e54113-f57f-5668-a9e8-121fb4ed620d",
       "likes": 2
+    },
+    {
+      "product_id": "d182a6ed-2f83-53fa-a20a-52b0ab1e0e50",
+      "likes": 1
     }
-  ]
+  ],
+  "item_links": {
+    "products": [
+      {
+        "id": "0d1aed05-cbae-5284-a116-a55334331097",
+        "item": "494e03eb-5859-5f9a-a053-18db8edc5ce0",
+        "book": false
+      },
+      {
+        "id": "16b450ba-7ddf-5115-ab37-e54d87235bb4",
+        "item": "783a5bdc-9e28-55f8-a6ad-bef6ec4854d9",
+        "book": false
+      },
+      {
+        "id": "e2a3d98b-5847-589a-add1-a151cb7df8c2",
+        "item": "1c46ac72-4021-51cf-a681-93819c268f39",
+        "book": false
+      },
+      {
+        "id": "bb9a46fe-0d8c-519f-afec-d22055806526",
+        "item": "6058311e-ad01-5f3b-ae75-0de8e8849d3a",
+        "book": false
+      },
+      {
+        "id": "ad40b05d-0794-579b-a48c-2bc4fc091af6",
+        "item": "6bb66704-baed-5171-a355-212a74dcd835",
+        "book": false
+      },
+      {
+        "id": "70c1569d-e378-5ae9-ae7d-cddf361a101a",
+        "item": "fcc83afe-8233-515a-a14e-de0c683a3cb6",
+        "book": false
+      },
+      {
+        "id": "22c92968-e99b-5fd0-a2e6-19efd0e617b3",
+        "item": "8d37f0ab-5018-5e12-a2c5-4496f34a9408",
+        "book": false
+      },
+      {
+        "id": "86badf18-ff3b-55b5-ad3f-b7bc101872a2",
+        "item": "9aeedb23-d39b-5fd5-a843-2e66b3617f62",
+        "book": false
+      },
+      {
+        "id": "03d769b9-8c89-5438-a54a-5837348bc5da",
+        "item": "08c1f8ba-16f7-5d7c-a948-a148eb873d38",
+        "book": false
+      },
+      {
+        "id": "d983f032-7601-545c-a709-869eb96f07de",
+        "item": "76743db8-0616-5eb5-a385-f4be11a0b144",
+        "book": false
+      },
+      {
+        "id": "cae1ef75-4524-5d17-ae41-6fe09a085aca",
+        "item": "fcc83afe-8233-515a-a14e-de0c683a3cb6",
+        "book": false
+      },
+      {
+        "id": "4b88cd29-548c-541e-a515-7282be8df7f8",
+        "item": "f19339a0-46eb-5f82-a2a7-18838dacea83",
+        "book": false
+      },
+      {
+        "id": "8b6ffa42-83ed-533a-a661-c7848450eca3",
+        "item": "2f46ee08-6991-5389-acd8-da276377860d",
+        "book": false
+      },
+      {
+        "id": "51537c0e-47a8-5315-a3c1-5d8ecd0f316e",
+        "item": "9aeedb23-d39b-5fd5-a843-2e66b3617f62",
+        "book": false
+      },
+      {
+        "id": "b5a4b688-52fe-5240-a97f-8aeb0b69c3ab",
+        "item": "59f09ccd-9422-5c99-ace2-678f36466b87",
+        "book": false
+      },
+      {
+        "id": "d1e54113-f57f-5668-a9e8-121fb4ed620d",
+        "item": "12f2117e-3b26-52b5-a2be-665406742374",
+        "book": false
+      },
+      {
+        "id": "5e00bd05-574e-5c18-ac3a-da5623ab7ee8",
+        "item": "5a6039da-23af-595a-a5cd-576a3309b38b",
+        "book": false
+      },
+      {
+        "id": "d182a6ed-2f83-53fa-a20a-52b0ab1e0e50",
+        "item": "fcc83afe-8233-515a-a14e-de0c683a3cb6",
+        "book": false
+      },
+      {
+        "id": "abca56e2-7af7-53ad-a871-1a5815f07f52",
+        "item": "f19339a0-46eb-5f82-a2a7-18838dacea83",
+        "book": false
+      },
+      {
+        "id": "5b27facc-02e3-5936-a3f9-dc32f08afae0",
+        "item": "0a4ca8c3-a880-57f2-adee-0c4f5e67881d",
+        "book": false
+      },
+      {
+        "id": "3fb1d7fb-5026-545e-ac08-e1f6f78b5c82",
+        "item": "9aeedb23-d39b-5fd5-a843-2e66b3617f62",
+        "book": false
+      },
+      {
+        "id": "ae0b3861-f8cf-587b-ad22-8a4cdd61cf79",
+        "item": "6a184a29-d11f-5eda-ab93-50fc5b3fdc73",
+        "book": false
+      }
+    ],
+    "sponsored": [
+      "abca56e2-7af7-53ad-a871-1a5815f07f52"
+    ]
+  }
 }

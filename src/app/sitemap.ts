@@ -3,7 +3,7 @@ import { getPublicPages } from "@/lib/data/sitemap";
 import { absolute } from "@/lib/share/site";
 
 /** Pages that are always there. Add a new public page here. */
-const FIXED = ["/", "/search"];
+const FIXED = ["/", "/search", "/creators", "/most-recommended"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [

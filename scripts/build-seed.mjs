@@ -20,7 +20,7 @@ const id = (key) => {
 const slug = (name) => name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const at = (day) => `${day}T03:00:00+00:00`;
 
-const data = { profiles: [], lists: [], products: [], reviews: [], referral_codes: [], follow_counts: [], like_counts: [] };
+const data = { profiles: [], lists: [], products: [], reviews: [], referral_codes: [], follow_counts: [], like_counts: [], item_links: { products: [], sponsored: [] } };
 const followRows = [];
 const likeRows = [];
 const productIdBySlug = {};
@@ -46,6 +46,9 @@ for (const p of profiles) {
         image_url: null, source_url: pr.url ?? null, source_domain: pr.url ? new URL(pr.url).hostname.replace(/^www\./, "") : null,
         position: pi, created_at: at(pr.added),
       });
+      // The database links the same product across creators by itself (20261224220000_shared_items.sql); here brand and name are written alike.
+      if (pr.brand) data.item_links.products.push({ id: productId, item: id(`item:${slug(pr.brand)}/${slug(pr.name)}`), book: false });
+      if (pr.sponsored) data.item_links.sponsored.push(productId);
       data.reviews.push({ product_id: productId, body_text: pr.review, tidied: false, published_at: at(pr.added), updated_at: at(pr.added) });
       if (pr.code) data.referral_codes.push({ product_id: productId, code: pr.code.code, link: null, benefit_text: pr.code.benefit, status: "active" });
     });
