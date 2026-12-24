@@ -10,7 +10,13 @@ import { ForViewer } from "@/components/frame/ForViewer";
 import { FollowSmall, IconToggle, SaveButton, ShareIcon } from "@/components/social/controls";
 import { Avatar, BrandChip, Button, Icon, TopBar } from "@/components/ui";
 import { getProductPage } from "@/lib/data/public";
-import { withoutLeadingName, withoutLinks } from "@/lib/review-text";
+import { withoutLeadingName } from "@/lib/review-text";
+import { isDemo } from "@/lib/data/demo";
+import { pageMeta } from "@/lib/share/meta";
+import { siteUrl } from "@/lib/share/site";
+import { productData } from "@/lib/share/structured";
+import { productDescription } from "@/lib/share/text";
+import { StructuredData } from "@/components/share/StructuredData";
 
 type Params = Promise<{ username: string; list: string; product: string }>;
 
@@ -18,7 +24,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { username, list, product } = await params;
   const page = await getProductPage(username, list, product);
   if (!page) return { title: "Not found" };
-  return { title: `${page.product.name}, reviewed by ${page.profile.name}`, description: withoutLinks(withoutLeadingName(page.product.review, page.product.name, page.product.brand)).slice(0, 160) };
+  return pageMeta({
+    // "Reviewed" is said of a creator's own review; a quoted one was a recommendation somewhere else.
+    title: `${page.product.name}, ${page.product.source ? "recommended" : "reviewed"} by ${page.profile.name}`,
+    description: productDescription(page.product), path: page.product.href, type: "article", hidden: isDemo(page.profile.id),
+  });
 }
 
 // A3 Product page: the full review (never clamped), the image, brand and referral code.
@@ -30,6 +40,7 @@ export default async function ProductPage({ params }: { params: Params }) {
 
   return (
     <AppFrame except={profile.username}>
+      <StructuredData data={productData(page, siteUrl())} />
       <TopBar
         title={list.name} backHref={list.href} backLabel={`Back to ${list.name}`}
         trailing={<ShareIcon title={`${product.name}, reviewed by ${profile.name}`} label="Share product" />}
