@@ -20,13 +20,14 @@ import { SeenCode } from "@/components/public/SeenCode";
 import { CurationQueue } from "@/components/seed/CurationQueue";
 import { CreatorHead, CreatorRows, CurationTabs } from "@/components/seed/CurationTabs";
 import { PublishedReviews } from "@/components/seed/PublishedReviews";
+import { Brands } from "@/components/seed/Brands";
 import { SourceUpload } from "@/components/seed/SourceUpload";
 import { ReviewText } from "@/components/public/ReviewText";
 import { SourceLine } from "@/components/public/SourceLine";
 import { TextPage } from "@/components/legal/TextPage";
 import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
-import { demoApprove, demoFetchLogo, demoFetchOne, demoFetchPictures, demoFinish, demoMove, demoReject, demoRestore, demoSave, demoSetOrder, demoSetPublic, demoStore, demoTakeBack } from "./demo-actions";
+import { demoApprove, demoBadge, demoBrandLogo, demoFetchLogo, demoFetchOne, demoFetchPictures, demoFinish, demoMove, demoReject, demoRemoveLogo, demoRestore, demoSave, demoSetOrder, demoSetPublic, demoStore, demoTakeBack } from "./demo-actions";
 import { CURATORS, CURATION_LISTS, PUBLISHED, WAITING } from "./demo-curation";
 
 import { getCreators, getFeed } from "@/lib/data/public";
@@ -140,6 +141,39 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
           actions={{ save: demoSave, fetchPictures: demoFetchPictures, fetchLogo: demoFetchLogo, setOrder: demoSetOrder, move: demoMove, takeBack: demoTakeBack, finish: demoFinish, fetchOne: demoFetchOne }}
         />
       </Framed>
+    ),
+  },
+  {
+    // Invented brands and logos; the buttons answer without saving.
+    name: "curation-brands", title: "C18 Curation queue, brands (admin)",
+    render: () => (
+      <Framed title="Curation queue">
+        <CurationTabs selected="brands" creators={CURATORS} />
+        <Brands
+          fetchLogo={demoBrandLogo} setBadge={demoBadge} removeLogo={demoRemoveLogo}
+          brands={[
+            { id: "b1", name: "Ridgeline", badge: "auto", products: 4, logo: "/demo/logos/symbol.svg", pages: ["https://ridgeline.example.com/a"] },
+            { id: "b2", name: "Melid", badge: "auto", products: 2, logo: "/demo/logos/wordmark.svg", pages: [] },
+            { id: "b3", name: "Clayworks", badge: "auto", products: 3, pages: ["https://clayworks.example.com/wheel"] },
+            { id: "b4", name: "Gripline", badge: "auto", products: 1, pages: ["https://www.amazon.com/dp/B000000000"] },
+          ]}
+        />
+      </Framed>
+    ),
+  },
+  {
+    // The three ways a brand's badge can look, on the public card.
+    name: "brand-badges", title: "Product cards with brand badges",
+    render: () => (
+      <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
+        {([["Ridgeline", "symbol", "auto"], ["Ridgeline", "symbol", "logo"], ["Melid", "wordmark", "auto"], ["Melid", "wordmark", "logo_name"], ["Melid", "wordmark-ink", "auto"], ["Melid", "wordmark-pale", "auto"], ["Gripline", undefined, "auto"]] as const).map(([brand, logo, brandBadge], i) => (
+          <ProductCard
+            key={i} number={`0${i + 1}`} imageRatio="4 / 3" actions={<></>}
+            product={{ name: `${brand} day pack`, brand, brandLogo: logo && `/demo/logos/${logo}.svg`, brandBadge, image: "/demo/covers/sage.svg" }}
+            review="It has been on my back most days for two years, and nothing on it has worn through yet."
+          />
+        ))}
+      </div>
     ),
   },
   {

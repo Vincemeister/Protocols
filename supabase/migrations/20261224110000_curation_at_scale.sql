@@ -68,14 +68,14 @@ $$;
 -- What waits for one creator, list by list in the profile's own order.
 create function public.seed_waiting(who text) returns table (
   id uuid, profile_id uuid, username text, display_name text,
-  product_name text, brand text, product_url text, category text, speaker text,
+  product_name text, brand text, product_url text, category text, book boolean, speaker text,
   quote text, passage text, quote_start_hint text, code text, code_url text, code_terms text, confidence numeric,
   doubt text, tie text, same_as text, on_profile boolean,
   source_title text, source_url text, source_published_at timestamptz
 )
 language sql stable security definer set search_path = '' as $$
   select c.id, c.profile_id, p.username::text, p.display_name,
-         c.product_name, c.brand, c.product_url, c.category, c.speaker::text,
+         c.product_name, c.brand, c.product_url, c.category, c.item_kind = 'book', c.speaker::text,
          c.quote, c.raw_excerpt, c.quote_start_hint, c.code, c.code_url, c.code_terms, c.confidence,
          c.doubt, c.tie, c.dedupe_key,
          -- the creator's own second mention of a product already here joins it (approve_candidate)
@@ -95,18 +95,23 @@ $$;
 -- What the pipeline has published for one creator, newest approval first, with its pictures.
 create function public.seed_published_of(who text) returns table (
   product_id uuid, username text, display_name text, list_id uuid, list_name text, product_name text, brand text,
-  product_url text, image_urls text[], has_logo boolean,
+  product_url text, image_urls text[], logo_url text, badge text, book boolean,
   review text, passage text, source_title text, source_url text, source_published_at timestamptz, matched boolean
 )
 language sql stable security definer set search_path = '' as $$
   select pr.id, p.username::text, p.display_name, l.id, l.name, pr.name, pr.brand,
-         pr.source_url, coalesce(pr.image_urls, '{}'), pr.brand_logo_url is not null,
+         pr.source_url, coalesce(pr.image_urls, '{}'),
+         -- the badge as the public page shows it (src/lib/brands/public.ts has the same rule)
+         case when pr.brand_id is null then pr.brand_logo_url
+              when pr.show_brand_logo then coalesce(b.logo_url, pr.brand_logo_url) end,
+         b.badge, pr.brand is not null and pr.brand_id is null,
          r.body_text, c.raw_excerpt, r.source_title, r.source_url, r.source_published_at,
          private.section_of(r.source_id, coalesce(c.short_quote, r.body_text)) is not null
   from public.reviews r
   join public.products pr on pr.id = r.product_id
   join public.profiles p on p.id = pr.owner_id
   join public.lists l on l.id = pr.list_id
+  left join public.brands b on b.id = pr.brand_id
   join lateral (
     select c.raw_excerpt, c.short_quote, c.reviewed_at from public.candidates c
     where c.matched_product_id = pr.id and c.source_id = r.source_id and c.status in ('approved', 'merged')
@@ -117,10 +122,11 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- One product as the picture fetching needs it.
-create function public.seed_product(product uuid) returns table (source_url text, image_urls text[], brand_logo_url text)
+create function public.seed_product(product uuid) returns table (source_url text, image_urls text[], needs_logo boolean)
 language sql stable security definer set search_path = '' as $$
-  select pr.source_url, coalesce(pr.image_urls, '{}'), pr.brand_logo_url
-  from public.products pr join public.profiles p on p.id = pr.owner_id
+  select pr.source_url, coalesce(pr.image_urls, '{}'),
+         b.id is not null and pr.show_brand_logo and b.logo_url is null and pr.brand_logo_url is null
+  from public.products pr join public.profiles p on p.id = pr.owner_id left join public.brands b on b.id = pr.brand_id
   where private.is_admin() and pr.id = product and p.curation_status <> 'claimed';
 $$;
 

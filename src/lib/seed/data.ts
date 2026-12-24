@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { BrandBadge } from "@/components/ui/BrandChip";
 
 // The curation queue (seed pipeline): what the extraction proposed for a
 // curated profile, waiting for a person to approve or reject it. Read through
@@ -11,6 +12,8 @@ export interface QueuedCandidate {
   quote: string;
   /** The whole passage the quote comes from, for whoever approves; never shown publicly. */
   passage?: string;
+  /** A book, whatever its list is called: its "brand" is the author. */
+  book?: boolean;
   hint?: string; code?: string; codeUrl?: string; codeTerms?: string; confidence?: number;
   /** Why a person should look first, in the extraction's words. Approving in bulk leaves it waiting. */
   doubt?: string;
@@ -34,7 +37,7 @@ export interface CreatorSummary {
 
 interface QueueRow {
   id: string; profile_id: string; username: string; display_name: string; product_name: string; brand: string | null; product_url: string | null;
-  category: string | null; speaker: string; quote: string; passage: string | null; quote_start_hint: string | null; code: string | null; code_url: string | null; code_terms: string | null;
+  category: string | null; book: boolean; speaker: string; quote: string; passage: string | null; quote_start_hint: string | null; code: string | null; code_url: string | null; code_terms: string | null;
   confidence: number | null; doubt: string | null; tie: string | null; same_as: string; on_profile: boolean;
   source_title: string; source_url: string | null; source_published_at: string | null;
 }
@@ -71,7 +74,7 @@ export async function getWaiting(db: SupabaseClient, username: string): Promise<
   if (error) throw new Error(`Could not load the curation queue: ${error.message}`);
   return ((data ?? []) as QueueRow[]).map((c) => ({
     id: c.id, profileId: c.profile_id, username: c.username, creator: c.display_name,
-    name: c.product_name, brand: c.brand ?? undefined, url: c.product_url ?? undefined, category: c.category ?? undefined,
+    name: c.product_name, brand: c.brand ?? undefined, url: c.product_url ?? undefined, category: c.category ?? undefined, book: c.book,
     speaker: c.speaker === "sponsor_read" ? "sponsor_read" : "creator",
     quote: c.quote, passage: c.passage ?? undefined, hint: c.quote_start_hint ?? undefined,
     code: c.code ?? undefined, codeUrl: c.code_url ?? undefined, codeTerms: c.code_terms ?? undefined,
@@ -87,14 +90,16 @@ export interface PublishedReview {
   url?: string;
   /** Its pictures, the cover first. */
   images: string[];
-  /** Whether the brand chip has a logo. */
-  logo: boolean;
+  /** The logo its brand chip shows, and how the badge looks: the public page's. */
+  logo?: string; badge?: BrandBadge;
+  /** A book, whatever its list is called: its "brand" is the author. */
+  book: boolean;
   /** Whether a stored section of its source holds the review. */
   matched: boolean;
 }
 interface PublishedRow {
   product_id: string; username: string; display_name: string; list_id: string; list_name: string; product_name: string; brand: string | null;
-  product_url: string | null; image_urls: string[] | null; has_logo: boolean;
+  product_url: string | null; image_urls: string[] | null; logo_url: string | null; badge: BrandBadge | null; book: boolean;
   review: string; passage: string | null; source_title: string | null; source_url: string | null; source_published_at: string | null; matched: boolean | null;
 }
 
@@ -106,7 +111,7 @@ export async function getPublishedOf(db: SupabaseClient, username: string): Prom
     productId: r.product_id, username: r.username, creator: r.display_name, listId: r.list_id, list: r.list_name, name: r.product_name, brand: r.brand ?? undefined,
     review: r.review, passage: r.passage ?? undefined,
     source: { title: r.source_title ?? "", url: r.source_url ?? undefined, date: day(r.source_published_at) },
-    url: r.product_url ?? undefined, images: r.image_urls ?? [], logo: r.has_logo, matched: r.matched === true,
+    url: r.product_url ?? undefined, images: r.image_urls ?? [], logo: r.logo_url ?? undefined, badge: r.badge ?? undefined, book: r.book, matched: r.matched === true,
   }));
 }
 

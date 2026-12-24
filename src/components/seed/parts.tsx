@@ -1,4 +1,4 @@
-import { BrandChip, Select } from "@/components/ui";
+import { BrandChip, Select, type BrandBadge } from "@/components/ui";
 import { chipOf } from "@/lib/shop-mark";
 import type { CurationList } from "@/lib/seed/data";
 
@@ -16,9 +16,9 @@ export function Passage({ text }: { text?: string }) {
 }
 
 /** The chip as the public page will show it: a book shows its shop's mark or nothing, never the author. */
-export function Chip({ brand, logo, url, list }: { brand?: string; logo?: boolean; url?: string; list?: string }) {
-  const chip = chipOf({ brand, logo: logo ? "stored" : null, url }, list);
-  return chip.name || chip.mark ? <BrandChip name={chip.name ?? ""} mark={chip.mark} /> : null;
+export function Chip({ brand, logo, badge, url, list }: { brand?: string; logo?: string; badge?: BrandBadge; url?: string; list?: string }) {
+  const chip = chipOf({ brand, logo, url }, list);
+  return chip.name || chip.mark ? <BrandChip name={chip.name ?? ""} logo={logo} badge={badge} mark={chip.mark} /> : null;
 }
 
 /** "All lists 72", then each list that has something, with how much. */

@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { shareLogoFromPage } from "@/lib/brands/store";
 import { MAX_REVIEW } from "@/lib/creator/limits";
 import { ownFolder, ownImagePaths } from "@/lib/creator/pictures";
 import { requireCreator } from "@/lib/creator/session";
 import { PUBLIC_DATA } from "@/lib/data/dataset";
-import { logoFromPage, picturesFromPage, readProduct } from "@/lib/seed/pictures";
+import { picturesFromPage, readProduct } from "@/lib/seed/pictures";
 
 // Approving and rejecting in the curation queue. The database decides who may
 // (seed_approve and friends answer "not allowed" to anyone but an admin), so
@@ -91,16 +92,18 @@ export async function setPictureOrder(product: string, order: string[]): Promise
   return { done: "Order saved." };
 }
 
-/** One published product's brand logo, from a page the admin names. */
+/** The logo of a published product's brand, from a page the admin names. It is the brand's, so all of its products show it. */
 export async function fetchLogo(_: CurationState, form: FormData): Promise<CurationState> {
   const me = await requireCreator();
   const product = form.get("product");
   const url = String(form.get("url") ?? "").trim();
   if (!isId(product)) return { error: "That product is no longer there." };
   if (!/^https?:\/\/\S+$/.test(url)) return { error: "Paste the address of the brand's own site." };
-  if (!(await logoFromPage(me, product, url))) return { error: "No logo could be found on that page. Try the brand's home page." };
+  const { data: brand } = await me.db.rpc("seed_brand_of", { product });
+  if (!brand?.id) return { error: "This product has no brand to give a logo to." };
+  if (!(await shareLogoFromPage(me.db, brand.id, url))) return { error: "No logo could be found on that page. Try the brand's home page." };
   refresh();
-  return { done: "Logo saved." };
+  return { done: `Logo saved for every ${brand.name} product.` };
 }
 
 /** The database's refusals, in the screen's words. */

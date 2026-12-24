@@ -124,7 +124,7 @@ function Editor({ review: r, lists, actions }: { review: PublishedReview; lists:
   return (
     <div className="curation-form">
       <div className="curation-facts caption">
-        <Chip brand={r.brand} logo={r.logo} url={r.url} list={r.list} />
+        <Chip brand={r.brand} logo={r.logo} badge={r.badge} url={r.url} list={r.book ? "Books" : r.list} />
         {r.url ? <a href={r.url} target="_blank" rel="noopener">Product page</a> : null}
       </div>
       <SourceLine source={r.source} />
@@ -261,7 +261,7 @@ function PictureOrder({ product, images, save }: { product: string; images: stri
 
 /** A book's "brand" is its author, who has no logo; every other product could have one. */
 function takesLogo(r: PublishedReview) {
-  return !!r.brand && !isBookList(r.list);
+  return !!r.brand && !r.book && !isBookList(r.list);
 }
 /** Products still without a logo: the "No logo" filter, and the note on a row. */
 function wantsLogo(r: PublishedReview) {
@@ -274,7 +274,7 @@ function brandPage(url?: string) {
   try { return url && !MARKETPLACE.test(new URL(url).hostname) ? url : ""; } catch { return ""; }
 }
 
-/** A published product's missing brand logo, from the brand's own site. */
+/** The logo of a published product's brand, from the brand's own site: every product of the brand gets it. */
 function Logo({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
   const [state, fetchAction, fetching] = useActionState(fetch, null);
   if (state?.done) return <Alert tone="success" message={state.done} />;
@@ -286,7 +286,7 @@ function Logo({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
         <TextField
           id={`logo-${r.productId}`} name="url" type="url" inputMode="url" autoCapitalize="none" spellCheck={false}
           label={`${r.brand}'s own site`} value={brandPage(r.url)} placeholder="https://"
-          help="The logo is read from this page. A marketplace page shows the shop's logo, not the brand's."
+          help={`Every ${r.brand} product shows this logo. A marketplace page shows the shop's logo, not the brand's.`}
         />
         {state?.error ? <Alert tone="danger" message={state.error} /> : null}
         <div className="curation-actions">

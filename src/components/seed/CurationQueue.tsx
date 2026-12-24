@@ -277,7 +277,7 @@ function Row({ candidate: c, lists, check, mentions, outcome, error, busy, open,
       {open ? (
         <div className="curation-form">
           <div className="curation-facts caption">
-            <Chip brand={c.brand} url={c.url} list={c.category} />
+            <Chip brand={c.brand} url={c.url} list={c.book ? "Books" : c.category} />
             {c.url ? <a href={c.url} target="_blank" rel="noopener">Product page</a> : <span>No product page: it will have no picture</span>}
             {c.speaker === "creator" && deal ? <span>Deal: {deal}</span> : null}
           </div>

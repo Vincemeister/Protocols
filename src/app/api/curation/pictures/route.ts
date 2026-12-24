@@ -26,11 +26,11 @@ export async function POST(request: NextRequest) {
 
   const me = { db, uid: user.id };
   // "more" replaces the pictures, and only when the page gives more than the product has.
-  if (body?.want === "more") return NextResponse.json({ found: await picturesFromPage(me, product, now.url, { moreThan: now.images.length, logo: !now.logo }) });
+  if (body?.want === "more") return NextResponse.json({ found: await picturesFromPage(me, product, now.url, { moreThan: now.images.length, logo: now.needsLogo }) });
   // Otherwise (just approved): a product that already has pictures keeps them, and is only given its logo.
   if (now.images.length) {
-    if (!now.logo) await logoFromPage(me, product, now.url);
+    if (now.needsLogo) await logoFromPage(me, product, now.url, now.images);
     return NextResponse.json({ found: now.images.length });
   }
-  return NextResponse.json({ found: await picturesFromPage(me, product, now.url, { logo: !now.logo }) });
+  return NextResponse.json({ found: await picturesFromPage(me, product, now.url, { logo: now.needsLogo }) });
 }

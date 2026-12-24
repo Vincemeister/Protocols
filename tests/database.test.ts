@@ -25,6 +25,7 @@ const SUPABASE_STANDIN = `
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
   create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
   alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated; grant all on storage.objects to anon, authenticated;
   create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 `;
 
@@ -585,7 +586,7 @@ test("the queue at scale: one creator at a time, many approved in one call, and 
   const add = async (source: string, name: string, quote: string, extra: Record<string, unknown> = {}) =>
     (await candidate(quote, { profile_id: rosa, source_id: source, product_name: name, brand: "Maker", item_kind: "physical", category: "Tools", ...extra })).rows[0].id;
   const knife = await add(recent, "Knife", "I love this knife."), knifeAgain = await add(old, "Knife", "I still love this knife.");
-  const novel = await add(recent, "Novel", "I love this novel.", { category: "Novels", tie: "Their sister wrote it." });
+  const novel = await add(recent, "Novel", "I love this novel.", { category: "Novels", item_kind: "book", brand: "Some Novelist", tie: "Their sister wrote it." });
   const lamp = await add(recent, "Lamp", "I love this lamp.", { doubt: "The model is our guess." });
   const pan = await add(old, "Pan", "I love this pan", { speaker: "sponsor_read", code: "ROSA", code_terms: "10% off" });
   await add(recent, "Guest's pick", "I love this lamp.", { speaker: "guest" });
@@ -633,6 +634,12 @@ test("the queue at scale: one creator at a time, many approved in one call, and 
     assert.deepEqual((await one<{ image_urls: string[] }>(`select image_urls from seed_product($1)`, [product]))?.image_urls, [own, shared]);
     assert.equal((await db.query(`select 1 from products where id = $1`, [product])).rows.length, 0);
 
+    // The badge as the public page shows it: the brand's shared logo, and none for a novel's author.
+    const badges = async () => (await db.query(`select product_name, logo_url, book, (select needs_logo from seed_product(product_id)) as needs_logo from seed_published_of('rosa.reads') where product_name <> 'Pan'`)).rows;
+    assert.deepEqual(await badges(), [{ product_name: "Knife", logo_url: null, book: false, needs_logo: true }, { product_name: "Novel", logo_url: null, book: true, needs_logo: false }]);
+    await db.query(`update brands set logo_url = 'https://x/images/brands/maker.png' where name = 'Maker'`);
+    assert.deepEqual((await badges())[0], { product_name: "Knife", logo_url: "https://x/images/brands/maker.png", book: false, needs_logo: false });
+
     // Moved: the end of the other list, the same last part of its address.
     await db.query(`select seed_move($1, $2)`, [product, novels]);
     assert.deepEqual((await db.query<{ product_name: string }>(`select product_name from seed_published_of('rosa.reads') where list_name = 'Novels'`)).rows.map((r) => r.product_name), ["Knife", "Novel"]);
@@ -651,4 +658,69 @@ test("the queue at scale: one creator at a time, many approved in one call, and 
   assert.equal((await one<{ status: string }>(`select rc.status::text as status from referral_codes rc join candidates c on c.matched_product_id = rc.product_id where c.id = $1`, [pan]))?.status, "expired");
   // The moved product keeps the last part of its address.
   assert.equal((await one<{ slug: string }>(`select p.slug from products p join candidates c on c.matched_product_id = p.id where c.id = $1`, [novel]))?.slug, "novel");
+  await db.query(`update brands set logo_url = null where name = 'Maker'`); // the brands tests start without a logo
+});
+
+test("brands: products of one brand share a row; an author is no brand; only an admin sets the logo", async () => {
+  const gear = (await one<{ id: string }>(`insert into lists (owner_id, name, slug) values ($1, 'Gear', 'gear') returning id`, [tim]))!.id;
+  const add = async (name: string, brand: string, list = gear) =>
+    (await one<{ id: string; brand_id: string | null }>(`insert into products (list_id, owner_id, name, brand, slug, source_url) values ($1, $2, $3, $4, $5, 'https://whoop.com/x') returning id, brand_id`, [list, tim, name, brand, name.toLowerCase()]))!;
+  const a = await add("Band", "WHOOP"), b = await add("Strap", " Whoop® "), author = await add("Novel", "Some Author", books);
+  assert.ok(a.brand_id);
+  assert.equal(a.brand_id, b.brand_id);
+  assert.equal(author.brand_id, null);
+
+  // Renamed, and moved to the Books list: the link follows.
+  assert.notEqual((await one<{ brand_id: string }>(`update products set brand = 'Oura' where id = $1 returning brand_id`, [b.id]))!.brand_id, a.brand_id);
+  assert.equal((await one<{ brand_id: string | null }>(`update products set list_id = $2 where id = $1 returning brand_id`, [b.id, books]))!.brand_id, null);
+
+  // A book approved into a list of another name.
+  const queued = (await candidate("I gift it constantly.", { product_name: "Deep Work", brand: "Cal Newport" })).rows[0].id;
+  const book = (await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [queued, gear]))!.id;
+  assert.equal((await one<{ brand_id: string | null }>(`select brand_id from products where id = $1`, [book]))!.brand_id, null);
+  await db.query(`update products set brand = 'Cal  Newport' where id = $1`, [book]);
+  assert.equal((await one<{ brand_id: string | null }>(`select brand_id from products where id = $1`, [book]))!.brand_id, null);
+
+  const uid = async (username: string) => (await one<{ id: string }>(`select auth_user_id as id from profiles where username = $1`, [username]))!.id;
+  const vini = await uid("vini"), other = await uid("nosy.creator");
+  const setLogo = `update brands set logo_url = 'https://x/w.png', badge = 'logo' where id = $1 returning id`;
+  await as(other, async () => {
+    assert.equal((await db.query(`select 1 from brands`)).rows.length, 0); // no logo yet: nobody's business
+    assert.equal((await db.query(setLogo, [a.brand_id])).rows.length, 0);
+    assert.deepEqual((await one<{ b: unknown[] }>(`select seed_brands() as b`))!.b, []);
+    assert.equal((await one<{ b: unknown }>(`select seed_brand_of($1) as b`, [a.id]))?.b ?? null, null);
+    await fails(`insert into brands (key, name) values ('x', 'X')`, [], /permission denied/);
+    await fails(`insert into storage.objects (bucket_id, name) values ('images', 'brands/x.png')`, [], /row-level security/);
+  });
+  await as(vini, async () => {
+    const all = (await one<{ b: { id: string; products: number; pages: string[] }[] }>(`select seed_brands() as b`))!.b;
+    assert.deepEqual(all.filter((x) => x.id === a.brand_id).map((x) => [x.products, x.pages]), [[1, ["https://whoop.com/x"]]]);
+    assert.equal((await one<{ b: { book: boolean } }>(`select seed_brand_of($1) as b`, [book]))!.b.book, true);
+    assert.equal((await db.query(setLogo, [a.brand_id])).rows.length, 1);
+    await fails(`update brands set name = 'Other' where id = $1`, [a.brand_id], /permission denied/);
+    await fails(`update brands set badge = 'huge' where id = $1`, [a.brand_id], /badge/);
+    await db.query(`insert into storage.objects (bucket_id, name) values ('images', 'brands/x.png')`);
+  });
+  // Now it has one, everybody may see it, and a creator typing the name finds it.
+  await as(null, async () => assert.equal((await db.query(`select logo_url from brands`)).rows.length, 1));
+  await as(other, async () => {
+    assert.deepEqual((await one<{ b: unknown }>(`select brand_named('whoop') as b`))!.b, { logo_url: "https://x/w.png", badge: "logo" });
+    assert.equal((await one<{ b: unknown }>(`select brand_named('Unheard of') as b`))?.b ?? null, null);
+  });
+});
+
+test("brands, the products there already: the newest logo from the brand's own site is shared, a retailer's is not", async () => {
+  // The migration's own statement, run on products made now.
+  const sql = readFileSync(new URL("20261224100000_brands.sql", dir), "utf8");
+  const backfill = sql.slice(sql.indexOf("update public.brands b set logo_url"), sql.indexOf("-- The Brands screen"));
+  const gear = (await one<{ id: string }>(`select id from lists where slug = 'gear'`))!.id;
+  const add = (slug: string, brand: string, domain: string, logo: string, at: string) =>
+    db.query(`insert into products (list_id, owner_id, name, brand, slug, source_domain, brand_logo_url, created_at) values ($1, $2, $3, $4, $3, $5, $6, $7)`, [gear, tim, slug, brand, domain, logo, at]);
+  await add("creatine", "Momentous", "livemomentous.com", "old.png", "2026-12-01");
+  await add("chews", "Momentous", "livemomentous.com", "new.png", "2026-12-02");
+  await add("mic", "RØDE", "rode.com", "rode.png", "2026-12-02");
+  await add("salmon", "Changing Seas", "wholefoodsmarket.com", "shop.png", "2026-12-02");
+  await db.exec(backfill);
+  const rows = (await db.query<{ name: string; logo_url: string | null }>(`select name, logo_url from brands where name in ('Momentous', 'RØDE', 'Changing Seas') order by name`)).rows;
+  assert.deepEqual(rows.map((r) => [r.name, r.logo_url]).sort(), [["Changing Seas", null], ["Momentous", "new.png"], ["RØDE", "rode.png"]].sort());
 });

@@ -12,11 +12,11 @@ import "./curation.css";
 const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 /**
- * The three parts of the curation screen: what is waiting, what is already on
- * a profile, and what has been read. On one creator's screen the first two
- * stay with that creator.
+ * The parts of the curation screen: what is waiting, what is already on a
+ * profile, the brands' logos, and what has been read. On one creator's screen
+ * the first two stay with that creator.
  */
-export function CurationTabs({ selected, creators, creator }: { selected: "waiting" | "published" | "sources"; creators: CreatorSummary[]; creator?: CreatorSummary }) {
+export function CurationTabs({ selected, creators, creator }: { selected: "waiting" | "published" | "brands" | "sources"; creators: CreatorSummary[]; creator?: CreatorSummary }) {
   const of = creator ? [creator] : creators;
   const at = creator ? `/${creator.username}` : "";
   return (
@@ -25,6 +25,7 @@ export function CurationTabs({ selected, creators, creator }: { selected: "waiti
       items={[
         { id: "waiting", label: "Waiting", count: of.reduce((n, c) => n + c.waiting, 0), href: `/admin/curation${at}` },
         { id: "published", label: "Published", count: of.reduce((n, c) => n + c.published, 0), href: `/admin/curation/published${at}` },
+        { id: "brands", label: "Brands", href: "/admin/curation/brands" },
         { id: "sources", label: "Sources", href: "/admin/curation/sources" },
       ]}
     />

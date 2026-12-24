@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
 import { datedAt, fromSource, wasEdited } from "./dated";
+import type { BrandBadge } from "@/components/ui/BrandChip";
 import { isBookList, shopMarkOf, type ShopMark } from "@/lib/shop-mark";
 import { PUBLIC_DATA, loadDataset, type Dataset, type ListRow, type ProductRow, type ProfileRow } from "./dataset";
 
@@ -42,6 +43,8 @@ export interface PublicList {
 }
 export interface PublicProduct {
   id: string; slug: string; name: string; brand?: string; brandLogo?: string; url?: string; domain?: string;
+  /** How the brand's badge looks, set once per brand. */
+  brandBadge?: BrandBadge;
   /** A book without a logo: the mark of the shop its link leads to (shop-mark.ts). */
   brandMark?: ShopMark;
   /** A book with neither a logo nor a shop's mark: its "brand" is the author, who is never shown in the chip. */
@@ -88,12 +91,15 @@ function toProduct(pr: ProductRow, list: ListRow, owner: ProfileRow, position: n
   const review = ix.reviewOf.get(pr.id)!;
   const code = ix.codeOf.get(pr.id);
   const listHref = `/${owner.username}/${list.slug}`;
+  // For the badge a book is a book, also in a list called "Fiction".
+  const shelf = pr.brand_is_author ? "Books" : list.name;
   // "edited <when>" only when a creator changed their own review after publishing it; a quoted review is dated by its source (dated.ts).
   const edited = wasEdited(review);
   return {
     id: pr.id, slug: pr.slug, name: pr.name, brand: pr.brand ?? undefined, brandLogo: pr.brand_logo_url ?? undefined, image: pr.image_url ?? undefined,
-    brandMark: pr.brand_logo_url ? undefined : shopMarkOf(pr.source_url, list.name),
-    brandHidden: !pr.brand_logo_url && isBookList(list.name) && !shopMarkOf(pr.source_url, list.name),
+    brandBadge: pr.brand_badge,
+    brandMark: pr.brand_logo_url ? undefined : shopMarkOf(pr.source_url, shelf),
+    brandHidden: !pr.brand_logo_url && isBookList(shelf) && !shopMarkOf(pr.source_url, shelf),
     images: pr.image_urls?.length ? pr.image_urls : pr.image_url ? [pr.image_url] : [],
     url: code?.link ?? pr.source_url ?? undefined, domain: pr.source_domain ?? undefined, review: review.body_text,
     source: review.is_verbatim && review.source_title
