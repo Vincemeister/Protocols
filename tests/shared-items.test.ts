@@ -1,4 +1,4 @@
-// The same product across creators (20261224040000_shared_items.sql), against a
+// The same product across creators (20261224110000_shared_items.sql), against a
 // real Postgres. Its own database, so it can be read, and run, by itself; the
 // set-up is the same as in database.test.ts.
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import { before, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { citext } from "@electric-sql/pglite/contrib/citext";
 
-const LAST = "20261224040000_shared_items.sql";
+const LAST = "20261224110000_shared_items.sql";
 const dir = new URL("../supabase/migrations/", import.meta.url);
 const standin = readFileSync(new URL("./database.test.ts", import.meta.url), "utf8").match(/SUPABASE_STANDIN = `([\s\S]*?)`;/)![1];
 
