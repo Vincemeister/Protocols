@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { groundOf, type Ground } from "@/lib/logo-ground";
 import type { ShopMark } from "@/lib/shop-mark";
 import { SHOP_NAMES } from "@/lib/shop-mark";
 
@@ -48,10 +49,19 @@ export function BrandChip({ name, logo, mark, badge = "auto" }: BrandChipProps) 
   useEffect(() => {
     if (img.current?.complete) measure();
   }, [logo]);
+  // A black logo on nothing would vanish on the dark theme's chip (and a white one on the light theme's):
+  // that chip then takes the other theme's colours, which the tokens give to anything inside a data-theme.
+  const [ground, setGround] = useState<{ logo: string; needs?: Ground }>();
+  useEffect(() => {
+    if (!logo) return;
+    let current = true;
+    void groundOf(logo).then((needs) => { if (current) setGround({ logo, needs }); });
+    return () => { current = false; };
+  }, [logo]);
   const alone = Boolean((mark && !logo) || (logo && name && (badge === "logo" || (badge === "auto" && wordmark))));
   const gap = name && !alone ? "var(--space-2)" : 0;
   return (
-    <span className="fv-brand-chip" title={mark && !logo ? SHOP_NAMES[mark] : name}>
+    <span className="fv-brand-chip" data-theme={logo && ground?.logo === logo ? ground.needs : undefined} title={mark && !logo ? SHOP_NAMES[mark] : name}>
       {logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- brand logos are tiny and vary in aspect ratio
         <img ref={img} src={logo} alt={alone ? name : ""} onLoad={measure} style={{ height: 20, maxWidth: alone ? 112 : 64, objectFit: "contain", marginRight: gap }} />

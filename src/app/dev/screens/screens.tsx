@@ -169,7 +169,7 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
     name: "brand-badges", title: "Product cards with brand badges",
     render: () => (
       <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
-        {([["Ridgeline", "symbol", "auto"], ["Ridgeline", "symbol", "logo"], ["Melid", "wordmark", "auto"], ["Melid", "wordmark", "logo_name"], ["Gripline", undefined, "auto"]] as const).map(([brand, logo, brandBadge], i) => (
+        {([["Ridgeline", "symbol", "auto"], ["Ridgeline", "symbol", "logo"], ["Melid", "wordmark", "auto"], ["Melid", "wordmark", "logo_name"], ["Melid", "wordmark-ink", "auto"], ["Melid", "wordmark-pale", "auto"], ["Gripline", undefined, "auto"]] as const).map(([brand, logo, brandBadge], i) => (
           <ProductCard
             key={i} number={`0${i + 1}`} imageRatio="4 / 3" actions={<></>}
             product={{ name: `${brand} day pack`, brand, brandLogo: logo && `/demo/logos/${logo}.svg`, brandBadge, image: "/demo/covers/sage.svg" }}
