@@ -10,6 +10,7 @@ import { LiveProfileHeader, ShareIcon } from "@/components/social/controls";
 import { Button, Icon, TopBar } from "@/components/ui";
 import { getCreators, getProfilePage } from "@/lib/data/public";
 import { compact } from "@/lib/format";
+import { creditOf } from "@/lib/people-photos";
 import { isDemo } from "@/lib/data/demo";
 import { pageMeta } from "@/lib/share/meta";
 import { siteUrl } from "@/lib/share/site";
@@ -56,6 +57,7 @@ export default async function ProfileLayout({ children, params }: { children: Re
     curated: profile.curated
       ? { note: profile.curated, claimHref: `/claim/${profile.username}`, changesHref: `/claim/${profile.username}/changes` }
       : undefined,
+    photoCredit: creditOf(profile.avatar),
   };
 
   return (

@@ -35,6 +35,7 @@ import { demoAnswer, demoApprove, demoBadge, demoBrandLogo, demoFetchLogo, demoF
 import { CURATORS, CURATION_LISTS, PUBLISHED, WAITING } from "./demo-curation";
 
 import { getCreators, getFeed } from "@/lib/data/public";
+import { PEOPLE_PHOTOS } from "@/lib/people-photos";
 
 // The creator and signed-in screens with made-up data, so they can be looked at (and
 // screenshotted at 390px and 1280px in both themes) without signing in. The
@@ -118,6 +119,17 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
           review="A creator's own code, typed in by them: no badge and no date, as before."
           codeSlot={<SeenCode code={{ code: "VINCE10", label: "10% off with" }} />}
         />
+      </div>
+    ),
+  },
+  {
+    // The real photos and credits, with no words or products beside them.
+    name: "photos", title: "A1 Profile photos of curated creators, with their credits",
+    render: () => (
+      <div className="app-stack" style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
+        {Object.entries(PEOPLE_PHOTOS).map(([src, credit]) => (
+          <ProfileHeader key={src} name={src.replace(/^.*\/|\.jpg$/g, "").replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} avatar={src} photoCredit={credit} />
+        ))}
       </div>
     ),
   },
