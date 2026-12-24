@@ -7,7 +7,7 @@ import { PUBLIC_DATA } from "./dataset";
 import type { ItemLinks } from "./shared";
 
 // Which products are the same thing (products.item_id), which are books, and
-// which reviews a creator was paid for: 20261224110000_shared_items.sql.
+// which reviews a creator was paid for: 20261224120000_shared_items.sql.
 //
 // Read apart from the rest of the public dataset and allowed to fail, so the
 // site builds and runs whether or not that migration is applied yet; without
