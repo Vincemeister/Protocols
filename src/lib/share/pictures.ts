@@ -16,6 +16,8 @@ const MAX_BYTES = 12_000_000;
 async function read(src: string): Promise<Buffer | null> {
   // The demo covers, which are files of the site itself.
   if (/^\/demo\/[\w/-]+\.\w+$/.test(src)) return readFile(path.join(process.cwd(), "public", src));
+  // The licensed photos in /people/ are left out on purpose: a share image travels without the page
+  // that credits them, so those creators appear by their initials there.
   // Otherwise our own storage and nothing else: this runs on our server, on addresses from the database.
   const own = SUPABASE_URL ? `${new URL(SUPABASE_URL).origin}/storage/v1/object/public/` : null;
   if (!own || !new URL(src).href.startsWith(own)) return null;

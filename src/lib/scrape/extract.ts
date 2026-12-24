@@ -110,6 +110,10 @@ function imagesOf(value: unknown): string[] {
 /** Files a page shows that are never a picture of the product. */
 const NOT_A_PICTURE = /(^|[/_.-])(placeholder|spacer|sprite|blank|pixel|loading|lazy-?load)([/_.-]|$)/i;
 
+/** A site's own logo, by its file name ("logo.png", "RFA-LOGO-1200x628.jpg"). Shops set it as the sharing picture of pages that have none. */
+const SITE_LOGO = /(^|[_.-])logo([_.-][^/]*)?\.[a-z]+$/i;
+const isSiteLogo = (address: string) => SITE_LOGO.test(address.split(/[?#]/)[0].split("/").pop() ?? "");
+
 /**
  * The large version of a picture a shop serves at many sizes, asked for at a
  * sensible size: a store's gallery picture rather than its thumbnail, and
@@ -309,7 +313,7 @@ export function extractProduct(html: string, pageUrl: string): ProductDetails | 
         ...(meta.get("og:image") ?? []),
         ...(meta.get("twitter:image") ?? []),
         ...(meta.get("twitter:image:src") ?? []),
-      ],
+      ].filter((address) => !isSiteLogo(address)),
       pageUrl,
     );
 
@@ -369,7 +373,8 @@ export function fromAppStoreJson(body: string, pageUrl: string): ProductDetails 
     return {
       name: clean(app.trackName).slice(0, 80),
       brand: clean(app.sellerName || app.artistName) || undefined,
-      images: tidyImages([app.artworkUrl512 ?? "", app.artworkUrl100 ?? ""].filter(Boolean), pageUrl),
+      // One icon: the 100px address is the same picture, smaller, and would show it twice.
+      images: tidyImages([app.artworkUrl512 ?? app.artworkUrl100 ?? ""].filter(Boolean), pageUrl),
       url: (app.trackViewUrl ?? pageUrl).split("?")[0],
       domain: "apps.apple.com",
     };
@@ -431,6 +436,11 @@ export function nameFromAmazonSlug(url: string) {
 /** Where Amazon has long served a product's main picture by ASIN alone. It answers a 1×1 blank when it has none, which the form filters out. */
 export const amazonImageByAsin = (asin: string) => `https://m.media-amazon.com/images/P/${asin}.01._SCLZZZZZZZ_.jpg`;
 export const openLibraryCover = (isbn: string) => `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
+/** The pictures an Amazon address gives away by itself: the main one by its number, and for a printed book the catalogue's cover. */
+export function amazonPictures(pageUrl: string) {
+  const asin = amazonAsin(pageUrl);
+  return asin ? [...(isIsbn10(asin) ? [openLibraryCover(asin)] : []), amazonImageByAsin(asin)] : [];
+}
 export const googleBooksUrl = (isbn: string) => `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1`;
 export const openLibraryUrl = (isbn: string) => `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`;
 
@@ -469,11 +479,8 @@ export function fromAmazonAddress(pageUrl: string, book: BookFacts | null): Prod
   const name = book?.title ?? nameFromAmazonSlug(pageUrl);
   if (!name) return null;
   const origin = new URL(pageUrl).origin;
-  const images = asin
-    ? [...(isIsbn10(asin) ? [openLibraryCover(asin)] : []), amazonImageByAsin(asin), ...(book?.images ?? [])]
-    : book?.images ?? [];
   return {
-    name, brand: book?.author, images: tidyImages(images, pageUrl), url: asin ? `${origin}/dp/${asin}` : pageUrl.split(/[?#]/)[0],
+    name, brand: book?.author, images: tidyImages([...amazonPictures(pageUrl), ...(book?.images ?? [])], pageUrl), url: asin ? `${origin}/dp/${asin}` : pageUrl.split(/[?#]/)[0],
     domain: domainOf(pageUrl), partial: true, ...(book || (asin && isIsbn10(asin)) ? { kind: "book" as const } : {}),
   };
 }
