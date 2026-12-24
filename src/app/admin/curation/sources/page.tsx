@@ -5,6 +5,7 @@ import { CurationTabs } from "@/components/seed/CurationQueue";
 import { SourceUpload } from "@/components/seed/SourceUpload";
 import { requireCreator } from "@/lib/creator/session";
 import { finishImport, importIssues } from "@/lib/seed/actions";
+import { getRequests } from "@/lib/requests/data";
 import { getCuratedProfiles, getPublished, getQueue, getStoredSources, isAdmin } from "@/lib/seed/data";
 
 export const metadata: Metadata = { title: "Sources", robots: { index: false } };
@@ -23,10 +24,10 @@ export default function SourcesPage() {
 async function Sources() {
   const { db } = await requireCreator();
   if (!(await isAdmin(db))) notFound();
-  const [{ candidates }, published, profiles, stored] = await Promise.all([getQueue(db), getPublished(db), getCuratedProfiles(db), getStoredSources(db)]);
+  const [{ candidates }, published, profiles, stored, requests] = await Promise.all([getQueue(db), getPublished(db), getCuratedProfiles(db), getStoredSources(db), getRequests(db)]);
   return (
     <>
-      <CurationTabs selected="sources" waiting={candidates.length} published={published.length} />
+      <CurationTabs selected="sources" waiting={candidates.length} published={published.length} requests={requests.filter((r) => r.status === "open").length} />
       <SourceUpload profiles={profiles} stored={stored} store={importIssues} finish={finishImport} />
     </>
   );
