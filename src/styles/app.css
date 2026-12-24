@@ -44,3 +44,9 @@ img.fv-mark-dark { display: var(--fv-mark-on-dark) !important; }
 .fv-list-top .fv-avatar { flex: none; }
 .fv-list-top .fv-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .fv-aside .fv-list-top .fv-name { font-size: 12px; line-height: 16px; }
+
+/* bundle.css lays every image in a list card out as its cover, the creator's
+   photo too, which then stretches across the card. An avatar's type size is
+   its own size, so 1em is the size it was given. Fix the selector in the
+   design system at its next re-export. */
+.fv-list-card .fv-list-top .fv-avatar { position: static; inset: auto; width: 1em; height: 1em; }

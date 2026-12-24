@@ -1,9 +1,8 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import type { CSSProperties } from "react";
-import { Icon } from "@/components/ui";
+import { useState, type CSSProperties } from "react";
+import { CARD, Icon, Photo } from "@/components/ui";
 import { useSlides } from "./useSlides";
 
 /**
@@ -22,15 +21,18 @@ import { useSlides } from "./useSlides";
  * `.gallery` pieces as the product page's Gallery, styled in frame.css. Give
  * it a README at the next re-export.
  */
-export function CardGallery({ images, name, href, ratio }: { images: string[]; name: string; href?: string; ratio?: CSSProperties["aspectRatio"] }) {
+export function CardGallery({ images, name, href, ratio, eager }: { images: string[]; name: string; href?: string; ratio?: CSSProperties["aspectRatio"]; eager?: boolean }) {
   const { track, at, go, onScroll } = useSlides(images.length);
+  // Each picture is put in just before it is reached: most cards are scrolled past without a swipe.
+  const [seen, setSeen] = useState(0);
+  if (at > seen) setSeen(at);
   const frame = ratio ? { aspectRatio: ratio } : undefined;
 
   return (
     <div className="gallery-stage card-gallery">
       <div className="gallery-track" ref={track} onScroll={onScroll} aria-label={`Pictures of ${name}`}>
         {images.map((src, i) => {
-          const img = <img src={src} alt={i === 0 ? name : `${name}, picture ${i + 1}`} loading={i === 0 ? undefined : "lazy"} draggable={false} />;
+          const img = i <= seen + 2 ? <Photo src={src} {...CARD} eager={eager && i === 0} alt={i === 0 ? name : `${name}, picture ${i + 1}`} draggable={false} /> : null;
           return href ? (
             <Link className="fv-product-image gallery-slide" style={frame} href={href} key={src} tabIndex={i === 0 ? undefined : -1} aria-label={i === 0 ? name : undefined}>{img}</Link>
           ) : (

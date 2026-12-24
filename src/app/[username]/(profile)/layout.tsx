@@ -8,8 +8,9 @@ import { ProfileTabs } from "@/components/public/ProfileTabs";
 import { profileLinks } from "@/components/public/links";
 import { LiveProfileHeader, ShareIcon } from "@/components/social/controls";
 import { Button, Icon, TopBar } from "@/components/ui";
-import { getCreators, getProfilePage } from "@/lib/data/public";
+import { SAMPLE, getCreators, getProfilePage } from "@/lib/data/public";
 import { compact } from "@/lib/format";
+import { creditOf } from "@/lib/people-photos";
 import { isDemo } from "@/lib/data/demo";
 import { pageMeta } from "@/lib/share/meta";
 import { siteUrl } from "@/lib/share/site";
@@ -21,10 +22,8 @@ type Params = Promise<{ username: string }>;
 
 // Prebuild the pages of the creators that exist at build time; others are built on first visit.
 export async function generateStaticParams() {
-  const creators = await getCreators();
-  // Next needs at least one address to prebuild. With no creators yet, prebuild
-  // a reserved name: it can never be a profile, so it prebuilds the not-found page.
-  return creators.length ? creators.map((c) => ({ username: c.username })) : [{ username: "favolist" }];
+  // The sample first: a not-found page, so that no build-time data is kept where a later visitor could see it (see SAMPLE).
+  return [{ username: SAMPLE }, ...(await getCreators()).map((c) => ({ username: c.username }))];
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
@@ -56,6 +55,7 @@ export default async function ProfileLayout({ children, params }: { children: Re
     curated: profile.curated
       ? { note: profile.curated, claimHref: `/claim/${profile.username}`, changesHref: `/claim/${profile.username}/changes` }
       : undefined,
+    photoCredit: creditOf(profile.avatar),
   };
 
   return (

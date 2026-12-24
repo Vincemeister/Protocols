@@ -33,10 +33,13 @@ export async function readProduct(db: SupabaseClient, product: string) {
 export async function picturesFromPage(me: Fetcher, product: string, url: string, { logo = true, moreThan = 0 } = {}): Promise<number> {
   if (!/^https?:\/\//.test(url)) return 0;
   const found = await scrapeProduct(url).catch(() => null);
-  if (!found?.ok || Math.min(found.product.images.length, PICTURES) <= moreThan) return 0;
+  // The product is already named, so a page that would not open but gave a picture away (Amazon) is still good for that.
+  const images = (found?.ok ? found.product.images : found?.images ?? []).slice(0, PICTURES);
+  if (images.length <= moreThan) return 0;
+  const foundLogo = found?.ok ? found.product.logo : undefined;
   const [stored, mark] = await Promise.all([
-    Promise.all(found.product.images.slice(0, PICTURES).map((image) => storeImageFromUrl(me.db, me.uid, image))),
-    logo && found.product.logo ? brandLogo(me, product, found.product.logo, url) : null,
+    Promise.all(images.map((image) => storeImageFromUrl(me.db, me.uid, image))),
+    logo && foundLogo ? brandLogo(me, product, foundLogo, url) : null,
   ]);
   const kept = stored.filter((address): address is string => Boolean(address));
   if (!kept.length || kept.length <= moreThan) return 0;

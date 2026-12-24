@@ -1,7 +1,7 @@
-/* eslint-disable @next/next/no-img-element */
 import type { MouseEventHandler } from "react";
 import { CodeFrame } from "./CodeFrame";
 import { Icon } from "./Icon";
+import { Photo } from "./Photo";
 
 export interface ReferralCardProps {
   product: { name: string; image?: string };
@@ -16,7 +16,7 @@ export function ReferralCard({ product, listName, code, codeLabel, sortable, onE
   return (
     <div className="fv-referral">
       <div className="fv-referral-thumb">
-        {product.image ? <img src={product.image} alt="" /> : <Icon name="image" />}
+        {product.image ? <Photo src={product.image} widths={[200]} /> : <Icon name="image" />}
       </div>
       <div className="fv-referral-text">
         <div className="fv-name">{product.name}</div>
