@@ -103,6 +103,10 @@ export const profiles = [
             code: { code: "MIRA15", benefit: "15% off" },
           },
           {
+            name: "Dry bag 10L", brand: "Tidewater", added: "2026-10-12",
+            review: "Two river crossings on the long loop, and my spare layer has stayed dry through both. I cut the shoulder strap off; you won't need it under a vest.",
+          },
+          {
             name: "Headlamp 400", brand: "Nightjar", added: "2026-10-05",
             review: "For the 5am starts. Bright enough to see roots, light enough that I forget I'm wearing it by the second kilometre.",
           },
@@ -115,6 +119,10 @@ export const profiles = [
           {
             name: "Trimming tool set", brand: "Clayworks", added: "2026-09-08",
             review: "Three loops, and I use one of them for nearly everything. They hold an edge far longer than the set I learned on.",
+          },
+          {
+            name: "Hand grinder", brand: "Kopi & Co", added: "2026-10-09",
+            review: "Lives next to the kettle in the studio. Quiet enough that I grind while someone is talking to me, and the handle still turns as smoothly as it did in spring.",
           },
           {
             name: "Split-leg apron", brand: "Clayworks", added: "2026-09-08",
@@ -145,6 +153,14 @@ export const profiles = [
             code: { code: "KETUT", benefit: "Free shipping" },
           },
           {
+            name: "Dry bag 10L", brand: "Tidewater", added: "2026-10-20",
+            review: "Tools go in the bottom, rain poncho on top. Three wet seasons and the seams are still good.",
+          },
+          {
+            name: "Headlamp 400", brand: "Nightjar", added: "2026-10-21", sponsored: true,
+            review: "Nightjar sent me this one. It has a red mode, which is what I use for repairs so I can still see the road afterwards.",
+          },
+          {
             name: "Tyre repair kit", brand: "Gripline", added: "2026-09-30",
             review: "Used it four times this year. Ten minutes by the roadside and I'm moving again, without pushing the bike to a workshop.",
           },
@@ -154,6 +170,10 @@ export const profiles = [
         name: "Roadside coffee", cover: "umber", updated: "2026-09-18",
         intro: "For the long way round.",
         products: [
+          {
+            name: "Hand grinder", brand: "Kopi & Co", added: "2026-09-18",
+            review: "Grinds enough for two cups in under a minute. I've dropped it on the road twice and it only has the scratches to show for it.",
+          },
           {
             name: "Insulated bottle 600ml", brand: "Kaldu", added: "2026-09-16",
             review: "Coffee from home is still hot at the top of the pass. It fits the hook under the handlebars, which is the only reason I chose this size.",

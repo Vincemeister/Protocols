@@ -57,7 +57,7 @@ export interface PublicProduct {
   creator: { id: string; username: string; name: string; avatar?: string };
 }
 
-function index(ds: Dataset) {
+export function index(ds: Dataset) {
   const reviewOf = new Map(ds.reviews.filter((r) => r.published_at).map((r) => [r.product_id, r]));
   // Expired and retired codes are not shown anywhere; a stale one is shown on its product only.
   const codeOf = new Map(ds.referral_codes.filter((c) => c.status === "active" || c.status === "stale").map((c) => [c.product_id, c]));
@@ -66,7 +66,7 @@ function index(ds: Dataset) {
   return { reviewOf, codeOf, likesOf, followsOf };
 }
 
-function toProfile(p: ProfileRow, ix: ReturnType<typeof index>): PublicProfile {
+export function toProfile(p: ProfileRow, ix: ReturnType<typeof index>): PublicProfile {
   const f = ix.followsOf.get(p.id);
   return {
     id: p.id, username: p.username, name: p.display_name, avatar: p.avatar_url ?? undefined, bio: p.bio ?? undefined,
@@ -213,7 +213,7 @@ export async function getCreators() {
 // ---------------------------------------------------------------------------
 
 /** Every public product with its publication time, newest first. */
-function allProducts(ds: Dataset, ix: ReturnType<typeof index>, now: Date) {
+export function allProducts(ds: Dataset, ix: ReturnType<typeof index>, now: Date) {
   return ds.profiles.filter((o) => o.is_public).flatMap((owner) =>
     listsOf(ds, owner).flatMap((l) => productsOf(ds, l, owner, ix, now).map((p) => ({ p, at: datedAt(ix.reviewOf.get(p.id)!) }))),
   ).sort((a, b) => b.at.localeCompare(a.at));

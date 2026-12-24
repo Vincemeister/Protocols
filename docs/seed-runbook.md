@@ -150,3 +150,14 @@ Tim Ferriss: all 344 issues of 5-Bullet Friday, 2020 to 2026, are stored with li
 - The weekly run as a scheduled Claude task (and its entry in the Automations Registry).
 - The database fetching sources itself (`http` extension), which would make the weekly run independent of Vini's computer.
 - Moving a product to another list from the Published tab; the claim flow.
+
+## The same product on another creator's profile
+
+Give it the same name and brand as the first one; the database then links them by itself, and each product page shows who else recommends it. To see what a new batch shares, after approving:
+
+```sql
+select i.name, i.brand, array_agg(distinct p.username) from products x join private.items i on i.id = x.item_id join profiles p on p.id = x.owner_id
+group by i.id having count(distinct p.id) > 1;
+```
+
+Two spellings that should be one: `select private.same_item('<product>', '<other product>')`. One that is something else: `select private.own_item('<product>')`. (`seed_same_item` and `seed_own_item` are the same for an admin signed in to the app.)

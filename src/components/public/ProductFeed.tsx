@@ -1,3 +1,4 @@
+import { AlsoLine } from "@/components/discover/AlsoRecommended";
 import { ForViewer } from "@/components/frame/ForViewer";
 import { IconToggle } from "@/components/social/controls";
 import { Icon, ProductCard } from "@/components/ui";
@@ -47,7 +48,7 @@ export function ProductFeed({ products, profile, as, numbered }: { products: Pub
           number={as === "list" && numbered ? ordinal(p.position) : undefined}
           product={{ name: p.name, image: p.image, brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandMark: p.brandMark }}
           review={withoutLinks(withoutLeadingName(p.review, p.name, p.brand))}
-          reviewNote={p.source ? <SourceLine source={p.source} /> : undefined}
+          reviewNote={<>{p.source ? <SourceLine source={p.source} /> : null}<AlsoLine product={p} /></>}
           codeSlot={p.code ? <SeenCode code={p.code} /> : undefined}
           href={p.href}
           imageRatio="4 / 3"

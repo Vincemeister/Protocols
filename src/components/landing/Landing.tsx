@@ -21,7 +21,7 @@ export function Landing({ creatorHref }: { creatorHref: string }) {
             <span>{APP_NAME}</span>
           </Link>
           <nav aria-label="Site" className="landing-nav">
-            <Button variant="link" href="/search" label="Explore creators" className="landing-wide" />
+            <Button variant="link" href="/creators" label="Explore creators" className="landing-wide" />
             <Button variant="tertiary" href="/sign-in" label="Sign in" />
             <Button variant="primary" href="/sign-in" label={`Create your ${APP_NAME}`} className="landing-wide" />
           </nav>
@@ -107,7 +107,7 @@ export function Landing({ creatorHref }: { creatorHref: string }) {
           </div>
           {/* Terms and Privacy appear once their text is approved (src/lib/legal.ts); Contact joins when its page exists (A10). */}
           <nav aria-label="Footer">
-            <Link href="/search">Explore creators</Link>
+            <Link href="/creators">Explore creators</Link>
             <Link href="/sign-in">Sign in</Link>
             {legalReady ? <Link href="/terms">Terms</Link> : null}
             {legalReady ? <Link href="/privacy">Privacy</Link> : null}
