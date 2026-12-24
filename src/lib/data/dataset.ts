@@ -5,6 +5,7 @@ import type { BrandBadge } from "@/components/ui/BrandChip";
 import { withBrands } from "@/lib/brands/public";
 import { hasSupabase } from "@/lib/supabase/env";
 import { createPublicClient } from "@/lib/supabase/server";
+import { readAll } from "./read-all";
 
 // Everything a signed-out visitor may see, as plain rows. Row-level security
 // decides what that is (public profiles and lists, products with a published
@@ -68,19 +69,19 @@ export async function loadDataset(): Promise<Dataset> {
 
   const db = createPublicClient();
   const results = await Promise.all([
-    db.from("profiles").select("id, username, display_name, avatar_url, bio, about, links, is_public, created_at, curation_status, curated_note"),
-    db.from("lists").select("id, owner_id, slug, name, intro, cover_url, is_public, numbered, position, created_at, updated_at"),
-    db.from("products").select("id, list_id, owner_id, slug, name, brand, brand_logo_url, image_url, image_urls, source_url, source_domain, position, created_at"),
-    db.from("reviews").select("product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint"),
-    db.from("referral_codes").select("product_id, code, link, benefit_text, status, kind, last_seen_at"),
-    db.from("profile_follow_counts").select("profile_id, followers, following"),
-    db.from("product_like_counts").select("product_id, likes"),
+    readAll((from, to) => db.from("profiles").select("id, username, display_name, avatar_url, bio, about, links, is_public, created_at, curation_status, curated_note").order("id").range(from, to)),
+    readAll((from, to) => db.from("lists").select("id, owner_id, slug, name, intro, cover_url, is_public, numbered, position, created_at, updated_at").order("id").range(from, to)),
+    readAll((from, to) => db.from("products").select("id, list_id, owner_id, slug, name, brand, brand_logo_url, image_url, image_urls, source_url, source_domain, position, created_at").order("id").range(from, to)),
+    readAll((from, to) => db.from("reviews").select("product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint").order("product_id").range(from, to)),
+    readAll((from, to) => db.from("referral_codes").select("product_id, code, link, benefit_text, status, kind, last_seen_at").order("product_id").range(from, to)),
+    readAll((from, to) => db.from("profile_follow_counts").select("profile_id, followers, following").order("profile_id").range(from, to)),
+    readAll((from, to) => db.from("product_like_counts").select("product_id, likes").order("product_id").range(from, to)),
   ]);
   // The other issues a product was recommended in. Asked for on its own and allowed to fail, so the
   // site builds whether or not 20261214000000_more_mentions.sql is applied yet; fold it into the
   // reviews read above once it is.
-  const mentions = await db.from("reviews").select("product_id, also_sources");
-  const also = new Map(((mentions.error ? [] : mentions.data) as unknown as Pick<ReviewRow, "product_id" | "also_sources">[] ?? []).map((m) => [m.product_id, m.also_sources]));
+  const mentions = await readAll((from, to) => db.from("reviews").select("product_id, also_sources").order("product_id").range(from, to));
+  const also = new Map((mentions.error ? [] : mentions.data as unknown as Pick<ReviewRow, "product_id" | "also_sources">[]).map((m) => [m.product_id, m.also_sources]));
   const [profiles, lists, products, reviews, codes, follows, likes] = results;
   const failed = results.find((r) => r.error);
   if (failed?.error) throw new Error(`Could not load the public data: ${failed.error.message}`);
