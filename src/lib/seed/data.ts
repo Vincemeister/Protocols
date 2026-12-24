@@ -1,5 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { withBrands } from "@/lib/brands/public";
+import type { BrandBadge } from "@/components/ui/BrandChip";
 
 // The curation queue (seed pipeline): what the extraction proposed for a
 // curated profile, waiting for a person to approve or reject it. Read through
@@ -11,14 +13,14 @@ export interface QueuedCandidate {
   quote: string;
   /** The whole passage the quote comes from, for whoever approves; never shown publicly. */
   passage?: string;
-  hint?: string; code?: string; codeTerms?: string; confidence?: number;
+  hint?: string; book?: boolean; code?: string; codeTerms?: string; confidence?: number;
   source: { title: string; url?: string; date?: string };
 }
 export interface CurationList { id: string; profileId: string; name: string }
 
 interface QueueRow {
   id: string; profile_id: string; username: string; display_name: string; product_name: string; brand: string | null; product_url: string | null;
-  category: string | null; speaker: string; quote: string; passage: string | null; quote_start_hint: string | null; code: string | null; code_terms: string | null;
+  category: string | null; item_kind?: string | null; speaker: string; quote: string; passage: string | null; quote_start_hint: string | null; code: string | null; code_terms: string | null;
   confidence: number | null; source_title: string; source_url: string | null; source_published_at: string | null;
 }
 
@@ -34,7 +36,7 @@ export async function getQueue(db: SupabaseClient): Promise<{ candidates: Queued
   return {
     candidates: ((queue.data ?? []) as QueueRow[]).map((c) => ({
       id: c.id, profileId: c.profile_id, username: c.username, creator: c.display_name,
-      name: c.product_name, brand: c.brand ?? undefined, url: c.product_url ?? undefined, category: c.category ?? undefined,
+      name: c.product_name, brand: c.brand ?? undefined, url: c.product_url ?? undefined, category: c.category ?? undefined, book: c.item_kind === "book",
       speaker: c.speaker === "sponsor_read" ? "sponsor_read" : "creator",
       quote: c.quote, passage: c.passage ?? undefined, hint: c.quote_start_hint ?? undefined, code: c.code ?? undefined, codeTerms: c.code_terms ?? undefined,
       confidence: c.confidence ?? undefined,
@@ -56,6 +58,10 @@ export interface PublishedReview {
   images: string[];
   /** Whether the brand chip has a logo. */
   logo: boolean;
+  /** That logo, and how the brand's badge looks, so the chip here is the public page's. */
+  logoUrl?: string; badge?: BrandBadge;
+  /** A book, whatever its list is called: its "brand" is the author. */
+  book?: boolean;
   /** Whether a stored section of its source holds the review. */
   matched: boolean;
 }
@@ -72,9 +78,10 @@ export async function getPublished(db: SupabaseClient): Promise<PublishedReview[
   const rows = (data ?? []) as PublishedRow[];
   // Each product's address and pictures, read like any visitor reads a published product.
   const { data: products } = rows.length
-    ? await db.from("products").select("id, source_url, image_urls, brand_logo_url").in("id", rows.map((r) => r.product_id))
+    ? await db.from("products").select("id, brand, source_url, image_urls, brand_logo_url").in("id", rows.map((r) => r.product_id))
     : { data: [] };
-  const own = new Map(((products ?? []) as { id: string; source_url: string | null; image_urls: string[] | null; brand_logo_url: string | null }[]).map((p) => [p.id, p]));
+  type Own = { id: string; source_url: string | null; image_urls: string[] | null; brand?: string | null; brand_logo_url: string | null; brand_badge?: BrandBadge; brand_is_author?: boolean };
+  const own = new Map((await withBrands(db, (products ?? []) as Own[])).map((p) => [p.id, p]));
   return rows.map((r) => ({
     productId: r.product_id, username: r.username, creator: r.display_name, list: r.list_name, name: r.product_name, brand: r.brand ?? undefined,
     review: r.review, passage: r.passage ?? undefined,
@@ -82,6 +89,7 @@ export async function getPublished(db: SupabaseClient): Promise<PublishedReview[
     url: own.get(r.product_id)?.source_url ?? undefined, pictures: own.get(r.product_id)?.image_urls?.length ?? 0,
     images: own.get(r.product_id)?.image_urls ?? [],
     logo: Boolean(own.get(r.product_id)?.brand_logo_url),
+    logoUrl: own.get(r.product_id)?.brand_logo_url ?? undefined, badge: own.get(r.product_id)?.brand_badge, book: own.get(r.product_id)?.brand_is_author,
     matched: r.matched === true,
   }));
 }

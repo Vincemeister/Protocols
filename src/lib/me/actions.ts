@@ -175,6 +175,10 @@ async function forgetFiles(me: Me, products: ProductFiles[], recordings: string[
   const { data: rest, error } = await me.db.from("products").select(PRODUCT_FILES).eq("owner_id", me.profile.id);
   if (error) return;
   const inUse = new Set(filesOf((rest ?? []) as ProductFiles[]));
+  // So does a logo its brand shows on other creators' products too (the first shared logos were such copies).
+  const logos = products.map((p) => p.brand_logo_url).filter((url): url is string => Boolean(url));
+  const { data: shared } = logos.length ? await me.db.from("brands").select("logo_url").in("logo_url", logos) : { data: [] };
+  for (const path of ownImagePaths((shared ?? []).map((b) => b.logo_url as string), folder, me.uid)) inUse.add(path);
   const images = filesOf(products).filter((path) => !inUse.has(path));
   await Promise.all([
     images.length ? me.db.storage.from("images").remove(images) : null,

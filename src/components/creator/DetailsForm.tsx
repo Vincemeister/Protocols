@@ -1,10 +1,10 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Alert, BrandChip, Button, Icon, Select, TextField } from "@/components/ui";
 import { FieldShell } from "@/components/ui/Field";
-import { saveProduct, type FormState } from "@/lib/creator/actions";
+import { findSharedLogo, saveProduct, type FormState, type SharedLogo } from "@/lib/creator/actions";
 import type { MyList } from "@/lib/creator/data";
 import { useDragOrder } from "./useDragOrder";
 import { usePictures } from "./usePictures";
@@ -19,8 +19,10 @@ export interface DetailsValues {
   benefit?: string;
   /** The pictures already saved with the product, in order. */
   images?: string[];
-  /** The brand logo already saved with the product. */
+  /** The logo saved with the product itself, for a brand that shares none. */
   logo?: string;
+  /** The creator left the logo off this product. */
+  hideLogo?: boolean;
   sourceUrl?: string;
 }
 
@@ -38,11 +40,11 @@ interface DetailsFormProps {
 export function DetailsForm({ lists, values, found }: DetailsFormProps) {
   const pictures = usePictures({ saved: values.images ?? [], found: found?.images ?? [] });
   const [brand, setBrand] = useState(values.brand ?? "");
-  // The logo: one found on the page, else the one already saved; the creator can take it off.
-  const [logo, setLogo] = useState<{ src: string; fresh: boolean } | undefined>(
-    found?.logo ? { src: found.logo, fresh: true } : values.logo ? { src: values.logo, fresh: false } : undefined,
-  );
-  const [logoRemoved, setLogoRemoved] = useState(false);
+  // The logo: the one the brand shares with all its products, else one found on the page, else the one
+  // already saved. The creator can leave it off this product, and put it back.
+  const shared = useSharedLogo(brand);
+  const logo = shared?.logo ?? found?.logo ?? values.logo;
+  const [logoHidden, setLogoHidden] = useState(values.hideLogo ?? false);
   const [list, setList] = useState(values.listId && lists.some((l) => l.id === values.listId) ? values.listId : lists[0]?.id ?? "new");
   const [code, setCode] = useState(values.code ?? "");
   const [benefit, setBenefit] = useState(values.benefit ?? "");
@@ -65,8 +67,8 @@ export function DetailsForm({ lists, values, found }: DetailsFormProps) {
     <form action={submit}>
       {values.id ? <input type="hidden" name="id" value={values.id} /> : null}
       <input type="hidden" name="source_url" value={values.sourceUrl ?? ""} />
-      {logo?.fresh && brand.trim() ? <input type="hidden" name="logo_remote" value={logo.src} /> : null}
-      {logoRemoved ? <input type="hidden" name="logo_removed" value="1" /> : null}
+      {found?.logo && !shared && !logoHidden && brand.trim() ? <input type="hidden" name="logo_remote" value={found.logo} /> : null}
+      {logoHidden ? <input type="hidden" name="logo_hidden" value="1" /> : null}
 
       {found?.partial ? (
         <Alert tone="warning" message={`${found.domain} wouldn't show us the page, so this comes from the link itself. Check the name and the picture.`} />
@@ -119,8 +121,8 @@ export function DetailsForm({ lists, values, found }: DetailsFormProps) {
       {brand.trim() ? (
         <div className="creator-brand">
           <span className="caption creator-muted">On the card:</span>
-          <BrandChip name={brand.trim()} logo={logo?.src} />
-          {logo ? <Button variant="link" size="sm" label="Remove logo" onClick={() => { setLogo(undefined); setLogoRemoved(true); }} /> : null}
+          <BrandChip name={brand.trim()} logo={logoHidden ? undefined : logo} badge={shared?.badge} />
+          {logo ? <Button variant="link" size="sm" label={logoHidden ? "Show logo" : "Remove logo"} onClick={() => setLogoHidden(!logoHidden)} /> : null}
         </div>
       ) : null}
 
@@ -156,4 +158,20 @@ export function DetailsForm({ lists, values, found }: DetailsFormProps) {
       </div>
     </form>
   );
+}
+
+/** The logo the typed brand already has, asked for once typing pauses. */
+function useSharedLogo(brand: string): SharedLogo | undefined {
+  const [answer, setAnswer] = useState<{ brand: string; found: SharedLogo | null }>();
+  const name = brand.trim();
+  useEffect(() => {
+    if (!name) return;
+    let current = true;
+    const wait = setTimeout(async () => {
+      const found = await findSharedLogo(name).catch(() => null);
+      if (current) setAnswer({ brand: name, found });
+    }, 300);
+    return () => { current = false; clearTimeout(wait); };
+  }, [name]);
+  return answer?.brand === name ? answer.found ?? undefined : undefined;
 }

@@ -50,7 +50,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             <h2 className="heading-4">{product.name}</h2>
             {product.domain ? <p className="caption app-muted">Via {product.domain}</p> : null}
           </div>
-          {(product.brand && !product.brandHidden) || product.brandMark ? <BrandChip name={product.brand ?? ""} logo={product.brandLogo} mark={product.brandMark} /> : null}
+          {(product.brand && !product.brandHidden) || product.brandMark ? <BrandChip name={product.brand ?? ""} logo={product.brandLogo} badge={product.brandBadge} mark={product.brandMark} /> : null}
         </div>
 
         <div className="app-row">
