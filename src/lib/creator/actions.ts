@@ -3,6 +3,7 @@
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { BrandBadge } from "@/components/ui/BrandChip";
+import { sameBrand } from "@/lib/brands/name";
 import { PUBLIC_DATA } from "@/lib/data/dataset";
 import { domainOf, normaliseUrl } from "@/lib/scrape/extract";
 import { hasSupabase } from "@/lib/supabase/env";
@@ -168,7 +169,7 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   // The pictures arrive as addresses, in the creator's order: the form has already put each one into
   // their storage folder (/api/product-image). Only those, or ones the product already had, are kept.
   const { data: before } = id
-    ? await me.db.from("products").select("image_urls").eq("id", id).eq("owner_id", me.profile.id).maybeSingle<{ image_urls: string[] | null }>()
+    ? await me.db.from("products").select("image_urls, brand").eq("id", id).eq("owner_id", me.profile.id).maybeSingle<{ image_urls: string[] | null; brand: string | null }>()
     : { data: null };
   const pictures = allowedPictures(form.getAll("picture").map(String), ownFolder(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", me.uid), before?.image_urls ?? []);
 
@@ -185,8 +186,9 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   // Otherwise the one found on the product's page is copied to our storage like the picture, for this product.
   values.show_brand_logo = form.get("logo_hidden") !== "1";
   const logoRemote = normaliseUrl(String(form.get("logo_remote") ?? ""));
-  if (!brand) values.brand_logo_url = null;
-  else if (logoRemote && values.show_brand_logo && !(await sharedLogo(me, brand))) {
+  // A logo belongs to the brand it was found for: another brand starts without it.
+  if (!brand || (before && !sameBrand(brand, before.brand))) values.brand_logo_url = null;
+  if (brand && logoRemote && values.show_brand_logo && !(await sharedLogo(me, brand))) {
     const logo = await storeImageFromUrl(me.db, me.uid, logoRemote, MIN_LOGO);
     if (logo) values.brand_logo_url = logo;
   }
@@ -237,7 +239,8 @@ export async function publishReview(_prev: FormState, form: FormData): Promise<F
   // Too long is the creator's to trim; cutting it here would decide for them which words go.
   if (body.length > MAX_REVIEW) return { fields: { body: `Trim it to ${MAX_REVIEW} characters.` } };
 
-  const { data: product } = await me.db.from("products").select("id").eq("id", productId).eq("owner_id", me.profile.id).maybeSingle();
+  const { data: product } = await me.db.from("products").select("list_id, list:lists(is_public)").eq("id", productId).eq("owner_id", me.profile.id)
+    .maybeSingle<{ list_id: string; list: { is_public: boolean } | null }>();
   if (!product) return { error: "That product no longer exists." };
   const { data: existing } = await me.db.from("reviews").select("published_at").eq("product_id", productId).maybeSingle<{ published_at: string | null }>();
 
@@ -255,5 +258,6 @@ export async function publishReview(_prev: FormState, form: FormData): Promise<F
   const { error } = await me.db.from("reviews").upsert(values);
   if (error) return { error: "We couldn't publish that. Try again." };
   updateTag(PUBLIC_DATA);
-  redirect(`/${me.profile.username}/products`);
+  // In a list still kept as a draft the product is not on the page yet: back to the list, where it is.
+  redirect(product.list?.is_public === false ? `/lists/${product.list_id}/edit` : `/${me.profile.username}/products`);
 }

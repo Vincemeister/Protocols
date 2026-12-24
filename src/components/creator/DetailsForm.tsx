@@ -6,6 +6,7 @@ import { Alert, BrandChip, Button, Icon, Select, TextField } from "@/components/
 import { FieldShell } from "@/components/ui/Field";
 import { findSharedLogo, saveProduct, type FormState, type SharedLogo } from "@/lib/creator/actions";
 import type { MyList } from "@/lib/creator/data";
+import { sameBrand } from "@/lib/brands/name";
 import { useDragOrder } from "./useDragOrder";
 import { usePictures } from "./usePictures";
 
@@ -43,7 +44,7 @@ export function DetailsForm({ lists, values, found }: DetailsFormProps) {
   // The logo: the one the brand shares with all its products, else one found on the page, else the one
   // already saved. The creator can leave it off this product, and put it back.
   const shared = useSharedLogo(brand);
-  const logo = shared?.logo ?? found?.logo ?? values.logo;
+  const logo = shared?.logo ?? found?.logo ?? (sameBrand(brand, values.brand) ? values.logo : undefined);
   const [logoHidden, setLogoHidden] = useState(values.hideLogo ?? false);
   const [list, setList] = useState(values.listId && lists.some((l) => l.id === values.listId) ? values.listId : lists[0]?.id ?? "new");
   const [code, setCode] = useState(values.code ?? "");
