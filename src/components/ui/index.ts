@@ -6,7 +6,7 @@ export { AsideRail, type AsideRailProps } from "./AsideRail";
 export { Avatar, type AvatarProps } from "./Avatar";
 export { Badge, type BadgeProps, type Tone } from "./Badge";
 export { BottomBar, type BottomBarItem } from "./BottomBar";
-export { BrandChip, type BrandChipProps } from "./BrandChip";
+export { BrandChip, type BrandBadge, type BrandChipProps } from "./BrandChip";
 export { Button, type ButtonProps } from "./Button";
 export { Checkbox, Toggle, type ChoiceProps } from "./Choice";
 export { CodeFrame, type CodeFrameProps } from "./CodeFrame";
