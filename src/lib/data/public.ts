@@ -1,5 +1,6 @@
 import "server-only";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
+import { dealOf, type Deal } from "./deal";
 import { datedAt, fromSource, wasEdited } from "./dated";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { fullest } from "./full";
@@ -29,9 +30,10 @@ export interface ReviewSource {
   /** Other issues or episodes that recommend the same product, newest first: "also 18 Sep 2020". */
   also?: { title?: string; url?: string; date: string }[];
 }
-export interface PublicCode {
-  code: string; label: string;
-  /** A sponsor's code, disclosed as such. */
+export interface PublicCode extends Deal {
+  /** What stands before the code or the address: "10% off with", "Up to $200 off at". */
+  label: string;
+  /** A sponsor's code on a product that is not sponsored itself (that one says so beside its source). */
   sponsor?: boolean;
   /** For codes found in a creator's sources: "Last seen 17 Oct", or "Not seen since 12 Sep" once it is stale. */
   seen?: string;
@@ -58,6 +60,8 @@ export interface PublicProduct {
   brandHidden?: boolean;
   /** The cover picture (the first), for cards and list covers; and all of them, in order, for the product page. */
   image?: string; images: string[];
+  /** The creator was paid to recommend it: every place that shows the review says so. */
+  sponsored?: boolean;
   review: string; source?: ReviewSource; code?: PublicCode; likes: number;
   added: string; addedExact: string; edited?: string;
   /** The same moment as a plain date, for the sitemap and search engines. */
@@ -99,6 +103,7 @@ export function toList(l: ListRow, owner: ProfileRow, now: Date, products: { ima
 function toProduct(pr: ProductRow, list: Pick<ListRow, "name" | "slug">, owner: PublicProduct["creator"], position: number, ix: ReturnType<typeof index>, now: Date): PublicProduct {
   const review = ix.reviewOf.get(pr.id)!;
   const code = ix.codeOf.get(pr.id);
+  const deal = code && dealOf(code);
   const listHref = `/${owner.username}/${list.slug}`;
   // For the badge a book is a book, also in a list called "Fiction".
   const shelf = pr.brand_is_author ? "Books" : list.name;
@@ -111,14 +116,15 @@ function toProduct(pr: ProductRow, list: Pick<ListRow, "name" | "slug">, owner: 
     brandHidden: !pr.brand_logo_url && isBookList(shelf) && !shopMarkOf(pr.source_url, shelf),
     images: pr.image_urls?.length ? pr.image_urls : pr.image_url ? [pr.image_url] : [],
     url: code?.link ?? pr.source_url ?? undefined, domain: pr.source_domain ?? undefined, review: review.body_text,
+    sponsored: review.sponsored || undefined,
     source: review.is_verbatim && review.source_title
       ? { title: review.source_title, url: review.source_url ?? undefined, date: review.source_published_at ? shortDate(review.source_published_at) : undefined, hint: review.quote_start_hint ?? undefined,
           also: (review.also_sources ?? []).filter((m) => m.published_at).map((m) => ({ title: m.title ?? undefined, url: m.url ?? undefined, date: shortDate(m.published_at!) })) }
       : undefined,
-    code: code?.code
+    code: code && deal
       ? {
-          code: code.code, label: code.benefit_text ? `${code.benefit_text} with` : "Code",
-          sponsor: code.kind === "sponsor" || undefined, stale: code.status === "stale" || undefined,
+          ...deal, label: code.benefit_text ? `${code.benefit_text} ${deal.code ? "with" : "at"}` : "Code",
+          sponsor: (code.kind === "sponsor" && !review.sponsored) || undefined, stale: code.status === "stale" || undefined,
           // We never claim a found code works; we say when it was last seen.
           seen: code.last_seen_at ? `${code.status === "stale" ? "Not seen since" : "Last seen"} ${dayMonth(code.last_seen_at, now)}` : undefined,
         }
@@ -155,8 +161,10 @@ export async function getProfilePage(username: string) {
     profile: toProfile(owner, ds.follow_counts),
     lists: byList.map((x) => toList(x.list, owner, now, x.products)),
     products,
-    // The Codes tab is the Products tab filtered to items with a code; it exists only when there is one.
+    // The Codes tab is the Products tab filtered to items with a current deal, a code or a link; it exists only when there is one.
     codes: products.filter((p) => p.code && !p.code.stale),
+    // The Sponsors tab: what the creator was paid to recommend, whether or not its deal still runs.
+    sponsored: products.filter((p) => p.sponsored),
   };
 }
 

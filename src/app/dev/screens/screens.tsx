@@ -105,14 +105,19 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
         <ProductCard
           creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Mudtools Sherrill rib", brand: "Mudtools" }} imageRatio="4 / 3" actions={<></>}
           review="I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does."
-          reviewNote={<SourceLine source={{ title: "The Slow Lane", date: "17 Oct 2026", hint: "bullet 3", also: [{ date: "4 Apr 2025" }, { date: "18 Sep 2020" }] }} />}
-          codeSlot={<SeenCode code={{ code: "MIRA", label: "15% off with", sponsor: true, seen: "Last seen 17 Oct" }} />}
+          reviewNote={<SourceLine source={{ title: "The Slow Lane", date: "17 Oct 2026", hint: "bullet 3", also: [{ date: "4 Apr 2025" }, { date: "18 Sep 2020" }] }} sponsored />}
+          codeSlot={<SeenCode code={{ code: "MIRA", label: "15% off with", seen: "Last seen 17 Oct" }} />}
         />
         <ProductCard
           creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Shimpo banding wheel", brand: "Shimpo" }} imageRatio="4 / 3" actions={<></>}
           review="Heavy enough that it keeps turning while I think. I bought mine second-hand and it will outlive me."
           reviewNote={<SourceLine source={{ title: "Clay Hours #112", url: "https://example.com/clay-hours-112", date: "2 Sep 2026", hint: "41:20" }} />}
           codeSlot={<SeenCode code={{ code: "CLAYHOURS", label: "Code", seen: "Not seen since 12 Sep", stale: true }} />}
+        />
+        <ProductCard
+          creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Everyday Sling 6L", brand: "Peak Design" }} imageRatio="4 / 3" actions={<></>}
+          review="A sponsor who gives an address instead of a code: the address stands where the code would."
+          codeSlot={<SeenCode code={{ link: { href: "https://example.com/mira", address: "example.com/mira" }, label: "One free week supply of glaze with a studio subscription at", sponsor: true, seen: "Last seen 21 Dec" }} />}
         />
         <ProductCard
           creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Everyday Sling 6L", brand: "Peak Design" }} imageRatio="4 / 3" actions={<></>}

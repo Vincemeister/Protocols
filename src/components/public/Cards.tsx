@@ -23,7 +23,7 @@ export interface CardData {
   images?: string[];
   creator?: { name: string; person?: string; avatar?: string }; listName?: string; number?: string;
   brand?: string; brandLogo?: string; brandBadge?: BrandBadge; brandMark?: ShopMark;
-  text: string; source?: ReviewSource; code?: PublicCode; also?: Face[]; likes: number; url?: string;
+  text: string; source?: ReviewSource; sponsored?: boolean; code?: PublicCode; also?: Face[]; likes: number; url?: string;
 }
 
 /** How many cards come as finished HTML. The rest follow by themselves once the page is up. */
@@ -78,7 +78,7 @@ function Card({ card: c, eager }: { card: CardData; eager: boolean }) {
       creator={c.creator} listName={c.listName} number={c.number}
       product={{ name: c.name, image: c.image, brand: c.brand, brandLogo: c.brandLogo, brandBadge: c.brandBadge, brandMark: c.brandMark }}
       review={c.text}
-      reviewNote={<>{c.source ? <SourceLine source={c.source} /> : null}{c.also ? <AlsoLine href={c.href} others={c.also} /> : null}</>}
+      reviewNote={<><SourceLine source={c.source} sponsored={c.sponsored} />{c.also ? <AlsoLine href={c.href} others={c.also} /> : null}</>}
       codeSlot={c.code ? <SeenCode code={c.code} /> : undefined}
       href={c.href} imageRatio="4 / 3" eager={eager}
       media={c.images ? <CardGallery images={c.images} name={c.name} href={c.href} ratio="4 / 3" eager={eager} /> : undefined}

@@ -94,7 +94,7 @@ export default async function ProductPage({ params }: { params: Params }) {
 
         {/* A long review keeps its paragraphs, and its web addresses are links. An opening that only repeats the product's name is not shown: the name is the page's title. */}
         <ReviewText text={withoutLeadingName(product.review, product.name, product.brand)} />
-        {product.source ? <SourceLine source={product.source} /> : null}
+        <SourceLine source={product.source} sponsored={product.sponsored} />
 
         {product.code ? <SeenCode code={product.code} /> : null}
 
