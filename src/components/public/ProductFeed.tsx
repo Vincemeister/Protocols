@@ -11,8 +11,8 @@ import { ViewSwitch } from "./ViewSwitch";
 interface FeedProps {
   products: PublicProduct[]; profile?: PublicProfile;
   /**
-   * `profile` heads each card with the creator and list name (Products and
-   * Codes tabs); `list` heads it with its number when the list is numbered;
+   * `profile` heads each card with the creator and list name (Products,
+   * Codes and Sponsored tabs); `list` heads it with its number when the list is numbered;
    * `mixed` is for several creators together (feed, saved, search): each card
    * is headed by its own creator.
    */
@@ -33,7 +33,7 @@ async function cardsOf({ products, profile, as, numbered }: FeedProps): Promise<
     number: as === "list" && numbered ? ordinal(p.position) : undefined,
     brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark,
     text: cardText(p.review, p.name, p.brand),
-    source: p.source, code: p.code, also: also.get(p.creator.id)?.[p.id], likes: p.likes, url: p.url,
+    source: p.source, sponsored: p.sponsored, code: p.code, also: also.get(p.creator.id)?.[p.id], likes: p.likes, url: p.url,
   }));
 }
 

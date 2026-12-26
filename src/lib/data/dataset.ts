@@ -46,6 +46,8 @@ export interface ReviewRow {
   is_verbatim?: boolean | null; source_title?: string | null; source_url?: string | null; source_published_at?: string | null; quote_start_hint?: string | null;
   /** The other sources that recommend the product, newest first (20261214000000_more_mentions.sql). */
   also_sources?: { title?: string | null; url?: string | null; published_at?: string | null }[] | null;
+  /** The creator was paid to say it (20261224220000_shared_items.sql). */
+  sponsored?: boolean | null;
 }
 export interface CodeRow {
   product_id: string; code: string | null; link: string | null; benefit_text: string | null; status: string;
@@ -86,7 +88,7 @@ const PROFILE = "id, username, display_name, avatar_url, bio, about, links, is_p
 const LIST = "id, owner_id, slug, name, intro, cover_url, is_public, numbered, position, created_at, updated_at";
 const PRODUCT = `id, list_id, owner_id, slug, name, brand, brand_logo_url, brand_id, show_brand_logo, image_url, image_urls, source_url, source_domain, position, created_at,
   brands(id, logo_url, badge),
-  reviews(product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint, also_sources),
+  reviews(product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint, also_sources, sponsored),
   referral_codes(product_id, code, link, benefit_text, status, kind, last_seen_at),
   product_like_counts(product_id, likes)`;
 
@@ -115,7 +117,8 @@ function ofDemo(keep: (p: ProductRow) => boolean): ProductRows {
   const products = demo.products.filter(keep);
   const ids = new Set(products.map((p) => p.id));
   const mine = <T extends { product_id: string }>(all: T[]) => all.filter((r) => ids.has(r.product_id));
-  return { products, reviews: mine(demo.reviews), referral_codes: mine(demo.referral_codes), like_counts: mine(demo.like_counts) };
+  const paid = new Set(demo.item_links.sponsored);
+  return { products, reviews: mine(demo.reviews).map((r) => ({ ...r, sponsored: paid.has(r.product_id) })), referral_codes: mine(demo.referral_codes), like_counts: mine(demo.like_counts) };
 }
 
 /** The rows, or an error that stops the page: a page without its data must never be kept as if it were right. */

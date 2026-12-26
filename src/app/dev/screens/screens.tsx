@@ -105,8 +105,8 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
         <ProductCard
           creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Mudtools Sherrill rib", brand: "Mudtools" }} imageRatio="4 / 3" actions={<></>}
           review="I have thrown with the same red rib for nine years. It bends exactly as far as my hand wants it to, and I have never found another that does."
-          reviewNote={<SourceLine source={{ title: "The Slow Lane", date: "17 Oct 2026", hint: "bullet 3", also: [{ date: "4 Apr 2025" }, { date: "18 Sep 2020" }] }} />}
-          codeSlot={<SeenCode code={{ code: "MIRA", label: "15% off with", sponsor: true, seen: "Last seen 17 Oct" }} />}
+          reviewNote={<SourceLine source={{ title: "The Slow Lane", date: "17 Oct 2026", hint: "bullet 3", also: [{ date: "4 Apr 2025" }, { date: "18 Sep 2020" }] }} sponsored />}
+          codeSlot={<SeenCode code={{ code: "MIRA", label: "15% off with", seen: "Last seen 17 Oct" }} />}
         />
         <ProductCard
           creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Shimpo banding wheel", brand: "Shimpo" }} imageRatio="4 / 3" actions={<></>}

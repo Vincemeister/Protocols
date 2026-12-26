@@ -2,7 +2,7 @@
 // Pure functions (no database), so they are unit-tested in tests/slug.test.ts.
 
 /** A list may not shadow the profile tabs. */
-export const RESERVED_LIST_SLUGS = ["products", "codes", "about"];
+export const RESERVED_LIST_SLUGS = ["products", "codes", "sponsored", "about"];
 
 /** "Everyday Sling 6L" → "everyday-sling-6l". Accents are folded; anything else becomes a dash. */
 export function slugify(text: string, fallback = "item") {
