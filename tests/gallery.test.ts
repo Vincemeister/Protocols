@@ -54,3 +54,14 @@ test("what could not be fetched is said by its reason", () => {
     "The shop turns our server away: Cooler, Watch. The page is gone: Old app.");
   assert.equal(sayMissing([]), "");
 });
+
+test("a number in a zoom attribute is no address (Oppo)", () => {
+  const html = `<title>Find X10</title><meta property="og:image" content="${cdn("find-x10-white.png")}"><img data-zoom-image="0"><img data-zoom-image="1">`;
+  assert.deepEqual(last(extractProduct(html, PAGE)!.images), ["find-x10-white.png"]);
+});
+
+test("an odd page does not hold the server up", () => {
+  const start = performance.now();
+  pageGallery(`<img src="https://res.example.com/image/upload/${"a_b_c_d_e_f/".repeat(12)}x.png">${"\\".repeat(200_000)}`, { name: "Desk", url: PAGE });
+  assert.ok(performance.now() - start < 1000);
+});

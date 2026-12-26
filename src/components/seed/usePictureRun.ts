@@ -5,9 +5,9 @@ import type { NoPictures, PictureAnswer } from "@/lib/seed/picture-answer";
 
 /** What to fetch for a product: its first pictures and its logo (just approved), or more pictures than it has. */
 export type Want = "first" | "more";
-export interface PictureJob { product: string; name: string; want: Want }
+export interface PictureJob { product: string; name: string; want: Want; /** How many pictures it has now. */ had?: number }
 /** Fetches for one product and answers how many it found, or why none. Throws when it could not be asked. */
-export type FetchOne = (product: string, want: Want, name: string) => Promise<PictureAnswer>;
+export type FetchOne = (product: string, want: Want, name: string, had?: number) => Promise<PictureAnswer>;
 
 export interface PictureRun { total: number; done: number; found: number; missing: { name: string; why: NoPictures }[]; running: boolean }
 
@@ -33,15 +33,18 @@ function noteTried(product: string) {
   try { localStorage.setItem(TRIED, JSON.stringify({ ...tried(), [product]: Date.now() })); } catch { /* private window: asked again next time */ }
 }
 
-const ask: FetchOne = async (product, want, name) => {
-  const res = await fetch("/api/curation/pictures", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ product, want, name }) });
+const ask: FetchOne = async (product, want, name, had) => {
+  const res = await fetch("/api/curation/pictures", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ product, want, name, had }) });
   if (!res.ok) throw new Error(String(res.status));
   const answer = (await res.json()) as PictureAnswer;
   noteTried(product);
   return answer;
 };
 
-/** A question that got no answer (the connection dropped, the server was busy) is asked once more. */
+/**
+ * A question that got no answer (the connection dropped, the server was busy) is asked once more. The first may have been
+ * carried out all the same, when only the answer was lost (a laptop going to sleep): `had` lets the server say so.
+ */
 const askTwice = (fetchOne: FetchOne): FetchOne => (...job) => fetchOne(...job).catch(async () => {
   await new Promise((go) => setTimeout(go, 1500));
   return fetchOne(...job);
@@ -68,8 +71,8 @@ export function usePictureRun({ fetchOne = ask, finish }: { fetchOne?: FetchOne;
 
     const work = async () => {
       for (let job = s.queue.shift(); job; job = s.queue.shift()) {
-        const { product, name, want } = job;
-        const { found, why } = await askTwice(fetchOne)(product, want, name).catch((): PictureAnswer => ({ found: 0, why: "slow" }));
+        const { product, name, want, had } = job;
+        const { found, why } = await askTwice(fetchOne)(product, want, name, had).catch((): PictureAnswer => ({ found: 0, why: "lost" }));
         setRun((r) => r && { ...r, done: r.done + 1, found: r.found + (found ? 1 : 0), missing: found ? r.missing : [...r.missing, { name, why: why ?? "none" }] });
       }
       s.active -= 1;
