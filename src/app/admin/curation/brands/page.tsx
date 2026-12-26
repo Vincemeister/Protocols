@@ -17,7 +17,7 @@ export const maxDuration = 60;
 // C18, third tab: one logo per brand, and how its badge looks. Anyone but an admin gets "not found".
 export default function BrandsPage() {
   return (
-    <Screen title="Curation queue" backHref="/settings">
+    <Screen title="Curation queue" backHref="/settings" backExact current="Profile">
       <BrandList />
     </Screen>
   );

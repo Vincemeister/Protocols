@@ -9,6 +9,7 @@ import { profileLinks } from "@/components/public/links";
 import { LiveProfileHeader, ShareIcon } from "@/components/social/controls";
 import { Button, Icon, TopBar } from "@/components/ui";
 import { SAMPLE, getCreators, getProfilePage } from "@/lib/data/public";
+import { signInHref } from "@/lib/auth/next";
 import { compact } from "@/lib/format";
 import { creditOf } from "@/lib/people-photos";
 import { isDemo } from "@/lib/data/demo";
@@ -48,8 +49,8 @@ export default async function ProfileLayout({ children, params }: { children: Re
   const counts = {
     followers: { value: compact(profile.followers), label: profile.followers === 1 ? "follower" : "followers" },
     following: { value: compact(profile.following), label: "following" },
-    lists: { value: compact(lists.length), label: lists.length === 1 ? "list" : "lists" },
-    products: { value: compact(products.length), label: products.length === 1 ? "product" : "products" },
+    lists: { value: compact(lists.length), label: lists.length === 1 ? "list" : "lists", href: `/${profile.username}` },
+    products: { value: compact(products.length), label: products.length === 1 ? "product" : "products", href: `/${profile.username}/products` },
   };
   const header = {
     profileId: profile.id, name: profile.name, handle: `@${profile.username}`, avatar: profile.avatar, bio: profile.bio,
@@ -74,7 +75,7 @@ export default async function ProfileLayout({ children, params }: { children: Re
                 ) : viewer ? (
                   <ShareIcon title={profile.name} label="Share profile" />
                 ) : (
-                  <Button variant="link" size="sm" href="/sign-in" label="Sign in" style={{ marginRight: "var(--space-2)" }} />
+                  <Button variant="link" size="sm" href={signInHref(`/${profile.username}`)} label="Sign in" style={{ marginRight: "var(--space-2)" }} />
                 )
               }
             </ForViewer>
@@ -85,19 +86,22 @@ export default async function ProfileLayout({ children, params }: { children: Re
       <ForViewer>
         {(viewer) => {
           const own = viewer?.profile?.id === profile.id;
+          // Who follows and is followed is only for the creator to see.
+          const followers = own ? { ...counts.followers, href: "/follows" } : counts.followers;
+          const followed = own ? { ...counts.following, href: "/follows/following" } : counts.following;
           const following = !!viewer?.following.has(profile.id);
           return (
             <>
               <div className="app-mobile-only">
                 <LiveProfileHeader
                   {...header} own={own} following={following} links={profileLinks(profile.links, true)}
-                  counts={[counts.followers, counts.lists, counts.products]}
+                  counts={[followers, counts.lists, counts.products]}
                 />
               </div>
               <div className="app-desktop-only">
                 <LiveProfileHeader
                   {...header} large own={own} following={following} links={profileLinks(profile.links, false)}
-                  counts={[counts.followers, counts.following, counts.lists, counts.products]}
+                  counts={[followers, followed, counts.lists, counts.products]}
                 />
               </div>
             </>

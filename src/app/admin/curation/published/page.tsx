@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Published reviews", robots: { index:
 // C18, second tab: the creators with something published; each opens its own list. Anyone but an admin gets "not found".
 export default function PublishedPage() {
   return (
-    <Screen title="Curation queue" backHref="/settings">
+    <Screen title="Curation queue" backHref="/settings" backExact current="Profile">
       <Creators />
     </Screen>
   );

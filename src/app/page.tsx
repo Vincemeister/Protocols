@@ -6,7 +6,7 @@ import { AutoMore } from "@/components/me/AutoMore";
 import { People } from "@/components/me/People";
 import { ProductFeed } from "@/components/public/ProductFeed";
 import { Landing } from "@/components/landing/Landing";
-import { EmptyState, Icon, MarkLoader, TopBar } from "@/components/ui";
+import { Button, EmptyState, Icon, MarkLoader, TopBar } from "@/components/ui";
 import { getFullCreators, getFeed } from "@/lib/data/public";
 import { plural } from "@/lib/format";
 import { getViewer } from "@/lib/viewer";
@@ -54,7 +54,12 @@ async function HomeFor({ searchParams }: Props) {
       {products.length ? (
         <>
           <ProductFeed products={products} as="mixed" />
-          {more ? <AutoMore href={`/?pages=${pages + 1}`} /> : null}
+          {more ? <AutoMore href={`/?pages=${pages + 1}`} /> : (
+            <div className="me-end">
+              <p className="body-sm me-muted">You&apos;ve seen everything from the creators you follow.</p>
+              <Button href="/creators" label="Find more creators" />
+            </div>
+          )}
         </>
       ) : (
         <>

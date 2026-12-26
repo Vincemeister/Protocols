@@ -16,16 +16,25 @@ export interface SideNavProps {
   /** URL of a specific mark file. Leave out to get the mark that follows the theme. */
   mark?: string;
   homeHref?: string;
-  user?: { name: string; handle?: string; avatar?: string };
+  user?: { name: string; handle?: string; avatar?: string; /** Beyond index.d.ts: their own profile. */ href?: string };
 }
 
 export function SideNav({ items, mark, homeHref = "/", user }: SideNavProps) {
+  const who = user?.name ? (
+    <>
+      <Avatar name={user.name} src={user.avatar} size={40} />
+      <div>
+        <div className="fv-name">{user.name}</div>
+        {user.handle ? <div className="fv-handle">{user.handle}</div> : null}
+      </div>
+    </>
+  ) : null;
   return (
     <nav className="fv-rail" aria-label="Main">
-      <a className="fv-rail-brand" href={homeHref}>
+      <Link className="fv-rail-brand" href={homeHref}>
         {mark ? <img src={mark} alt="" /> : <Mark />}
         <span className="fv-wordmark">{APP_NAME}</span>
-      </a>
+      </Link>
       <div className="fv-rail-items">
         {items.map((it) => {
           const props = { className: "fv-rail-item", "aria-current": it.current ? ("page" as const) : undefined };
@@ -44,13 +53,7 @@ export function SideNav({ items, mark, homeHref = "/", user }: SideNavProps) {
         })}
       </div>
       {user?.name ? (
-        <div className="fv-rail-foot">
-          <Avatar name={user.name} src={user.avatar} size={40} />
-          <div>
-            <div className="fv-name">{user.name}</div>
-            {user.handle ? <div className="fv-handle">{user.handle}</div> : null}
-          </div>
-        </div>
+        <div className="fv-rail-foot">{user.href ? <Link className="rail-user" href={user.href}>{who}</Link> : who}</div>
       ) : null}
     </nav>
   );

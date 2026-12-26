@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ForViewer } from "@/components/frame/ForViewer";
 import { MarksFor, MarksProvider } from "@/components/social/marks";
-import { getAlso } from "@/lib/data/discover";
+import { getAlso, getBrandLinks } from "@/lib/data/discover";
 import type { PublicProduct, PublicProfile } from "@/lib/data/public";
 import { ordinal } from "@/lib/format";
 import { cardText } from "@/lib/review-text";
@@ -14,8 +14,9 @@ interface FeedProps {
    * `profile` heads each card with the creator and list name (Products,
    * Codes and Sponsors tabs); `list` heads it with its number when the list is numbered;
    * `mixed` is for several creators together (feed, saved, search): each card
-   * is headed by its own creator, and that heading leads to their profile.
-   * (On `profile` it would lead to the page one is on, so it is no link there.)
+   * is headed by its own creator, whose photo and name lead to their profile.
+   * (On `profile` they would lead to the page one is on, so they are no link
+   * there.) The list name leads to the list in both.
    */
   as: "profile" | "list" | "mixed"; numbered?: boolean;
 }
@@ -27,12 +28,13 @@ interface FeedProps {
  */
 async function cardsOf({ products, profile, as, numbered }: FeedProps): Promise<CardData[]> {
   const also = new Map(await Promise.all([...new Set(products.map((p) => p.creator.id))].map(async (id) => [id, await getAlso(id)] as const)));
+  const brands = await getBrandLinks();
   return products.map((p) => ({
     id: p.id, name: p.name, href: p.href, image: p.image, images: p.images.length > 1 ? p.images : undefined,
     creator: as === "mixed" ? { name: p.creator.username, person: p.creator.name, avatar: p.creator.avatar, href: `/${p.creator.username}` } : as === "profile" && profile ? { name: profile.username, person: profile.name, avatar: profile.avatar } : undefined,
-    listName: as === "list" ? undefined : p.list.name,
+    listName: as === "list" ? undefined : p.list.name, listHref: as === "list" ? undefined : p.list.href,
     number: as === "list" && numbered ? ordinal(p.position) : undefined,
-    brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark,
+    brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark, brandHref: p.brand && !p.brandMark ? brands[p.brand] : undefined,
     text: cardText(p.review, p.name, p.brand),
     source: p.source, sponsored: p.sponsored, code: p.code, also: also.get(p.creator.id)?.[p.id], url: p.url,
   }));

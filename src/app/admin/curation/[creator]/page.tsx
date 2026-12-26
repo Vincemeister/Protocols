@@ -17,7 +17,7 @@ export const maxDuration = 60;
 // C18 for one creator: what is waiting for their page.
 export default function CreatorQueuePage({ params }: { params: Params }) {
   return (
-    <Screen title="Curation queue" backHref="/admin/curation">
+    <Screen title="Curation queue" backHref="/admin/curation" backExact current="Profile">
       <Queue params={params} />
     </Screen>
   );

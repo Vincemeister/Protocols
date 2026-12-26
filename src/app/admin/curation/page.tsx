@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Curation queue", robots: { index: fa
 // The first screen is the creators with something waiting; each opens its own queue.
 export default function CurationPage() {
   return (
-    <Screen title="Curation queue" backHref="/settings">
+    <Screen title="Curation queue" backHref="/settings" backExact current="Profile">
       <Creators />
     </Screen>
   );

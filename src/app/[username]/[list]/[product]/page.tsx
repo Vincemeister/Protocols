@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { AlsoRecommended } from "@/components/discover/AlsoRecommended";
+import { MoreInList } from "@/components/discover/More";
+import { getBrandLinks } from "@/lib/data/discover";
 import { Gallery } from "@/components/public/Gallery";
 import { ReviewText } from "@/components/public/ReviewText";
 import { SeenCode } from "@/components/public/SeenCode";
@@ -47,12 +49,15 @@ export default async function ProductPage({ params }: { params: Params }) {
     notFound();
   }
   const { profile, list, product } = page;
+  const chip = (product.brand && !product.brandHidden) || product.brandMark
+    ? <BrandChip name={product.brand ?? ""} logo={product.brandLogo} badge={product.brandBadge} mark={product.brandMark} /> : null;
+  const brandHref = product.brand && !product.brandMark ? (await getBrandLinks())[product.brand] : undefined;
 
   return (
     <AppFrame except={profile.username}>
       <StructuredData data={productData(page, siteUrl())} />
       <TopBar
-        title={list.name} backHref={list.href} backLabel={`Back to ${list.name}`}
+        title={list.name} titleHref={list.href} backHref={list.href} backLabel="Back"
         trailing={<ShareIcon title={`${product.name}, ${product.source ? "recommended" : "reviewed"} by ${profile.name}`} label="Share product" />}
       />
       <ForViewer>
@@ -71,18 +76,18 @@ export default async function ProductPage({ params }: { params: Params }) {
             <h2 className="heading-4">{product.name}</h2>
             {product.domain ? <p className="caption app-muted">Via {product.domain}</p> : null}
           </div>
-          {(product.brand && !product.brandHidden) || product.brandMark ? <BrandChip name={product.brand ?? ""} logo={product.brandLogo} badge={product.brandBadge} mark={product.brandMark} /> : null}
+          {chip && brandHref ? <Link className="brand-link" href={brandHref} aria-label={`More from ${product.brand}`}>{chip}</Link> : chip}
         </div>
 
         <div className="app-row">
-          <Avatar name={profile.name} src={profile.avatar} size={40} />
+          <Link className="card-photo-link" href={`/${profile.username}`} tabIndex={-1} aria-hidden="true"><Avatar name={profile.name} src={profile.avatar} size={40} /></Link>
           <div className="app-row-text">
-            <Link href={`/${profile.username}`} className="body-sm app-strong" style={{ color: "inherit", textDecoration: "none", display: "block" }}>
+            <Link href={`/${profile.username}`} className="body-sm app-strong quiet-link is-block">
               {profile.name}
             </Link>
             <div className="caption app-muted">
               {/* Where it sits ("02 of 3") was dropped on 14 Dec: the list's own page shows the order. */}
-              In {list.name}
+              In <Link className="quiet-link" href={list.href}>{list.name}</Link>
             </div>
           </div>
           <ForViewer>
@@ -128,6 +133,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         ) : null}
       </div>
       <AlsoRecommended product={product} />
+      <MoreInList list={list} products={page.more} />
     </AppFrame>
   );
 }

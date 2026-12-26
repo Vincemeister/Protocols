@@ -49,6 +49,11 @@
 .strip-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .strip .product-tile:hover .strip-name { color: var(--accent); }
 
+/* The end of a product or list page: the way on to the next. */
+.more { border-top: 1px solid var(--line); }
+.more .strip { border-bottom: 0; }
+.fv-product + .more, .product-rows + .more { border-top: 0; }
+
 /* The creators directory. */
 .directory-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-4); }
 .directory-card + .directory-card { border-top: 1px solid var(--line); }

@@ -9,7 +9,7 @@ import { getFollowIds } from "@/lib/me/data";
 /** C12 Followers / following: one screen, two tabs, each with its own address. */
 export function FollowsScreen({ tab }: { tab: "followers" | "following" }) {
   return (
-    <Screen title="Followers" backHref="/settings">
+    <Screen title="Followers" backHref="/settings" current="Profile">
       <Follows tab={tab} />
     </Screen>
   );

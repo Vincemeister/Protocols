@@ -29,6 +29,7 @@
 
 /* The signed-out bar at the bottom of a phone: one sentence and one way in. */
 .visitor-bar { display: flex; align-items: center; gap: var(--space-3); height: var(--bar-mobile); padding: 0 var(--space-3) 0 var(--space-4); box-sizing: border-box; background: var(--surface-raised); border-top: 1px solid var(--line); }
+.visitor-bar .fv-icon-btn { flex: none; justify-content: center; width: var(--control-lg); height: var(--control-lg); margin: 0 calc(var(--space-2) * -1) 0 calc(var(--space-3) * -1); }
 .visitor-bar p { flex: 1; margin: 0; color: var(--ink-muted); }
 
 /* Cards and headers follow the column: 16px gutters on a phone, none on desktop
@@ -149,6 +150,7 @@
   .app-aside .fv-aside-grid { grid-template-columns: 1fr; }
   .app-aside .fv-list-card { aspect-ratio: 3 / 2; }
   .app-aside .cover-mosaic img:nth-child(n + 7) { display: none; }
+  .app-aside .fv-aside-more { padding-left: 0; }
   .app-aside .fv-user-card { gap: var(--space-2); }
   .app-aside { display: block; flex: 0 0 var(--rail-aside); position: sticky; top: 0; height: 100vh; align-self: flex-start; overflow-y: auto; }
 }
@@ -178,9 +180,19 @@
 .fv-product-review { line-height: 26px; }
 /* A card's review opens the product page, like its picture and title (ProductCard). It keeps the review's
    look: no link colour, no underline. tabIndex -1 there: the title is the keyboard's one stop per card. */
-.card-review-link { color: inherit; text-decoration: none; }
-/* The head of a card in a feed of several creators: photo and name lead to their profile. */
-.card-creator-link { text-decoration: none; }
+.card-review-link, .card-review-link:hover { color: inherit; text-decoration: none; }
+/* Names that are links (creator, list, the top bar's title, a profile's counts): they look like the text they are, and answer when pointed at.
+   Their tap area is a little taller than the line. */
+.quiet-link, .topbar-title-link, .fv-profile-counts a { color: inherit; text-decoration: none; }
+.quiet-link:hover, .topbar-title-link:hover, .fv-profile-counts a:hover { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.quiet-link { padding-block: var(--space-1); }
+.quiet-link.is-block { display: block; padding-block: 0; }
+.fv-product-creator .quiet-link { display: inline-block; padding-block: 0; }
+.card-photo-link, .brand-link { display: flex; flex: none; text-decoration: none; }
+.brand-link:hover .fv-brand-chip { outline: 1px solid var(--line-strong); }
+.rail-user { display: flex; align-items: center; gap: var(--space-2); min-width: 0; text-decoration: none; }
+.rail-user:hover .fv-name { text-decoration: underline; text-underline-offset: 3px; }
+:is(.quiet-link, .topbar-title-link, .brand-link, .rail-user, .fv-profile-counts a):focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Links inside a review (ReviewText): the `link` token, underlined on hover only, and a long site name may break. */
 .review-text a { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
 .review-text a:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }

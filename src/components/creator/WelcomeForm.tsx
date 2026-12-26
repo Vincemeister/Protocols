@@ -13,12 +13,14 @@ interface WelcomeFormProps {
   suggestedUsername?: string;
   /** "favolist.com/" — the site's own address, shown before the username. */
   host: string;
+  /** They signed in from a creator's page and go back to it from here, not on to a first list. */
+  returns?: boolean;
 }
 
 type Availability = "idle" | "checking" | "available" | "taken" | "invalid";
 
 /** B5, first step: name, username, photo, one line. It gives the person the profile every later screen needs. */
-export function WelcomeForm({ suggestedUsername = "", host }: WelcomeFormProps) {
+export function WelcomeForm({ suggestedUsername = "", host, returns }: WelcomeFormProps) {
   const photo = useImageFile(800);
   const [username, setUsername] = useState(suggestedUsername);
   const [availability, setAvailability] = useState<Availability>("idle");
@@ -55,7 +57,7 @@ export function WelcomeForm({ suggestedUsername = "", host }: WelcomeFormProps) 
   return (
     <div className="creator-screen">
       <div className="creator-sheet">
-        <TopBar brand trailing={<span className="caption creator-step" style={{ paddingRight: "var(--space-4)" }}>1 of 3</span>} />
+        <TopBar brand trailing={<span className="caption creator-step" style={{ paddingRight: "var(--space-4)" }}>{returns ? null : "1 of 3"}</span>} />
         <main className="creator-main is-roomy" style={{ gap: "var(--space-5)" }}>
           <form action={submit}>
             <div className="creator-intro">
@@ -94,9 +96,9 @@ export function WelcomeForm({ suggestedUsername = "", host }: WelcomeFormProps) 
               <Button
                 type="submit" variant="primary" size="lg" block
                 disabled={pending || availability === "taken" || availability === "invalid"}
-                label={pending ? "Saving…" : "Next: your first list"}
+                label={pending ? "Saving…" : returns ? "Save and go back" : "Next: your first list"}
               />
-              <p className="caption">Then one product with a review, and your page is live.</p>
+              <p className="caption">{returns ? "You can start your own lists whenever you like." : "Then one product with a review, and your page is live."}</p>
             </div>
           </form>
         </main>

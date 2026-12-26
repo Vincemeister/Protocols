@@ -17,7 +17,7 @@ export interface ProfileHeaderProps {
   links?: ProfileLink[];
   /** One link; kept for compatibility. */
   link?: ProfileLink;
-  counts?: { value: string; label: string }[];
+  counts?: { value: string; label: string; /** Beyond index.d.ts: where the count leads. */ href?: string }[];
   /** 144px avatar and display type (desktop). */
   large?: boolean;
   /** Your own profile: Edit instead of Follow. */
@@ -85,7 +85,7 @@ export function ProfileHeader({
       {counts ? (
         <ul className="fv-profile-counts">
           {counts.map((c) => (
-            <li key={c.label}><b>{c.value}</b>{c.label}</li>
+            <li key={c.label}>{c.href ? <Link href={c.href} scroll={false}><b>{c.value}</b>{c.label}</Link> : <><b>{c.value}</b>{c.label}</>}</li>
           ))}
         </ul>
       ) : null}

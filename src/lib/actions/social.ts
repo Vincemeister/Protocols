@@ -1,7 +1,9 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { signInHref } from "@/lib/auth/next";
 import { FOLLOW_COUNTS, creatorTag } from "@/lib/data/dataset";
 import { createUserClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
@@ -10,9 +12,17 @@ import { getViewer } from "@/lib/viewer";
 // user; the database's row-level rules make sure nobody can do it for someone
 // else. A signed-out visitor is sent to sign in.
 
+/** The page the button was pressed on, to return to after signing in. */
+async function fromPage() {
+  const page = (await headers()).get("referer");
+  if (!page || !URL.canParse(page)) return null;
+  const { pathname, search } = new URL(page);
+  return pathname + search;
+}
+
 async function me() {
   const viewer = await getViewer();
-  if (!viewer) redirect("/sign-in");
+  if (!viewer) redirect(signInHref(await fromPage()));
   // Signed in but no username yet: onboarding (phase 4) will take over here.
   if (!viewer.profile) redirect("/");
   return { id: viewer.profile.id, db: await createUserClient() };

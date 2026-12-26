@@ -31,6 +31,19 @@ async function alsoByProduct(creatorId: string): Promise<Record<string, Face[]>>
     return by.length ? [[e.id, by]] : [];
   }));
 }
+/**
+ * Where a brand's badge leads: a search for the brand, for the brands with more than one product
+ * here (a link to the one product it is on would be a dead end). By the name as it is written on the product.
+ */
+export async function getBrandLinks(): Promise<Record<string, string>> {
+  "use cache";
+  publicData();
+  const { entries } = await catalogue();
+  const count = new Map<string, number>();
+  for (const { brand } of entries) if (brand) count.set(brand.toLowerCase(), (count.get(brand.toLowerCase()) ?? 0) + 1);
+  return Object.fromEntries(entries.flatMap(({ brand }) => (brand && count.get(brand.toLowerCase())! > 1 ? [[brand, `/search?q=${encodeURIComponent(brand)}`]] : [])));
+}
+
 /** For cards: who else recommends each product of a creator, only for the products somebody else does. React's cache() reads it once per page, however many cards ask. */
 export const getAlso = cache(alsoByProduct);
 
