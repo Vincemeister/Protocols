@@ -654,24 +654,6 @@
       "following": 2
     }
   ],
-  "like_counts": [
-    {
-      "product_id": "0d1aed05-cbae-5284-a116-a55334331097",
-      "likes": 2
-    },
-    {
-      "product_id": "03d769b9-8c89-5438-a54a-5837348bc5da",
-      "likes": 1
-    },
-    {
-      "product_id": "d1e54113-f57f-5668-a9e8-121fb4ed620d",
-      "likes": 2
-    },
-    {
-      "product_id": "d182a6ed-2f83-53fa-a20a-52b0ab1e0e50",
-      "likes": 1
-    }
-  ],
   "item_links": {
     "products": [
       {

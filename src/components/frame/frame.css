@@ -51,7 +51,7 @@
 .app-stack { display: flex; flex-direction: column; gap: var(--space-3); }
 .app-about { font-weight: 300; white-space: pre-line; margin: 0; }
 
-/* Pressed state of the heart and bookmark: the icon fills, in ink (pink stays reserved for "Go to product"). */
+/* Pressed state of the bookmark: the icon fills, in ink (pink stays reserved for "Go to product"). */
 .fv-icon-btn[aria-pressed="true"] { color: var(--ink); }
 .fv-icon-btn[aria-pressed="true"] .fv-icon, .fv-btn.is-on .fv-icon { fill: currentColor; }
 
@@ -114,7 +114,6 @@
 .product-cta { display: flex; gap: var(--space-2); }
 .product-cta > a { flex: 1; }
 .product-meta { padding-top: 0; }
-.product-meta > :last-child { margin-left: auto; }
 
 @media (min-width: 992px) {
   .app-rail { display: block; flex: 0 0 var(--rail-nav); position: sticky; top: 0; height: 100vh; align-self: flex-start; }

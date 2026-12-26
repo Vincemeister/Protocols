@@ -6,7 +6,7 @@ import { FOLLOW_COUNTS, creatorTag } from "@/lib/data/dataset";
 import { createUserClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
 
-// Follow, like and save. Each is one row added or removed as the signed-in
+// Follow and save. Each is one row added or removed as the signed-in
 // user; the database's row-level rules make sure nobody can do it for someone
 // else. A signed-out visitor is sent to sign in.
 
@@ -27,15 +27,6 @@ export async function setFollow(profileId: string, on: boolean) {
   updateTag(creatorTag(profileId));
   updateTag(creatorTag(id));
   updateTag(FOLLOW_COUNTS);
-}
-
-export async function setLike(productId: string, on: boolean) {
-  const { id, db } = await me();
-  if (on) await db.from("likes").upsert({ user_id: id, product_id: productId }, { ignoreDuplicates: true });
-  else await db.from("likes").delete().match({ user_id: id, product_id: productId });
-  const { data } = await db.from("products").select("owner_id").eq("id", productId).maybeSingle<{ owner_id: string }>();
-  if (data) updateTag(creatorTag(data.owner_id));
-  refresh();
 }
 
 export async function setSaved(target: { productId: string } | { listId: string }, on: boolean) {

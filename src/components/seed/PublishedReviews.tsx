@@ -165,7 +165,7 @@ function Move({ review: r, lists, move }: { review: PublishedReview; lists: Cura
   );
 }
 
-/** Off the page and back to Waiting, after a question: likes and saves of it are lost. */
+/** Off the page and back to Waiting, after a question: saves of it are lost. */
 function TakeBack({ review: r, takeBack }: { review: PublishedReview; takeBack: PublishedActions["takeBack"] }) {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string>();
@@ -176,7 +176,7 @@ function TakeBack({ review: r, takeBack }: { review: PublishedReview; takeBack: 
       {asking ? (
         <Modal
           alert title={`Take ${r.name} off the page?`} onClose={() => { if (!pending) setAsking(false); }}
-          body={<><p>It waits for approval again, with its review as it is now. Its pictures are removed, and so is anyone&apos;s like or save of it.</p>{error ? <Alert tone="danger" message={error} /> : null}</>}
+          body={<><p>It waits for approval again, with its review as it is now. Its pictures are removed, and so is anyone&apos;s save of it.</p>{error ? <Alert tone="danger" message={error} /> : null}</>}
           actions={[
             { label: "Cancel", variant: "tertiary", disabled: pending, onClick: () => setAsking(false) },
             {

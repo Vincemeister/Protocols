@@ -23,7 +23,7 @@ export interface CardData {
   images?: string[];
   creator?: { name: string; person?: string; avatar?: string }; listName?: string; number?: string;
   brand?: string; brandLogo?: string; brandBadge?: BrandBadge; brandMark?: ShopMark;
-  text: string; source?: ReviewSource; sponsored?: boolean; code?: PublicCode; also?: Face[]; likes: number; url?: string;
+  text: string; source?: ReviewSource; sponsored?: boolean; code?: PublicCode; also?: Face[]; url?: string;
 }
 
 /** How many cards come as finished HTML. The rest follow by themselves once the page is up. */
@@ -83,9 +83,9 @@ function Card({ card: c, eager }: { card: CardData; eager: boolean }) {
       href={c.href} imageRatio="4 / 3" eager={eager}
       media={c.images ? <CardGallery images={c.images} name={c.name} href={c.href} ratio="4 / 3" eager={eager} /> : undefined}
       actions={
-        // Like, save, and "Go to product". (Comments are v2.)
+        // Save, and "Go to product". (No likes, see CLAUDE.md; comments are v2.)
         <div className="fv-product-actions">
-          <CardMarks id={c.id} likes={c.likes} />
+          <CardMarks id={c.id} />
           {c.url ? (
             <a className="fv-icon-btn fv-icon-btn-right" href={c.url} target="_blank" rel="noopener">
               Go to product <Icon name="external-link" size="sm" />

@@ -57,13 +57,12 @@ export interface CodeRow {
 export interface Dataset {
   profiles: ProfileRow[]; lists: ListRow[]; products: ProductRow[]; reviews: ReviewRow[]; referral_codes: CodeRow[];
   follow_counts: { profile_id: string; followers: number; following: number }[];
-  like_counts: { product_id: string; likes: number }[];
 }
 
 /** On everything below. After a write, server actions call refreshCreators() or refreshEverything() (refresh.ts), so what they changed shows at once. */
 export const PUBLIC_DATA = "public-data";
 /**
- * On whatever shows one creator's products or counts. A save, a like or a
+ * On whatever shows one creator's products or counts. A save or a
  * follow refreshes the pages with this creator on them and no others: with one
  * tag for everything, each would throw away every finished page of the site.
  */
@@ -89,27 +88,25 @@ const LIST = "id, owner_id, slug, name, intro, cover_url, is_public, numbered, p
 const PRODUCT = `id, list_id, owner_id, slug, name, brand, brand_logo_url, brand_id, show_brand_logo, image_url, image_urls, source_url, source_domain, position, created_at,
   brands(id, logo_url, badge),
   reviews(product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint, also_sources, sponsored),
-  referral_codes(product_id, code, link, benefit_text, status, kind, last_seen_at),
-  product_like_counts(product_id, likes)`;
+  referral_codes(product_id, code, link, benefit_text, status, kind, last_seen_at)`;
 
 type One<T> = T | T[] | null;
 type WholeProduct = ProductRow & {
   brand_id: string | null; show_brand_logo: boolean; brands: One<{ id: string; logo_url: string; badge: BrandBadge }>;
-  reviews: One<ReviewRow>; referral_codes: One<CodeRow>; product_like_counts: One<{ product_id: string; likes: number }>;
+  reviews: One<ReviewRow>; referral_codes: One<CodeRow>;
 };
 /** PostgREST answers a joined table as one row or as many, by what it knows of the keys. */
 const rows = <T,>(one: One<T>): T[] => (Array.isArray(one) ? one : one ? [one] : []);
 
-type ProductRows = Pick<Dataset, "products" | "reviews" | "referral_codes" | "like_counts">;
+type ProductRows = Pick<Dataset, "products" | "reviews" | "referral_codes">;
 
 function unpack(whole: WholeProduct[]): ProductRows {
-  const joined = new Set(["brands", "reviews", "referral_codes", "product_like_counts", "brand_id", "show_brand_logo"]);
+  const joined = new Set(["brands", "reviews", "referral_codes", "brand_id", "show_brand_logo"]);
   const plain = whole.map((p) => Object.fromEntries(Object.entries(p).filter(([column]) => !joined.has(column))) as unknown as ProductRow);
   return {
     products: applyBrands(plain, whole.flatMap((p) => rows(p.brands)), whole),
     reviews: whole.flatMap((p) => rows(p.reviews)),
     referral_codes: whole.flatMap((p) => rows(p.referral_codes)),
-    like_counts: whole.flatMap((p) => rows(p.product_like_counts)),
   };
 }
 
@@ -118,7 +115,7 @@ function ofDemo(keep: (p: ProductRow) => boolean): ProductRows {
   const ids = new Set(products.map((p) => p.id));
   const mine = <T extends { product_id: string }>(all: T[]) => all.filter((r) => ids.has(r.product_id));
   const paid = new Set(demo.item_links.sponsored);
-  return { products, reviews: mine(demo.reviews).map((r) => ({ ...r, sponsored: paid.has(r.product_id) })), referral_codes: mine(demo.referral_codes), like_counts: mine(demo.like_counts) };
+  return { products, reviews: mine(demo.reviews).map((r) => ({ ...r, sponsored: paid.has(r.product_id) })), referral_codes: mine(demo.referral_codes) };
 }
 
 /** The rows, or an error that stops the page: a page without its data must never be kept as if it were right. */
@@ -164,7 +161,7 @@ export async function loadProducts(ids: string[]): Promise<ProductRows> {
   publicData();
   const wanted = new Set(ids);
   if (!hasSupabase()) return ofDemo((p) => wanted.has(p.id));
-  if (!ids.length) return { products: [], reviews: [], referral_codes: [], like_counts: [] };
+  if (!ids.length) return { products: [], reviews: [], referral_codes: [] };
   const db = createPublicClient();
   // The ids travel in the address of the request, which has a limit of its own: a hundred at a time.
   const parts = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
