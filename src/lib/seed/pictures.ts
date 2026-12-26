@@ -1,9 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isBrandSite } from "@/lib/brands/site";
-import { shareLogo } from "@/lib/brands/store";
+import { logoFor, shareLogo } from "@/lib/brands/store";
 import { MIN_LOGO, storeImageFromUrl } from "@/lib/creator/images";
 import { scrapeProduct } from "@/lib/scrape";
+import type { ProductDetails } from "@/lib/scrape/extract";
 
 // A curated product's pictures and brand logo, read from a page the way a
 // creator's pasted link is and copied into storage. Used one product at a
@@ -36,10 +36,9 @@ export async function picturesFromPage(me: Fetcher, product: string, url: string
   // The product is already named, so a page that would not open but gave a picture away (Amazon) is still good for that.
   const images = (found?.ok ? found.product.images : found?.images ?? []).slice(0, PICTURES);
   if (images.length <= moreThan) return 0;
-  const foundLogo = found?.ok ? found.product.logo : undefined;
   const [stored, mark] = await Promise.all([
     Promise.all(images.map((image) => storeImageFromUrl(me.db, me.uid, image))),
-    logo && foundLogo ? brandLogo(me, product, foundLogo, url) : null,
+    logo && found?.ok ? brandLogo(me, product, found.product, url) : null,
   ]);
   const kept = stored.filter((address): address is string => Boolean(address));
   if (!kept.length || kept.length <= moreThan) return 0;
@@ -53,18 +52,19 @@ export async function picturesFromPage(me: Fetcher, product: string, url: string
  * its products; found elsewhere (a retailer may show its own), it is answered
  * for this product alone.
  */
-async function brandLogo(me: Fetcher, product: string, found: string, page: string): Promise<string | null> {
+async function brandLogo(me: Fetcher, product: string, found: ProductDetails, page: string): Promise<string | null> {
   const { data: brand } = await me.db.rpc("seed_brand_of", { product });
   if (brand?.logo_url || brand?.book) return null; // a book's "brand" is its author, who has no logo
-  if (brand?.id && isBrandSite(brand.name, page) && (await shareLogo(me.db, brand.id, found))) return null;
-  return storeImageFromUrl(me.db, me.uid, found, MIN_LOGO);
+  const logo = brand?.name ? await logoFor(brand.name, page, found) : found.logo ? { url: found.logo, own: false } : null;
+  if (!logo || (brand?.id && logo.own && (await shareLogo(me.db, brand.id, logo.url)))) return null;
+  return storeImageFromUrl(me.db, me.uid, logo.url, MIN_LOGO);
 }
 
 /** Only the logo, for a product that already has its pictures (they are sent back unchanged: the database sets both together). */
 export async function logoFromPage(me: Fetcher, product: string, url: string, pictures: string[]): Promise<void> {
   if (!/^https?:\/\//.test(url)) return;
   const found = await scrapeProduct(url).catch(() => null);
-  if (!found?.ok || !found.product.logo) return;
-  const logo = await brandLogo(me, product, found.product.logo, url);
+  if (!found?.ok) return;
+  const logo = await brandLogo(me, product, found.product, url);
   if (logo) await me.db.rpc("seed_set_pictures", { product, pictures, logo });
 }

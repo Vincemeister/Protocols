@@ -23,10 +23,15 @@ export function isBrandSite(brand: string, page: string | null | undefined): boo
   return letters(host.replace(/\.[^.]+$/, "")).includes(name);
 }
 
-/** Where to look for a brand's logo first: its own site among its products' pages, else any page that is not a marketplace's. */
+/** An app's page in a store. Its icon may be the brand's logo; the server decides, by the app's name (logoFor in store.ts). */
+export const isAppStore = (page: string) => /^https?:\/\/((apps|itunes)\.apple\.com|play\.google\.com)\//i.test(page);
+
+/** Where to look for a brand's logo first: its own site among its products' pages, then its app in a store, else any page that is not a marketplace's. */
 export function brandPage(brand: string, pages: string[]): { url: string; own: boolean } | undefined {
   const own = pages.find((p) => isBrandSite(brand, p));
   if (own) return { url: own, own: true };
+  const app = pages.find(isAppStore);
+  if (app) return { url: app, own: true };
   const other = pages.find((p) => {
     try { return !MARKETPLACE.test(new URL(p).hostname); } catch { return false; }
   });
