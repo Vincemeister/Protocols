@@ -4,8 +4,9 @@
 // their own referral tag, it stays theirs (Vini, 6 Dec 2026: "if there's a
 // referral, I want the creator to benefit, and not claim anything").
 //
-// Two shapes are read:
+// Three shapes are read:
 //   words (https://example.com/page)   how a newsletter's plain text shows a link
+//   [words](https://example.com/page)  a web page's link, where the source says which words it is on (protocols)
 //   https://example.com/page           an address typed or pasted on its own
 //
 // Emphasis. A newsletter stored from its emails' HTML (scripts/seed/mbox_to_export.py)
@@ -17,8 +18,8 @@
 
 /** An address may hold one level of brackets, as some real ones do: /wiki/Rib_(tool). */
 const ADDRESS = String.raw`https?:\/\/(?:[^()\s]|\([^()\s]*\))`;
-// 1: an address in brackets, with the space before it. 2: an address on its own.
-const LINK = new RegExp(String.raw`\s*\((${ADDRESS}*)\)|(${ADDRESS}+)`, "g");
+// 1 and 2: the words of a link and its address. 3: an address in brackets, with the space before it. 4: an address on its own.
+const LINK = new RegExp(String.raw`\[([^\[\]\n]+)\]\((${ADDRESS}*)\)|\s*\((${ADDRESS}*)\)|(${ADDRESS}+)`, "g");
 
 export type ReviewPart = { text: string; bold?: boolean; italic?: boolean } | { url: string; label: string; bracketed: boolean };
 
@@ -60,13 +61,20 @@ export function reviewParts(text: string): ReviewPart[] {
   const push = (s: string) => { if (s) parts.push(...emphasised(s)); };
   for (const m of text.matchAll(LINK)) {
     const start = m.index ?? 0;
+    const [, words, linked, bracketed, alone] = m;
+    if (words) {
+      push(text.slice(at, start));
+      parts.push({ url: linked, label: words, bracketed: false });
+      at = start + m[0].length;
+      continue;
+    }
     // An address on its own ends before the sentence's own full stop or comma.
-    const trail = m[2] ? (/[.,;:!?'"’”]+$/.exec(m[2])?.[0] ?? "") : "";
-    const url = m[1] ?? m[2].slice(0, m[2].length - trail.length);
+    const trail = alone ? (/[.,;:!?'"’”]+$/.exec(alone)?.[0] ?? "") : "";
+    const url = bracketed ?? alone.slice(0, alone.length - trail.length);
     const name = label(url);
     if (!name) continue; // not an address after all: it stays text
     push(text.slice(at, start));
-    parts.push({ url, label: name, bracketed: m[1] !== undefined });
+    parts.push({ url, label: name, bracketed: bracketed !== undefined });
     at = start + m[0].length - trail.length;
   }
   push(text.slice(at));

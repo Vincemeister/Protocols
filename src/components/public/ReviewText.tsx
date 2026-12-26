@@ -15,25 +15,34 @@ export function ReviewText({ text }: { text: string }) {
     <>
       {text.split(/\n\s*\n/).filter(Boolean).map((paragraph, i) => (
         <p key={i} className="body-lg review-text">
-          {reviewParts(paragraph).map((part, j) =>
-            "text" in part ? (
-              // The creator's own bold and italics, where the source has them.
-              part.bold || part.italic ? (
-                part.bold
-                  ? <strong key={j}>{part.italic ? <em>{part.text}</em> : part.text}</strong>
-                  : <em key={j}>{part.text}</em>
-              ) : part.text
-            ) : (
-              <span key={j}>
-                {part.bracketed ? " (" : ""}
-                {/* nofollow: the link is the creator's, not our recommendation to a search engine. The address is never changed. */}
-                <a href={part.url} target="_blank" rel="noopener nofollow" title={part.url}>{part.label}</a>
-                {part.bracketed ? ")" : ""}
-              </span>
-            ),
-          )}
+          <ReviewWords text={paragraph} />
         </p>
       ))}
+    </>
+  );
+}
+
+/** One stretch of a creator's words: links and emphasis as written. */
+export function ReviewWords({ text }: { text: string }) {
+  return (
+    <>
+      {reviewParts(text).map((part, j) =>
+        "text" in part ? (
+          // The creator's own bold and italics, where the source has them.
+          part.bold || part.italic ? (
+            part.bold
+              ? <strong key={j}>{part.italic ? <em>{part.text}</em> : part.text}</strong>
+              : <em key={j}>{part.text}</em>
+          ) : part.text
+        ) : (
+          <span key={j}>
+            {part.bracketed ? " (" : ""}
+            {/* nofollow: the link is the creator's, not our recommendation to a search engine. The address is never changed. */}
+            <a href={part.url} target="_blank" rel="noopener nofollow" title={part.url}>{part.label}</a>
+            {part.bracketed ? ")" : ""}
+          </span>
+        ),
+      )}
     </>
   );
 }
