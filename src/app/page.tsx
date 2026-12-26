@@ -7,7 +7,7 @@ import { People } from "@/components/me/People";
 import { ProductFeed } from "@/components/public/ProductFeed";
 import { Landing } from "@/components/landing/Landing";
 import { EmptyState, Icon, MarkLoader, TopBar } from "@/components/ui";
-import { getCreators, getFeed } from "@/lib/data/public";
+import { getFullCreators, getFeed } from "@/lib/data/public";
 import { plural } from "@/lib/format";
 import { getViewer } from "@/lib/viewer";
 import "@/components/me/me.css";
@@ -20,7 +20,7 @@ const PAGE = 12;
 // and A8, the landing page, for a visitor.
 export default async function Home(props: Props) {
   // Asked for here, in the part of the page that is finished ahead, so that the part below has the answer with it.
-  await getCreators();
+  await getFullCreators();
   return (
     // Who is looking is request data: the choice streams in. The mark assembles meanwhile.
     <Suspense fallback={<div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><MarkLoader /></div>}>
@@ -35,7 +35,7 @@ async function HomeFor({ searchParams }: Props) {
   if (!viewer.profile) redirect("/welcome");
 
   const pages = Math.min(50, Math.max(1, Number((await searchParams).pages) || 1));
-  const [{ products, more }, creators] = await Promise.all([getFeed([...viewer.following].sort(), 0, pages * PAGE), getCreators()]);
+  const [{ products, more }, creators] = await Promise.all([getFeed([...viewer.following].sort(), 0, pages * PAGE), getFullCreators()]);
   const others = creators.filter((c) => c.id !== viewer.profile!.id && !viewer.following.has(c.id));
 
   return (
@@ -77,7 +77,7 @@ async function HomeFor({ searchParams }: Props) {
 }
 
 async function Visitor() {
-  // "See a creator's page" leads to a real one: the first creator there is, or the directory when there is none yet.
-  const creators = await getCreators();
+  // "See a creator's page" leads to a real one: the fullest there is, or search when there is none yet.
+  const creators = await getFullCreators();
   return <Landing creatorHref={creators[0] ? `/${creators[0].username}` : "/search"} />;
 }

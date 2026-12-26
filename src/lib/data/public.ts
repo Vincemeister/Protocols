@@ -2,6 +2,7 @@ import "server-only";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
 import { datedAt, fromSource, wasEdited } from "./dated";
 import type { BrandBadge } from "@/components/ui/BrandChip";
+import { fullest } from "./full";
 import { isBookList, shopMarkOf, type ShopMark } from "@/lib/shop-mark";
 import { entriesOf, linksOf, publicLists, type Entry } from "./catalogue";
 import { loadCatalogue, loadCreator, loadFollowCounts, loadProducts, loadProfiles, publicData, type Catalogue, type Dataset, type ListRow, type ProductRow, type ProfileRow } from "./dataset";
@@ -263,21 +264,30 @@ function listCards(all: Catalogue, entries: Entry[], lists: ListRow[], counts: D
   });
 }
 
+/** Creators with a full page (full.ts), the fullest first, by the products a visitor can see. */
+function fullestCreators({ profiles, entries }: { profiles: ProfileRow[]; entries: Entry[] }) {
+  const byCreator = Map.groupBy(entries, (e) => e.creator.id);
+  return fullest(profiles.filter((p) => p.is_public).map((owner) => ({ owner, products: byCreator.get(owner.id)?.length ?? 0 })));
+}
+
 /** One answer for every page: a creator's own page drops them from it (getSuggestions). Without follower counts, which it does not show, so a follow leaves the site's finished pages alone. */
 async function suggestionPool() {
   "use cache";
   publicData();
   const all = await catalogue();
-  const owners = all.profiles.filter((p) => p.is_public);
-  const firsts = owners.flatMap((o) => publicLists(all.lists, o.id).slice(0, 1));
+  const owners = fullestCreators(all).map((c) => c.owner);
+  // Of each creator, the list with the most in it.
+  const inList = Map.groupBy(all.entries, (e) => e.list.id);
+  const size = (l: ListRow) => inList.get(l.id)?.length ?? 0;
+  const tops = owners.slice(0, 3).flatMap((o) => publicLists(all.lists, o.id).sort((a, b) => size(b) - size(a)).slice(0, 1));
   return {
-    lists: listCards(all, all.entries, firsts, [], new Date()).slice(0, 3)
+    lists: listCards(all, all.entries, tops, [], new Date())
       .map(({ list, creator }) => ({ list, creator: { username: creator.username, name: creator.name, avatar: creator.avatar } })),
     people: owners.slice(0, 4).map((p) => ({ id: p.id, username: p.username, name: p.display_name, avatar: p.avatar_url ?? undefined })),
   };
 }
 
-/** The suggestions rail: lists and creators other than the one being viewed. */
+/** The suggestions rail: full creators other than the one being viewed, and the fullest list of each. */
 export async function getSuggestions(exceptUsername?: string) {
   const { lists, people } = await suggestionPool();
   return {
@@ -286,7 +296,15 @@ export async function getSuggestions(exceptUsername?: string) {
   };
 }
 
-/** Every public creator (the home page, and the addresses to prebuild). */
+/** The creators to put in front of someone: "Creators to follow", and the page the landing page shows as an example. */
+export async function getFullCreators() {
+  "use cache";
+  publicData();
+  const [all, counts] = await Promise.all([catalogue(), loadFollowCounts()]);
+  return fullestCreators(all).map((c) => toProfile(c.owner, counts));
+}
+
+/** Every public creator (the addresses to prebuild); to suggest creators, use getFullCreators. */
 export async function getCreators() {
   "use cache";
   publicData();
