@@ -163,3 +163,17 @@ group by i.id having count(distinct p.id) > 1;
 ```
 
 Two spellings that should be one: `select private.same_item('<product>', '<other product>')`. One that is something else: `select private.own_item('<product>')`. (`seed_same_item` and `seed_own_item` are the same for an admin signed in to the app.)
+
+## Protocols
+
+A protocol is one page or episode in which the creator walks through a routine (26 Dec 2026, `20261227000000_protocols.sql`).
+
+1. Read the source whole, not the passages already stored: those were cut around products, so steps without one are missing.
+2. One source per protocol, every step in its order, also the ones without a product. Never fill a gap from another source.
+3. Store the source as its own `sources` row (its own `external_id`, so the passages stored for the products are left alone), then `protocols`, `protocol_steps` and `protocol_step_products`. The database checks every word.
+4. A step's text keeps its paragraphs (blank line) and lists ("- "); a link is written `[words](address)`, in the source text too.
+5. Put a product beside a step only when the creator recommends that very kind of thing on their page and nothing in the source contradicts it.
+6. The creator's caveats ("you don't need to copy my routine") go in `outro`. Leave none out.
+7. `published_at` makes it public as soon as the profile is: set it only on Vince's word.
+
+The first three (Bryan Johnson: morning, evening, oral care) are made by a script that cuts the words from the saved pages, outside this repository: `/mnt/project-files/seeding/protocols/build.py` and the SQL it writes.
