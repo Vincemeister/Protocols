@@ -6,6 +6,8 @@
 // Regular expressions rather than an HTML parser: we only need <meta>, <title>
 // and <script type="application/ld+json">, and it keeps the server route small.
 
+import { appStorePictures, isAppOfBrand, playPictures } from "./apps";
+
 export interface ProductDetails {
   name: string;
   brand?: string;
@@ -17,6 +19,10 @@ export interface ProductDetails {
   domain: string;
   /** The brand's own logo or the shop's icon, when the page offers one (never for a marketplace, which is not the brand). */
   logo?: string;
+  /** An app's own icon. A logo at most, never a picture of the product; `logo` has it too when the app and its maker are one. */
+  icon?: string;
+  /** The site of the company behind an app, as its store gives it. */
+  maker?: string;
   /** A book's "brand" is its author; the form labels the field accordingly. */
   kind?: "book";
   /** True when the page itself could not be read and this was pieced together from the address (Amazon). The form says so. */
@@ -330,6 +336,16 @@ export function extractProduct(html: string, pageUrl: string): ProductDetails | 
     }
   }
 
+  if (host === "play.google.com") {
+    // The page's structured data has the icon only; the screenshots are in its markup.
+    const [icon] = images, shots = tidyImages(playPictures(html), pageUrl);
+    const maker = product?.author && typeof product.author === "object" ? (product.author as Json).url : undefined;
+    return {
+      name, brand: brand || undefined, images: shots.length ? shots : images, url, domain: host, ...(icon ? { icon } : {}),
+      ...(icon && isAppOfBrand(brand, name) ? { logo: icon } : {}), ...(typeof maker === "string" ? { maker } : {}),
+    };
+  }
+
   return { name, brand: brand || undefined, images, url, domain: host, ...(logo ? { logo } : {}), ...(isBook ? { kind: "book" as const } : {}) };
 }
 
@@ -375,13 +391,17 @@ export function withoutLegalForm(company: string): string {
 
 export function fromAppStoreJson(body: string, pageUrl: string): ProductDetails | null {
   try {
-    const app = (JSON.parse(body) as { results?: { trackName?: string; sellerName?: string; artistName?: string; artworkUrl512?: string; artworkUrl100?: string; trackViewUrl?: string }[] }).results?.[0];
+    const app = (JSON.parse(body) as { results?: { trackName?: string; sellerName?: string; artistName?: string; artworkUrl512?: string; artworkUrl100?: string; trackViewUrl?: string; sellerUrl?: string; screenshotUrls?: string[]; ipadScreenshotUrls?: string[] }[] }).results?.[0];
     if (!app?.trackName) return null;
+    const name = clean(app.trackName).slice(0, 80);
+    const brand = withoutLegalForm(clean(app.sellerName || app.artistName)) || undefined;
+    // One icon: the 100px address is the same picture, smaller. It stands in as the picture only for an app without screenshots.
+    const [icon] = tidyImages([app.artworkUrl512 ?? app.artworkUrl100 ?? ""].filter(Boolean), pageUrl);
+    const shots = tidyImages(appStorePictures(app), pageUrl);
     return {
-      name: clean(app.trackName).slice(0, 80),
-      brand: withoutLegalForm(clean(app.sellerName || app.artistName)) || undefined,
-      // One icon: the 100px address is the same picture, smaller, and would show it twice.
-      images: tidyImages([app.artworkUrl512 ?? app.artworkUrl100 ?? ""].filter(Boolean), pageUrl),
+      name, brand,
+      images: shots.length || !icon ? shots : [icon],
+      ...(icon ? { icon } : {}), ...(icon && brand && isAppOfBrand(brand, name) ? { logo: icon } : {}), ...(app.sellerUrl ? { maker: app.sellerUrl } : {}),
       url: (app.trackViewUrl ?? pageUrl).split("?")[0],
       domain: "apps.apple.com",
     };
