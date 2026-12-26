@@ -77,4 +77,8 @@ export function listDescription(l: { name: string; intro?: string; owner: string
   return cut(`${count(l.products.length, "product")} ${l.owner} recommends, each in their own words: ${someNames(l.products)}.`, 160);
 }
 
+export function protocolDescription(p: { name: string; intro?: string; owner: string; steps: string[] }): string {
+  return cut(`${p.name}, step by step, as ${p.owner} does it: ${someNames(p.steps)}.`, 160);
+}
+
 export const productDescription = (p: { name: string; brand?: string; review: string }) => cut(ownWords(plainReview(p.review, p.name, p.brand)), 160);

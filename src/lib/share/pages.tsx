@@ -1,6 +1,6 @@
 import "server-only";
 import { ShareImage, SiteImage, type Person, type Shared } from "@/components/share/ShareImage";
-import { getListPage, getProductPage, getProfilePage, type PublicProfile } from "@/lib/data/public";
+import { getListPage, getProductPage, getProfilePage, getProtocolPage, type PublicProfile } from "@/lib/data/public";
 import { plural } from "@/lib/format";
 import { draw } from "./draw";
 import { picture, pictures } from "./pictures";
@@ -42,6 +42,15 @@ export async function listImage(username: string, list: string) {
   const sources = page.list.pictures.length ? page.list.pictures : page.list.cover ? [page.list.cover] : [];
   const [person, shots] = await Promise.all([personOf(page.profile), pictures(sources, 7, 630)]);
   return show({ kind: "list", person, title: page.list.name, facts: plural(page.list.productCount, "product"), pictures: shots });
+}
+
+/** Drawn as a list is: its name, and the products of its steps as one square. */
+export async function protocolImage(username: string, slug: string) {
+  const page = await getProtocolPage(username, slug);
+  if (!page) return gone();
+  const { protocol } = page;
+  const [person, shots] = await Promise.all([personOf(page.profile), pictures(protocol.products.flatMap((p) => p.image ?? []), 7, 630)]);
+  return show({ kind: "list", person, title: protocol.name, facts: `Protocol · ${plural(protocol.steps.length, "step")}`, pictures: shots });
 }
 
 export async function productImage(username: string, list: string, slug: string) {

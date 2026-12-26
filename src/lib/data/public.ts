@@ -6,7 +6,7 @@ import type { BrandBadge } from "@/components/ui/BrandChip";
 import { fullest } from "./full";
 import { isBookList, shopMarkOf, type ShopMark } from "@/lib/shop-mark";
 import { entriesOf, linksOf, publicLists, type Entry } from "./catalogue";
-import { loadCatalogue, loadCreator, loadFollowCounts, loadProducts, loadProfiles, publicData, type Catalogue, type Dataset, type ListRow, type ProductRow, type ProfileRow } from "./dataset";
+import { loadCatalogue, loadCreator, loadFollowCounts, loadProducts, loadProfiles, publicData, type Catalogue, type Dataset, type ListRow, type ProductRow, type ProfileRow, type ProtocolRow } from "./dataset";
 import { indexShared } from "./shared";
 
 // What the public pages show, shaped for the screens. Each function is cached
@@ -71,6 +71,17 @@ export interface PublicProduct {
   list: { name: string; slug: string; href: string }; position: number; href: string;
   /** Who recommends it: needed wherever products of several creators are shown together (feed, saved, search). */
   creator: { id: string; username: string; name: string; avatar?: string };
+}
+
+/** What a step or a row of protocols shows of a product: enough for its picture, its name and the way to it. */
+export type StepProduct = Pick<PublicProduct, "id" | "name" | "href" | "image" | "sponsored">;
+export interface PublicProtocol {
+  id: string; slug: string; name: string; intro?: string; outro?: string; href: string; updatedAt: string;
+  /** Set when the words are quoted: everything on the page but its name is then word for word from there. */
+  source?: ReviewSource;
+  steps: { id: string; title: string; body?: string; products: StepProduct[] }[];
+  /** Each product once, in the order of the steps. */
+  products: StepProduct[];
 }
 
 export function index(ds: Pick<Dataset, "reviews" | "referral_codes">) {
@@ -142,6 +153,29 @@ function productsOf(ds: Dataset, list: ListRow, owner: ProfileRow, ix: ReturnTyp
     .map((p, i) => toProduct(p, list, { id: owner.id, username: owner.username, name: owner.display_name, avatar: owner.avatar_url ?? undefined }, i + 1, ix, now));
 }
 
+/** A creator's protocols in their order. A product that is not public (no review, taken down) is left out of its step. */
+function protocolsOf(ds: Dataset, owner: ProfileRow, products: PublicProduct[]): PublicProtocol[] {
+  const shown = new Map(products.map((p): [string, StepProduct] => [p.id, { id: p.id, name: p.name, href: p.href, image: p.image, sponsored: p.sponsored }]));
+  const inOrder = <T extends { position: number }>(all: T[]) => [...all].sort((a, b) => a.position - b.position);
+  return inOrder<ProtocolRow>(ds.protocols.filter((p) => p.published_at)).map((p) => {
+    const steps = inOrder(p.protocol_steps).map((s) => ({
+      id: s.id, title: s.title, body: s.body ?? undefined, products: inOrder(s.protocol_step_products).flatMap((x) => shown.get(x.product_id) ?? []),
+    }));
+    return {
+      id: p.id, slug: p.slug, name: p.name, intro: p.intro ?? undefined, outro: p.outro ?? undefined, href: `/${owner.username}/protocols/${p.slug}`, updatedAt: p.updated_at,
+      source: p.is_verbatim && p.source_title
+        ? { title: p.source_title, url: p.source_url ?? undefined, date: p.source_published_at ? shortDate(p.source_published_at) : undefined } : undefined,
+      steps, products: [...new Map(steps.flatMap((s) => s.products).map((x) => [x.id, x])).values()],
+    };
+  }).filter((p) => p.steps.length);
+}
+
+/** Every reviewed product of a creator's public lists. */
+const allProducts = (ds: Dataset, owner: ProfileRow, now: Date) => {
+  const ix = index(ds);
+  return publicLists(ds.lists, owner.id).flatMap((l) => productsOf(ds, l, owner, ix, now));
+};
+
 /** A1: a creator's profile with their lists and every reviewed product, newest first. */
 export async function getProfilePage(username: string) {
   "use cache";
@@ -162,7 +196,21 @@ export async function getProfilePage(username: string) {
     codes: products.filter((p) => p.code && !p.code.stale),
     // The Sponsors tab: what the creator was paid to recommend, whether or not its deal still runs.
     sponsored: products.filter((p) => p.sponsored),
+    protocols: protocolsOf(ds, owner, products),
   };
+}
+
+/** One protocol, step by step, and the creator's others. */
+export async function getProtocolPage(username: string, slug: string) {
+  "use cache";
+  publicData();
+  if (slug === SAMPLE) return null;
+  const ds = await loadCreator(username);
+  if (!ds) return null;
+  const [owner] = ds.profiles;
+  const all = protocolsOf(ds, owner, allProducts(ds, owner, new Date()));
+  const protocol = all.find((p) => p.slug === slug);
+  return protocol ? { profile: toProfile(owner, ds.follow_counts), protocol, others: all.filter((p) => p !== protocol) } : null;
 }
 
 async function listPage(username: string, listSlug: string) {
@@ -200,7 +248,9 @@ export async function getProductPage(username: string, listSlug: string, product
   if (!page || at < 0) return null;
   // What comes after it in the list, and from the top again at the end, so every product leads on to the next.
   const more = [...page.products.slice(at + 1), ...page.products.slice(0, at)].slice(0, MORE);
-  return { profile: page.profile, list: page.list, product: page.products[at], more: more.map(({ id, name, href, image }) => ({ id, name, href, image })) };
+  const ds = (await loadCreator(username))!;
+  const usedIn = protocolsOf(ds, ds.profiles[0], page.products).filter((p) => p.products.some((x) => x.id === page.products[at].id));
+  return { profile: page.profile, list: page.list, product: page.products[at], usedIn: usedIn.map(({ name, href }) => ({ name, href })), more: more.map(({ id, name, href, image }) => ({ id, name, href, image })) };
 }
 
 /**

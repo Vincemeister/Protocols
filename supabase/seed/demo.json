@@ -637,6 +637,72 @@
       "status": "active"
     }
   ],
+  "protocols": [
+    {
+      "id": "52ac4709-c8bf-54fb-a97e-aa1e0baf0c1b",
+      "owner_id": "175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe",
+      "slug": "before-a-long-ride",
+      "name": "Before a long ride",
+      "intro": "What I do the evening before and the morning of anything over three hours. It takes half an hour and I have been stranded twice without it.",
+      "outro": null,
+      "position": 0,
+      "published_at": "2026-10-24T03:00:00+00:00",
+      "updated_at": "2026-10-24T03:00:00+00:00",
+      "is_verbatim": false,
+      "source_title": null,
+      "source_url": null,
+      "source_published_at": null,
+      "protocol_steps": [
+        {
+          "id": "b23e33a8-e8cd-5f19-ad6a-196a4576d9c8",
+          "position": 1,
+          "title": "Charge everything",
+          "body": "Lights and phone go on the charger the night before, not in the morning.",
+          "protocol_step_products": [
+            {
+              "product_id": "abca56e2-7af7-53ad-a871-1a5815f07f52",
+              "position": 0
+            }
+          ]
+        },
+        {
+          "id": "623dbcc8-3ccc-5a8a-a379-596ac888d796",
+          "position": 2,
+          "title": "Pack the same way every time",
+          "body": "Bottom to top:\n\n- tools\n- repair kit\n- rain poncho\n\nIf it rains you should not have to look for the poncho.",
+          "protocol_step_products": [
+            {
+              "product_id": "d182a6ed-2f83-53fa-a20a-52b0ab1e0e50",
+              "position": 0
+            },
+            {
+              "product_id": "5b27facc-02e3-5936-a3f9-dc32f08afae0",
+              "position": 1
+            }
+          ]
+        },
+        {
+          "id": "5d1c0d12-db18-5665-a828-7ddde5541bc0",
+          "position": 3,
+          "title": "Check the tyres cold",
+          "body": "Before the sun is on them. Warm tyres read high and you ride off with too little air.",
+          "protocol_step_products": []
+        },
+        {
+          "id": "78c916bb-2c22-5fb0-a43c-0d028ae0d9c6",
+          "position": 4,
+          "title": "Coffee, then go",
+          "body": "One flask for the top of the pass.",
+          "protocol_step_products": [
+            {
+              "product_id": "ae0b3861-f8cf-587b-ad22-8a4cdd61cf79",
+              "position": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "follow_counts": [
     {
       "profile_id": "35df0732-07a1-5c54-acdf-ddde494f280e",
