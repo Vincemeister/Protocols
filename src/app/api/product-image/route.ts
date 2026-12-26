@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   let stored: string | null = null;
   if (request.headers.get("content-type")?.includes("application/json")) {
     const body = (await request.json().catch(() => null)) as { url?: unknown } | null;
-    const url = normaliseUrl(typeof body?.url === "string" ? body.url.slice(0, 2000) : "");
+    const url = normaliseUrl(typeof body?.url === "string" ? body.url.slice(0, 4000) : "");
     if (!url) return NextResponse.json({ error: "bad_request" }, { status: 400 });
     stored = await storeImageFromUrl(db, user.id, url);
   } else {

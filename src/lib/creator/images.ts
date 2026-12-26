@@ -2,8 +2,10 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
+import { showcaseShots } from "@/lib/scrape/apps";
 import { safeFetch } from "@/lib/scrape/safe-fetch";
 import { imageSize } from "./image-size";
+import { drawShowcase } from "./showcase";
 
 // Pictures always end up in our own storage (the "images" bucket), never as a
 // link to someone else's server: a store can move or block a hotlinked file
@@ -74,8 +76,16 @@ export async function storeImageFile(db: SupabaseClient, uid: string, file: Form
 
 /** A picture found on the product's page: fetched once and copied into our storage. Null when it cannot be had, or is too small to be one. */
 export async function storeImageFromUrl(db: SupabaseClient, uid: string, url: string, min = MIN_PICTURE) {
+  const get = (address: string) => safeFetch(address, { signal: AbortSignal.timeout(8000), accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", maxBytes: MAX_BYTES });
   try {
-    const res = await safeFetch(url, { signal: AbortSignal.timeout(8000), accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", maxBytes: MAX_BYTES });
+    // An app's screenshots, one address for several: drawn side by side, without any that would not come.
+    const shots = showcaseShots(url);
+    if (shots) {
+      const got = await Promise.all(shots.map((shot) => get(shot).then((r) => (r.status === 200 ? r.body : null)).catch(() => null)));
+      const drawn = await drawShowcase(got.filter((b) => b !== null));
+      return drawn ? await store(db, uid, await scaledDown(drawn)) : null;
+    }
+    const res = await get(url);
     if (res.status !== 200) return null;
     const size = imageSize(res.body);
     if (size && Math.min(size.width, size.height) < min) return null;

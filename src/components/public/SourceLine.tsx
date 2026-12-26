@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui";
 import type { ReviewSource } from "@/lib/data/public";
 
 /**
@@ -9,15 +10,20 @@ import type { ReviewSource } from "@/lib/data/public";
  * creator recommended more than once names the other times after it:
  * "From 5-Bullet Friday, 16 Aug 2024 · also 18 Sep 2020".
  *
+ * A product the creator was paid to recommend opens the line with a
+ * "Sponsored" badge, also when its deal is long over.
+ *
  * Not in the design system yet: caption type on ink-muted, nothing new.
  * Give it a README at the system's next re-export.
  */
 /** A date never breaks across two lines ("18" / "Sep 2020"). */
 const nowrap = (date: string) => date.replace(/ /g, "\u00a0");
 
-export function SourceLine({ source }: { source: ReviewSource }) {
+export function SourceLine({ source, sponsored }: { source?: ReviewSource; sponsored?: boolean }) {
+  if (!source) return sponsored ? <p className="caption source-line"><Badge label="Sponsored" /></p> : null;
   return (
     <p className="caption app-muted source-line">
+      {sponsored ? <><Badge label="Sponsored" />{" "}</> : null}
       From{" "}
       {source.url ? <a href={source.url} target="_blank" rel="noopener">{source.title}</a> : source.title}
       {source.date ? `, ${source.date}` : ""}
