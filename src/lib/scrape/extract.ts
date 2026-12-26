@@ -310,8 +310,10 @@ export function extractProduct(html: string, pageUrl: string): ProductDetails | 
   // The shop's own product pictures first: Amazon's gallery, the product's structured data, the theme's gallery.
   // The sharing picture (og:image) only when there is nothing else: shops often make it a banner, a
   // lifestyle shot or a picture with words on it, where a store's category page shows the product itself.
-  const productImages = tidyImages([...(amz?.images ?? []), ...imagesOf(product?.image), ...galleryImages(html)], pageUrl);
-  const images = productImages.length
+  // Software names its icon as its image; its sharing picture and its screenshots show the thing itself.
+  const isSoftware = Boolean(product && typesOf(product).some((t) => /^(software|mobile|web)application$/.test(t)));
+  const productImages = tidyImages([...(amz?.images ?? []), ...(isSoftware ? [] : imagesOf(product?.image)), ...galleryImages(html)], pageUrl);
+  const shared = productImages.length
     ? productImages
     : tidyImages(
       [
@@ -319,9 +321,11 @@ export function extractProduct(html: string, pageUrl: string): ProductDetails | 
         ...(meta.get("og:image") ?? []),
         ...(meta.get("twitter:image") ?? []),
         ...(meta.get("twitter:image:src") ?? []),
+        ...(isSoftware ? imagesOf(product?.screenshot) : []),
       ].filter((address) => !isSiteLogo(address)),
       pageUrl,
     );
+  const images = shared.length ? shared : tidyImages(imagesOf(product?.image), pageUrl);
 
   const canonicalTag = html.match(/<link\b[^>]*rel\s*=\s*["']?canonical["']?[^>]*>/i)?.[0];
   let url = pageUrl;
@@ -338,7 +342,7 @@ export function extractProduct(html: string, pageUrl: string): ProductDetails | 
 
   if (host === "play.google.com") {
     // The page's structured data has the icon only; the screenshots are in its markup.
-    const [icon] = images, shots = tidyImages(playPictures(html), pageUrl);
+    const [icon] = tidyImages([...imagesOf(product?.image), ...images], pageUrl), shots = tidyImages(playPictures(html), pageUrl);
     const maker = product?.author && typeof product.author === "object" ? (product.author as Json).url : undefined;
     return {
       name, brand: brand || undefined, images: shots.length ? shots : images, url, domain: host, ...(icon ? { icon } : {}),
@@ -389,15 +393,15 @@ export function withoutLegalForm(company: string): string {
   return short && short !== company ? withoutLegalForm(short) : company;
 }
 
-export function fromAppStoreJson(body: string, pageUrl: string): ProductDetails | null {
+export function fromAppStoreJson(body: string, pageUrl: string, mac: string[] = []): ProductDetails | null {
   try {
-    const app = (JSON.parse(body) as { results?: { trackName?: string; sellerName?: string; artistName?: string; artworkUrl512?: string; artworkUrl100?: string; trackViewUrl?: string; sellerUrl?: string; screenshotUrls?: string[]; ipadScreenshotUrls?: string[] }[] }).results?.[0];
+    const app = (JSON.parse(body) as { results?: { trackName?: string; sellerName?: string; artistName?: string; artworkUrl512?: string; artworkUrl100?: string; trackViewUrl?: string; sellerUrl?: string; screenshotUrls?: string[]; ipadScreenshotUrls?: string[]; primaryGenreName?: string }[] }).results?.[0];
     if (!app?.trackName) return null;
     const name = clean(app.trackName).slice(0, 80);
     const brand = withoutLegalForm(clean(app.sellerName || app.artistName)) || undefined;
     // One icon: the 100px address is the same picture, smaller. It stands in as the picture only for an app without screenshots.
     const [icon] = tidyImages([app.artworkUrl512 ?? app.artworkUrl100 ?? ""].filter(Boolean), pageUrl);
-    const shots = tidyImages(appStorePictures(app), pageUrl);
+    const shots = tidyImages(appStorePictures(app, mac), pageUrl);
     return {
       name, brand,
       images: shots.length || !icon ? shots : [icon],

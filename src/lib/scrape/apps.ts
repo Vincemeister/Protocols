@@ -5,7 +5,7 @@
 // Pure, unit-tested in tests/apps.test.ts.
 
 /** How many of a store's pictures a product starts with. */
-const MAX_PANELS = 4, MAX_TABLET = 2, MAX_WIDE = 8;
+const MAX_PANELS = 4, MAX_TABLET = 2, MAX_WIDE = 8, MAX_MAC = 5, MAX_MAC_AFTER = 3;
 
 /** Letters and digits only, accents dropped. */
 const letters = (value: string) => value.toLowerCase().replace(/ø/g, "o").normalize("NFD").replace(/[^a-z0-9]/g, "");
@@ -72,15 +72,43 @@ const appleShot = (url: string) => {
   return { url: m ? url.replace(APPLE_SIZE, "/1600x1600bb.jpg") : url, tall: m ? Number(m[2]) > Number(m[1]) : true };
 };
 
-/** An App Store app's pictures: its phone screenshots, then its tablet ones. Wide ones (Mac, games) stand alone. */
-export function appStorePictures(app: { screenshotUrls?: string[]; ipadScreenshotUrls?: string[] }): string[] {
+/** App Store categories of things people mostly do at a computer: writing, building, designing (Vince, 26 Dec: "if some apps are more desktop-heavy"). */
+const DESK_WORK = ["Productivity", "Developer Tools", "Business", "Graphics & Design"];
+
+/**
+ * An App Store app's pictures: its phone screenshots side by side, then the
+ * Mac's, then the tablet's. For software of the desk the computer's come
+ * first, or a wide tablet's when it has no Mac version. Wide ones stand alone.
+ */
+export function appStorePictures(app: { screenshotUrls?: string[]; ipadScreenshotUrls?: string[]; primaryGenreName?: string }, mac: string[] = []): string[] {
   const phone = (app.screenshotUrls ?? []).map(appleShot), tablet = (app.ipadScreenshotUrls ?? []).map(appleShot);
   const wide = [...phone, ...tablet].filter((s) => !s.tall).map((s) => s.url);
-  return [
-    ...panels(phone.filter((s) => s.tall).map((s) => s.url), 3, MAX_PANELS),
-    ...wide.slice(0, MAX_WIDE),
-    ...panels(tablet.filter((s) => s.tall).map((s) => s.url), 2, MAX_TABLET),
-  ];
+  const phones = panels(phone.filter((s) => s.tall).map((s) => s.url), 3, MAX_PANELS);
+  const tablets = panels(tablet.filter((s) => s.tall).map((s) => s.url), 2, MAX_TABLET);
+  if (DESK_WORK.includes(app.primaryGenreName ?? "")) return [...mac.slice(0, MAX_MAC), ...wide.slice(0, mac.length ? MAX_MAC_AFTER : MAX_MAC), ...phones, ...tablets];
+  return [...phones, ...mac.slice(0, MAX_MAC_AFTER), ...wide.slice(0, MAX_WIDE), ...tablets];
+}
+
+/** An App Store page as a Mac is shown it: Apple's lookup leaves the Mac's screenshots out. */
+export function macPageUrl(lookupUrl: string) {
+  const asked = new URL(lookupUrl).searchParams;
+  return `https://apps.apple.com/${asked.get("country") ?? "us"}/app/id${asked.get("id")}?platform=mac`;
+}
+
+/** The Mac screenshots in that page's own data; none for an app without a Mac version. */
+export function macPictures(html: string): string[] {
+  const data = html.match(/id=["']?serialized-server-data["']?[^>]*>([\s\S]*?)<\/script>/i)?.[1];
+  if (!data) return [];
+  try {
+    const page = JSON.parse(data) as { data?: { data?: { shelfMapping?: Record<string, { items?: { screenshot?: { template?: string } }[] }> } }[] };
+    const items = page.data?.[0]?.data?.shelfMapping?.product_media_mac_?.items ?? [];
+    return items.flatMap((item) => {
+      const template = item.screenshot?.template;
+      return template ? [template.replace("{w}x{h}{c}.{f}", "1600x1600bb.jpg")] : [];
+    });
+  } catch {
+    return [];
+  }
 }
 
 /** A Google Play page's screenshots, from its own markup, asked for at a size worth storing. */

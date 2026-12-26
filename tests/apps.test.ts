@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { brandPage } from "../src/lib/brands/site.ts";
 import { drawShowcase } from "../src/lib/creator/showcase.ts";
 import { extractProduct, fromAppStoreJson, tidyImages } from "../src/lib/scrape/extract.ts";
-import { appStorePictures, fromSteamJson, groupsOf, isAppOfBrand, isAppOfPage, linkedAppId, showcaseShots, showcaseUrl, steamDetailsUrl } from "../src/lib/scrape/apps.ts";
+import { appStorePictures, fromSteamJson, groupsOf, isAppOfBrand, isAppOfPage, linkedAppId, macPageUrl, macPictures, showcaseShots, showcaseUrl, steamDetailsUrl } from "../src/lib/scrape/apps.ts";
 import { isMostlyGround } from "../src/lib/scrape/plain.ts";
 
 const shot = (n: number, size = "392x696bb.png") => `https://is1-ssl.mzstatic.com/image/thumb/a/${n}.png/${size}`;
@@ -34,6 +34,27 @@ test("screenshots go in groups without a lonely last one", () => {
   assert.deepEqual([1, 2, 4, 5, 7, 10].map(sizes), [[1], [2], [2, 2], [3, 2], [3, 2, 2], [3, 3, 2, 2]]);
   assert.deepEqual(groupsOf([1, 2, 3, 4], 3).flat(), [1, 2, 3, 4]);
   assert.deepEqual(appStorePictures({ screenshotUrls: [] }), []);
+});
+
+test("software of the desk shows the computer's screenshots first", () => {
+  const app = { screenshotUrls: [shot(1), shot(2)], ipadScreenshotUrls: [shot(9, "552x414bb.png")] };
+  const mac = ["https://is1-ssl.mzstatic.com/m1/1600x1600bb.jpg"], phones = showcaseUrl([shot(1, "1600x1600bb.jpg"), shot(2, "1600x1600bb.jpg")]), pad = shot(9, "1600x1600bb.jpg");
+  assert.deepEqual(appStorePictures({ ...app, primaryGenreName: "Productivity" }, mac), [...mac, pad, phones]);
+  assert.deepEqual(appStorePictures({ ...app, primaryGenreName: "Productivity" }), [pad, phones]); // no Mac version: the wide tablet picture
+  assert.deepEqual(appStorePictures({ ...app, primaryGenreName: "Health & Fitness" }, mac), [phones, ...mac, pad]);
+});
+
+test("the Mac's screenshots are read from the store page's own data", () => {
+  assert.equal(macPageUrl("https://itunes.apple.com/lookup?id=1487937127&country=de"), "https://apps.apple.com/de/app/id1487937127?platform=mac");
+  const data = { data: [{ data: { shelfMapping: { product_media_mac_: { items: [{ screenshot: { template: "https://is1-ssl.mzstatic.com/m1.jpg/{w}x{h}{c}.{f}" } }] } } } }] };
+  assert.deepEqual(macPictures(`<script type="application/json" id="serialized-server-data">${JSON.stringify(data)}</script>`), ["https://is1-ssl.mzstatic.com/m1.jpg/1600x1600bb.jpg"]);
+  assert.deepEqual(macPictures("<html></html>"), []);
+});
+
+test("software's own page: its sharing picture and screenshots, not the icon it names as its image", () => {
+  const ld = '<script type="application/ld+json">{"@type":"SoftwareApplication","name":"Alfred","image":"https://a.com/icon.png","screenshot":["https://a.com/window.png"]}</script>';
+  assert.deepEqual(extractProduct(`${ld}<meta property="og:image" content="https://a.com/hero.png">`, "https://a.com/alfred")?.images, ["https://a.com/hero.png", "https://a.com/window.png"]);
+  assert.deepEqual(extractProduct(ld.replace(/,"screenshot":\[.*?\]/, ""), "https://a.com/alfred")?.images, ["https://a.com/icon.png"]);
 });
 
 test("a set of screenshots is one address, which survives tidying", () => {
