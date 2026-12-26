@@ -4,8 +4,8 @@
 // A creator's own review is dated by when they published it here. A curated
 // review quotes something the creator said elsewhere, so its date is its
 // source's: the newsletter issue or episode it comes from. That date orders
-// the profile's products and the feed, and is the one shown on the product
-// page. Pure, so it can be tested without the data loader.
+// the profile's products, the feed and a curated page's lists, and is the one
+// shown on the product page. Pure, so it can be tested without the data loader.
 
 export interface DatedReview {
   published_at: string | null; updated_at: string;
@@ -25,3 +25,17 @@ export const datedAt = (r: DatedReview) => (fromSource(r) ? r.source_published_a
  */
 export const wasEdited = (r: DatedReview) =>
   !fromSource(r) && new Date(r.updated_at).getTime() - new Date(r.published_at!).getTime() > 86_400_000;
+
+/**
+ * The products of one list in the order they are shown. On a curated page
+ * nobody arranged them: they were stored in the order they were approved in,
+ * so the latest recommendation comes first (Vince, 26 Dec 2026). Everywhere
+ * else the order is the creator's own (C8, reorder).
+ */
+export function inListOrder<P extends { position: number }>(products: P[], owner: { curation_status?: string | null }, reviewOf: (p: P) => DatedReview): P[] {
+  const byPosition = (a: P, b: P) => a.position - b.position;
+  if (owner.curation_status !== "curated") return [...products].sort(byPosition);
+  // An unpublished review without a source date has no date at all: it goes last.
+  const at = (p: P) => datedAt(reviewOf(p)) ?? "";
+  return [...products].sort((a, b) => at(b).localeCompare(at(a)) || byPosition(a, b));
+}

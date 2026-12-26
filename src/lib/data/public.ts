@@ -1,7 +1,7 @@
 import "server-only";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
 import { dealOf, type Deal } from "./deal";
-import { datedAt, fromSource, wasEdited } from "./dated";
+import { datedAt, fromSource, inListOrder, wasEdited } from "./dated";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { fullest } from "./full";
 import { isBookList, shopMarkOf, type ShopMark } from "@/lib/shop-mark";
@@ -135,11 +135,10 @@ function toProduct(pr: ProductRow, list: Pick<ListRow, "name" | "slug">, owner: 
   };
 }
 
-/** The reviewed products of one list, in the creator's order. */
+/** The reviewed products of one list, in the order they are shown (dated.ts). */
 function productsOf(ds: Dataset, list: ListRow, owner: ProfileRow, ix: ReturnType<typeof index>, now: Date) {
-  return ds.products
-    .filter((p) => p.list_id === list.id && ix.reviewOf.has(p.id))
-    .sort((a, b) => a.position - b.position)
+  const reviewed = ds.products.filter((p) => p.list_id === list.id && ix.reviewOf.has(p.id));
+  return inListOrder(reviewed, owner, (p) => ix.reviewOf.get(p.id)!)
     .map((p, i) => toProduct(p, list, { id: owner.id, username: owner.username, name: owner.display_name, avatar: owner.avatar_url ?? undefined }, i + 1, ix, now));
 }
 

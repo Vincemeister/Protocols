@@ -1,7 +1,7 @@
 // When a product counts as recommended: a creator's own review by its publication here, a quoted one by its source.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { datedAt, fromSource, wasEdited } from "../src/lib/data/dated.ts";
+import { datedAt, fromSource, inListOrder, wasEdited } from "../src/lib/data/dated.ts";
 
 test("a curated review is dated by its source, and is never called edited", () => {
   const quoted = { published_at: "2026-12-05T03:30:00Z", updated_at: "2026-12-13T07:00:00Z", is_verbatim: true, source_published_at: "2026-11-20T22:12:00Z" };
@@ -26,4 +26,14 @@ test("ordering by that date puts an older issue below a newer one, whenever each
     { name: "from November", published_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", is_verbatim: true, source_published_at: "2026-11-21T01:00:00Z" },
   ];
   assert.deepEqual(rows.sort((a, b) => datedAt(b).localeCompare(datedAt(a))).map((r) => r.name), ["from November", "from January"]);
+});
+
+test("a curated page's list shows the latest recommendation first; a creator's own list keeps their order", () => {
+  const row = (name: string, position: number, source: string | null, published_at: string | null = "2026-12-24T00:00:00Z") =>
+    ({ name, position, review: { published_at, updated_at: "2026-12-24T00:00:00Z", is_verbatim: true, source_published_at: source } });
+  const rows = [row("old", 0, "2021-03-01T00:00:00Z"), row("same day, second", 3, "2026-05-01T00:00:00Z"), row("new", 2, "2026-11-20T00:00:00Z"), row("same day, first", 1, "2026-05-01T00:00:00Z"), row("no date", 4, null, null)];
+  const names = (status?: string) => inListOrder(rows, { curation_status: status }, (r) => r.review).map((r) => r.name);
+  assert.deepEqual(names("curated"), ["new", "same day, first", "same day, second", "old", "no date"]);
+  assert.deepEqual(names("claimed"), ["old", "same day, first", "new", "same day, second", "no date"]);
+  assert.deepEqual(names(), names("claimed"));
 });
