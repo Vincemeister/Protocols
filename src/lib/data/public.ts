@@ -272,7 +272,7 @@ async function suggestionPool() {
   const firsts = owners.flatMap((o) => publicLists(all.lists, o.id).slice(0, 1));
   return {
     lists: listCards(all, all.entries, firsts, [], new Date()).slice(0, 3)
-      .map(({ list, creator }) => ({ list, creator: { username: creator.username, avatar: creator.avatar } })),
+      .map(({ list, creator }) => ({ list, creator: { username: creator.username, name: creator.name, avatar: creator.avatar } })),
     people: owners.slice(0, 4).map((p) => ({ id: p.id, username: p.username, name: p.display_name, avatar: p.avatar_url ?? undefined })),
   };
 }

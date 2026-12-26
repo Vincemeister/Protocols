@@ -17,11 +17,13 @@ export interface TextFieldProps extends FieldProps {
   inputMode?: "text" | "url" | "email";
   autoCapitalize?: "none" | "sentences" | "words";
   spellCheck?: boolean;
+  /** A name for screen readers, for a field that shows no label of its own (the second of several links). */
+  ariaLabel?: string;
   onChange?: (value: string) => void;
 }
 
 export function TextField(props: TextFieldProps) {
-  const { type = "text", value = "", placeholder, autocomplete, required, inputStyle, prefix, inputMode, autoCapitalize, spellCheck, onChange, ...field } = props;
+  const { type = "text", value = "", placeholder, autocomplete, required, inputStyle, prefix, inputMode, autoCapitalize, spellCheck, ariaLabel, onChange, ...field } = props;
   const auto = useId();
   const id = field.id || auto;
   const [text, setText] = useSyncedState(value);
@@ -40,6 +42,7 @@ export function TextField(props: TextFieldProps) {
       autoCapitalize={autoCapitalize}
       spellCheck={spellCheck}
       required={required}
+      aria-label={ariaLabel}
       disabled={field.disabled}
       aria-invalid={field.error ? true : undefined}
       aria-describedby={described}

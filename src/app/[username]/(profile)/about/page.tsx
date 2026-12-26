@@ -9,7 +9,7 @@ export default async function AboutTab({ params }: { params: Promise<{ username:
   const { profile } = page;
   return (
     <div className="app-pad app-stack">
-      <p className="body-lg app-about">{profile.about || profile.bio || `${profile.name} hasn't written an introduction yet.`}</p>
+      <p className="body-lg app-about">{profile.about || profile.bio || profile.curated || `${profile.name} hasn't written an introduction yet.`}</p>
       {profile.links.length ? (
         <div className="fv-profile-links" style={{ flexDirection: "column", alignItems: "flex-start" }}>
           {profileLinks(profile.links, false).map((l) => (

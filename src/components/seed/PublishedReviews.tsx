@@ -209,7 +209,7 @@ function Pictures({ review: r, fetch, setOrder }: { review: PublishedReview; fet
       <form className="curation-form" action={fetchAction}>
         <input type="hidden" name="product" value={r.productId} />
         <TextField
-          id={`pictures-${r.productId}`} name="url" type="url" inputMode="url" autoCapitalize="none" spellCheck={false}
+          id={`pictures-${r.productId}`} name="url" inputMode="url" autoCapitalize="none" spellCheck={false}
           label="Page to fetch pictures from" value={r.url ?? ""} placeholder="https://"
           help="Its first ten pictures replace the ones the product has now."
         />
@@ -282,7 +282,7 @@ function Logo({ review: r, fetch }: { review: PublishedReview; fetch: Act }) {
       <form className="curation-form" action={fetchAction}>
         <input type="hidden" name="product" value={r.productId} />
         <TextField
-          id={`logo-${r.productId}`} name="url" type="url" inputMode="url" autoCapitalize="none" spellCheck={false}
+          id={`logo-${r.productId}`} name="url" inputMode="url" autoCapitalize="none" spellCheck={false}
           label={`${r.brand}'s own site`} value={brandPage(r.url)} placeholder="https://"
           help={`Every ${r.brand} product shows this logo. A marketplace page shows the shop's logo, not the brand's.`}
         />

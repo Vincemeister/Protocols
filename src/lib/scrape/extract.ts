@@ -366,13 +366,20 @@ export function appStoreLookupUrl(pageUrl: string) {
   return `https://itunes.apple.com/lookup?id=${id}${country ? `&country=${country}` : ""}`;
 }
 
+/** "Cultured Code GmbH & Co. KG" → "Cultured Code": the App Store names the company, a badge names the brand. */
+export function withoutLegalForm(company: string): string {
+  const short = company.replace(/[,\s]+(gmbh( & co\.? kg(aa)?)?|ug|ag|ltd|limited|llc|l\.l\.c\.|inc|incorporated|corp|corporation|co|company|pte|pty|plc|oy|ab|aps|a\/s|as|bv|b\.v\.|nv|n\.v\.|srl|s\.r\.l\.|sarl|sas|spa|s\.p\.a\.|s\.a\.|sl|s\.l\.|sp\. z o\.\s?o\.|k\.k\.)\.?$/i, "");
+  // Some carry two in a row: "Favolist Pte. Ltd.".
+  return short && short !== company ? withoutLegalForm(short) : company;
+}
+
 export function fromAppStoreJson(body: string, pageUrl: string): ProductDetails | null {
   try {
     const app = (JSON.parse(body) as { results?: { trackName?: string; sellerName?: string; artistName?: string; artworkUrl512?: string; artworkUrl100?: string; trackViewUrl?: string }[] }).results?.[0];
     if (!app?.trackName) return null;
     return {
       name: clean(app.trackName).slice(0, 80),
-      brand: clean(app.sellerName || app.artistName) || undefined,
+      brand: withoutLegalForm(clean(app.sellerName || app.artistName)) || undefined,
       // One icon: the 100px address is the same picture, smaller, and would show it twice.
       images: tidyImages([app.artworkUrl512 ?? app.artworkUrl100 ?? ""].filter(Boolean), pageUrl),
       url: (app.trackViewUrl ?? pageUrl).split("?")[0],

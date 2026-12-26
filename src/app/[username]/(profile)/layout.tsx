@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AppFrame } from "@/components/frame/AppFrame";
 import { ForViewer } from "@/components/frame/ForViewer";
+import { HiddenPage } from "@/components/me/HiddenPage";
 import { ProfileTabs } from "@/components/public/ProfileTabs";
 import { profileLinks } from "@/components/public/links";
 import { LiveProfileHeader, ShareIcon } from "@/components/social/controls";
@@ -17,6 +17,7 @@ import { siteUrl } from "@/lib/share/site";
 import { profileData } from "@/lib/share/structured";
 import { profileDescription } from "@/lib/share/text";
 import { StructuredData } from "@/components/share/StructuredData";
+import Loading from "../loading";
 
 type Params = Promise<{ username: string }>;
 
@@ -40,8 +41,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 // A1 Creator profile: the header and tabs, shared by the four tab pages below it.
 export default async function ProfileLayout({ children, params }: { children: ReactNode; params: Params }) {
-  const page = await getProfilePage((await params).username);
-  if (!page) notFound();
+  const { username } = await params;
+  const page = await getProfilePage(username);
+  if (!page) return <Suspense fallback={<Loading />}><HiddenPage username={username} /></Suspense>;
   const { profile, lists, products, codes } = page;
   const counts = {
     followers: { value: compact(profile.followers), label: profile.followers === 1 ? "follower" : "followers" },

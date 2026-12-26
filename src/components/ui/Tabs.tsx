@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { useSyncedState } from "./useSyncedState";
 
 export interface TabItem {
@@ -19,8 +20,18 @@ export interface TabsProps {
 
 export function Tabs({ items, selected, onChange }: TabsProps) {
   const [current, setCurrent] = useSyncedState(selected);
+  // Where the tabs are wider than the screen, the row starts scrolled to the selected one.
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el || !tab || el.scrollWidth <= el.clientWidth) return;
+    const box = el.getBoundingClientRect();
+    const at = tab.getBoundingClientRect();
+    if (at.left < box.left || at.right > box.right) el.scrollLeft += at.left + at.width / 2 - (box.left + box.width / 2);
+  }, [current]);
   return (
-    <div className="fv-tabs" role="tablist">
+    <div ref={row} className="fv-tabs" role="tablist">
       {items.map((it) =>
         it.href ? (
           <Link key={it.id} className="fv-tab" role="tab" href={it.href} aria-selected={it.id === current} scroll={false} onClick={() => setCurrent(it.id)}>

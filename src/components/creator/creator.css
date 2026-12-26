@@ -36,6 +36,8 @@
 .creator-thumb-sm { width: 40px; height: 40px; }
 .creator-thumb-md { width: 48px; height: 48px; }
 .creator-recent { padding: var(--space-2) 0; border-top: 1px solid var(--line); text-decoration: none; color: inherit; }
+/* Rows straight under the top bar, which has a line of its own. */
+.creator-rows > .creator-recent:first-child { border-top: 0; }
 
 /* C5: the product's pictures as a grid of squares. Chosen ones carry their number; the rest wait, dimmed. */
 .creator-group { display: flex; flex-direction: column; gap: var(--space-2); }

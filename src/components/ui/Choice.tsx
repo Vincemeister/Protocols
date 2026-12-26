@@ -1,5 +1,7 @@
 "use client";
 
+import { useSyncedState } from "./useSyncedState";
+
 export interface ChoiceProps {
   label: string;
   help?: string;
@@ -10,15 +12,21 @@ export interface ChoiceProps {
 }
 
 function Choice({ kind, label, help, checked, disabled, name, onChange }: ChoiceProps & { kind: "fv-checkbox" | "fv-toggle" }) {
+  // React resets a form's fields after its action has run, back to `defaultChecked`. Keeping that at the
+  // present choice means a switch stays where the person put it when the form comes back with an error.
+  const [on, setOn] = useSyncedState(!!checked);
   const input = (
     <input
       className={kind}
       type="checkbox"
       role={kind === "fv-toggle" ? "switch" : undefined}
       name={name}
-      defaultChecked={!!checked}
+      defaultChecked={on}
       disabled={disabled}
-      onChange={(e) => onChange?.(e.target.checked)}
+      onChange={(e) => {
+        setOn(e.target.checked);
+        onChange?.(e.target.checked);
+      }}
     />
   );
   const text = (

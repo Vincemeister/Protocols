@@ -1,3 +1,4 @@
+import { sameBrand } from "../src/lib/brands/name.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { brandPage, isBrandSite } from "../src/lib/brands/site.ts";
@@ -32,4 +33,11 @@ test("a product shows its brand's logo, else its own; one left off stays off; a 
   assert.equal(off.brand_logo_url, null);
   assert.equal((book as { brand_is_author?: boolean }).brand_is_author, true);
   assert.equal(fresh.brand_logo_url, "own.png");
+});
+
+test("two spellings of a brand are one brand, as the database has it", () => {
+  assert.ok(sameBrand("WHOOP", "Whoop®"));
+  assert.ok(sameBrand("Slow-Mag", " Slow  Mag "));
+  assert.ok(sameBrand("", null));
+  assert.ok(!sameBrand("Peak Design", "Peak"));
 });

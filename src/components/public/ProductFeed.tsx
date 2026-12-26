@@ -28,7 +28,7 @@ async function cardsOf({ products, profile, as, numbered }: FeedProps): Promise<
   const also = new Map(await Promise.all([...new Set(products.map((p) => p.creator.id))].map(async (id) => [id, await getAlso(id)] as const)));
   return products.map((p) => ({
     id: p.id, name: p.name, href: p.href, image: p.image, images: p.images.length > 1 ? p.images : undefined,
-    creator: as === "mixed" ? { name: p.creator.username, avatar: p.creator.avatar } : as === "profile" && profile ? { name: profile.username, avatar: profile.avatar } : undefined,
+    creator: as === "mixed" ? { name: p.creator.username, person: p.creator.name, avatar: p.creator.avatar } : as === "profile" && profile ? { name: profile.username, person: profile.name, avatar: profile.avatar } : undefined,
     listName: as === "list" ? undefined : p.list.name,
     number: as === "list" && numbered ? ordinal(p.position) : undefined,
     brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark,

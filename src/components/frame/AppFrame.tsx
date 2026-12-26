@@ -82,7 +82,7 @@ async function Suggestions({ except }: { except?: string }) {
             {lists.map(({ list, creator }) => (
               <ListCard
                 key={list.id} size="sm" name={list.name} count={plural(list.productCount, "product")} cover={list.cover} pictures={list.pictures}
-                creator={{ name: creator.username, avatar: creator.avatar }} href={list.href}
+                creator={{ name: creator.username, person: creator.name, avatar: creator.avatar }} href={list.href}
               />
             ))}
           </div>
