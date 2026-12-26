@@ -179,6 +179,8 @@
 /* A card's review opens the product page, like its picture and title (ProductCard). It keeps the review's
    look: no link colour, no underline. tabIndex -1 there: the title is the keyboard's one stop per card. */
 .card-review-link { color: inherit; text-decoration: none; }
+/* The head of a card in a feed of several creators: photo and name lead to their profile. */
+.card-creator-link { text-decoration: none; }
 /* Links inside a review (ReviewText): the `link` token, underlined on hover only, and a long site name may break. */
 .review-text a { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
 .review-text a:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }

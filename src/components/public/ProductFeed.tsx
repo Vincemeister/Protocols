@@ -14,7 +14,8 @@ interface FeedProps {
    * `profile` heads each card with the creator and list name (Products,
    * Codes and Sponsors tabs); `list` heads it with its number when the list is numbered;
    * `mixed` is for several creators together (feed, saved, search): each card
-   * is headed by its own creator.
+   * is headed by its own creator, and that heading leads to their profile.
+   * (On `profile` it would lead to the page one is on, so it is no link there.)
    */
   as: "profile" | "list" | "mixed"; numbered?: boolean;
 }
@@ -28,7 +29,7 @@ async function cardsOf({ products, profile, as, numbered }: FeedProps): Promise<
   const also = new Map(await Promise.all([...new Set(products.map((p) => p.creator.id))].map(async (id) => [id, await getAlso(id)] as const)));
   return products.map((p) => ({
     id: p.id, name: p.name, href: p.href, image: p.image, images: p.images.length > 1 ? p.images : undefined,
-    creator: as === "mixed" ? { name: p.creator.username, person: p.creator.name, avatar: p.creator.avatar } : as === "profile" && profile ? { name: profile.username, person: profile.name, avatar: profile.avatar } : undefined,
+    creator: as === "mixed" ? { name: p.creator.username, person: p.creator.name, avatar: p.creator.avatar, href: `/${p.creator.username}` } : as === "profile" && profile ? { name: profile.username, person: profile.name, avatar: profile.avatar } : undefined,
     listName: as === "list" ? undefined : p.list.name,
     number: as === "list" && numbered ? ordinal(p.position) : undefined,
     brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark,
