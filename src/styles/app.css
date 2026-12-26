@@ -14,7 +14,11 @@ html { background: var(--surface); }
 
 /* Same link rule the designed screens carry in their <helmet>. */
 a { color: var(--accent); }
-a:hover { color: var(--accent-hover); }
+/* Not for list cards and buttons that are links: they have their own words'
+   colour, and this rule outranks it (a cover's white title turned pink, and
+   the primary button's words took the colour of the button itself). :where()
+   keeps the rule's weight as it was for every other link. */
+a:where(:not(.fv-list-card, .fv-btn)):hover { color: var(--accent-hover); }
 
 .fv-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -61,3 +65,8 @@ img.fv-mark-dark { display: var(--fv-mark-on-dark) !important; }
   background: var(--words-below);
 }
 .fv-list-card:has(.fv-list-top)::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--scrim) 66%, transparent), color-mix(in srgb, var(--scrim) 56%, transparent) 44px, transparent 88px), var(--words-below); }
+
+/* The design system's hover thins the scrim to 45%, which was meant for one
+   laid over the whole photo; here it would take the words' ground away. The
+   title's small lift is the hover. Fold in with the rule above. */
+.fv-list-card:hover::after { opacity: 1; }
