@@ -138,6 +138,18 @@ export const profiles = [
     bio: "I ride a scooter across Bali every day and fix it myself.",
     about: `Twenty years on two wheels between Denpasar and Singaraja. This is what's under the seat.\n\n${DEMO_NOTE}`,
     links: [{ kind: "youtube", url: "https://youtube.com/@ketut.rides" }],
+    protocols: [
+      {
+        name: "Before a long ride", added: "2026-10-24",
+        intro: "What I do the evening before and the morning of anything over three hours. It takes half an hour and I have been stranded twice without it.",
+        steps: [
+          { title: "Charge everything", body: "Lights and phone go on the charger the night before, not in the morning.", products: ["Scooter kit / Headlamp 400"] },
+          { title: "Pack the same way every time", body: "Bottom to top:\n\n- tools\n- repair kit\n- rain poncho\n\nIf it rains you should not have to look for the poncho.", products: ["Scooter kit / Dry bag 10L", "Scooter kit / Tyre repair kit"] },
+          { title: "Check the tyres cold", body: "Before the sun is on them. Warm tyres read high and you ride off with too little air." },
+          { title: "Coffee, then go", body: "One flask for the top of the pass.", products: ["Roadside coffee / Insulated bottle 600ml"] },
+        ],
+      },
+    ],
     lists: [
       {
         name: "Scooter kit", cover: "slate", numbered: true, updated: "2026-10-28",

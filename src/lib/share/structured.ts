@@ -1,4 +1,4 @@
-import type { PublicList, PublicProduct, PublicProfile } from "@/lib/data/public";
+import type { PublicList, PublicProduct, PublicProfile, PublicProtocol } from "@/lib/data/public";
 import { absolute } from "./site";
 import { listDescription, plainReview, profileDescription } from "./text";
 
@@ -59,6 +59,24 @@ export function listData(page: { profile: PublicProfile; list: PublicList; produ
       },
     },
     crumbs([[profile.name, `/${profile.username}`], [list.name, list.href]], base),
+  );
+}
+
+/** Not a HowTo: that is instructions to follow, and this is what one person does. */
+export function protocolData(page: { profile: PublicProfile; protocol: PublicProtocol }, base: string): Json {
+  const { profile, protocol } = page;
+  const url = absolute(protocol.href, base);
+  return graph(
+    {
+      "@type": "WebPage", "@id": url, url, name: `${protocol.name}, a protocol by ${profile.name}`, dateModified: protocol.updatedAt,
+      [profile.curated ? "about" : "author"]: person(profile, base),
+      citation: protocol.source ? { "@type": "CreativeWork", name: protocol.source.title, url: protocol.source.url } : undefined,
+      mainEntity: {
+        "@type": "ItemList", numberOfItems: protocol.steps.length,
+        itemListElement: protocol.steps.map((s, i) => ({ "@type": "ListItem", position: i + 1, name: s.title })),
+      },
+    },
+    crumbs([[profile.name, `/${profile.username}`], ["Protocols", `/${profile.username}/protocols`], [protocol.name, protocol.href]], base),
   );
 }
 

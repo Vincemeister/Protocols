@@ -45,7 +45,7 @@ export default async function ProfileLayout({ children, params }: { children: Re
   const { username } = await params;
   const page = await getProfilePage(username);
   if (!page) return <Suspense fallback={<Loading />}><HiddenPage username={username} /></Suspense>;
-  const { profile, lists, products, codes, sponsored } = page;
+  const { profile, lists, products, protocols, codes, sponsored } = page;
   const counts = {
     followers: { value: compact(profile.followers), label: profile.followers === 1 ? "follower" : "followers" },
     following: { value: compact(profile.following), label: "following" },
@@ -119,7 +119,7 @@ export default async function ProfileLayout({ children, params }: { children: Re
           ) : null
         }
       </ForViewer>
-      <ProfileTabs username={profile.username} lists={lists.length} products={products.length} codes={codes.length} sponsored={sponsored.length} />
+      <ProfileTabs username={profile.username} lists={lists.length} products={products.length} protocols={protocols.length} codes={codes.length} sponsored={sponsored.length} />
       {children}
     </AppFrame>
   );

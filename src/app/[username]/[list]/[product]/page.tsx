@@ -88,6 +88,9 @@ export default async function ProductPage({ params }: { params: Params }) {
             <div className="caption app-muted">
               {/* Where it sits ("02 of 3") was dropped on 14 Dec: the list's own page shows the order. */}
               In <Link className="quiet-link" href={list.href}>{list.name}</Link>
+              {page.usedIn.map((p, i) => (
+                <span key={p.href}>{i ? ", " : " · Used in "}<Link className="quiet-link" href={p.href}>{p.name}</Link></span>
+              ))}
             </div>
           </div>
           <ForViewer>

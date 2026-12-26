@@ -95,3 +95,10 @@ test("an author's initial does not end the label a review opens with", () => {
     "First and foremost, huge thanks.",
   );
 });
+
+test("where the source says which words are the link, those words are it", () => {
+  assert.deepEqual(reviewParts("Take [Mix (large)](https://a.com/x?ref=me) daily [1]."), [
+    { text: "Take " }, { url: "https://a.com/x?ref=me", label: "Mix (large)", bracketed: false }, { text: " daily [1]." },
+  ]);
+  assert.equal(withoutLinks("Take [Mix](https://a.com/x) daily."), "Take Mix daily.");
+});

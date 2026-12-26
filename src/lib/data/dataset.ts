@@ -54,9 +54,16 @@ export interface CodeRow {
   /** Seed pipeline: "sponsor" for a sponsor's code, and when the code was last seen in the creator's sources. */
   kind?: string | null; last_seen_at?: string | null;
 }
+/** One of a creator's routines, with its steps and the products beside them (20261227000000_protocols.sql). */
+export interface ProtocolRow {
+  id: string; owner_id: string; slug: string; name: string; intro: string | null; outro: string | null; position: number; published_at: string | null; updated_at: string;
+  is_verbatim: boolean; source_title: string | null; source_url: string | null; source_published_at: string | null;
+  protocol_steps: { id: string; position: number; title: string; body: string | null; protocol_step_products: { product_id: string; position: number }[] }[];
+}
 export interface Dataset {
   profiles: ProfileRow[]; lists: ListRow[]; products: ProductRow[]; reviews: ReviewRow[]; referral_codes: CodeRow[];
   follow_counts: { profile_id: string; followers: number; following: number }[];
+  protocols: ProtocolRow[];
 }
 
 /** On everything below. After a write, server actions call refreshCreators() or refreshEverything() (refresh.ts), so what they changed shows at once. */
@@ -89,6 +96,9 @@ const PRODUCT = `id, list_id, owner_id, slug, name, brand, brand_logo_url, brand
   brands(id, logo_url, badge),
   reviews(product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint, also_sources, sponsored),
   referral_codes(product_id, code, link, benefit_text, status, kind, last_seen_at)`;
+
+const PROTOCOL = `id, owner_id, slug, name, intro, outro, position, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at,
+  protocol_steps(id, position, title, body, protocol_step_products(product_id, position))`;
 
 type One<T> = T | T[] | null;
 type WholeProduct = ProductRow & {
@@ -137,22 +147,35 @@ export async function loadCreator(username: string): Promise<Dataset | null> {
   if (!hasSupabase()) {
     const profile = demo.profiles.find((p) => p.username === name);
     if (!profile) return null;
-    return { profiles: [profile], lists: demo.lists.filter((l) => l.owner_id === profile.id), follow_counts: demo.follow_counts.filter((f) => f.profile_id === profile.id), ...ofDemo((p) => p.owner_id === profile.id) };
+    return { profiles: [profile], lists: demo.lists.filter((l) => l.owner_id === profile.id), protocols: demo.protocols.filter((p) => p.owner_id === profile.id), follow_counts: demo.follow_counts.filter((f) => f.profile_id === profile.id), ...ofDemo((p) => p.owner_id === profile.id) };
   }
 
   const db = createPublicClient();
   const [profile] = must(await db.from("profiles").select(PROFILE).eq("username", name).limit(1)) as unknown as ProfileRow[];
   if (!profile) return null;
   cacheTag(creatorTag(profile.id));
-  const [lists, products, follows] = await Promise.all([
+  const [lists, products, follows, protocols] = await Promise.all([
     readAll((from, to) => db.from("lists").select(LIST).eq("owner_id", profile.id).order("id").range(from, to)),
     readAll((from, to) => db.from("products").select(PRODUCT).eq("owner_id", profile.id).order("id").range(from, to)),
     db.from("profile_follow_counts").select("profile_id, followers, following").eq("profile_id", profile.id),
+    db.from("protocols").select(PROTOCOL).eq("owner_id", profile.id).order("position"),
   ]);
+  // PGRST205: the table is not there. The pages go without protocols until the migration has been applied, instead of failing with it.
+  const noTable = protocols.error?.code === "PGRST205";
   return {
     profiles: [profile], lists: must(lists) as ListRow[], follow_counts: must(follows) as Dataset["follow_counts"],
+    protocols: noTable ? [] : must(protocols) as unknown as ProtocolRow[],
     ...unpack(must(products) as unknown as WholeProduct[]),
   };
+}
+
+/** The address of every public protocol, for the sitemap. */
+export async function loadProtocolAddresses(): Promise<Pick<ProtocolRow, "owner_id" | "slug" | "updated_at">[]> {
+  "use cache";
+  publicData();
+  if (!hasSupabase()) return demo.protocols;
+  const answer = await readAll((from, to) => createPublicClient().from("protocols").select("owner_id, slug, updated_at").not("published_at", "is", null).order("id").range(from, to));
+  return answer.error && "code" in answer.error && answer.error.code === "PGRST205" ? [] : must(answer) as Pick<ProtocolRow, "owner_id" | "slug" | "updated_at">[];
 }
 
 /** Some products, whole: at most what one mixed page shows. */
