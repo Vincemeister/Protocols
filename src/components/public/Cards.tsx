@@ -21,7 +21,7 @@ export interface CardData {
   id: string; name: string; href: string; image?: string;
   /** All of its pictures, when there is more than one. */
   images?: string[];
-  creator?: { name: string; person?: string; avatar?: string }; listName?: string; number?: string;
+  creator?: { name: string; person?: string; avatar?: string; href?: string }; listName?: string; number?: string;
   brand?: string; brandLogo?: string; brandBadge?: BrandBadge; brandMark?: ShopMark;
   text: string; source?: ReviewSource; sponsored?: boolean; code?: PublicCode; also?: Face[]; url?: string;
 }

@@ -9,7 +9,7 @@ import { CARD, Photo } from "./Photo";
 
 export interface ProductCardProps {
   /** Shown top left with the list name. Leave out on a list page, where `number` takes its place. */
-  creator?: { name: string; avatar?: string; /** Beyond index.d.ts: the person's name, when `name` is the username. The avatar takes its initials and tone from it, so it looks the same as on their page. */ person?: string };
+  creator?: { name: string; avatar?: string; /** Beyond index.d.ts: the person's name, when `name` is the username. The avatar takes its initials and tone from it, so it looks the same as on their page. */ person?: string; /** Beyond index.d.ts: their profile. The photo, the name and the list name under it become one link to it. */ href?: string };
   listName?: string;
   product: { name: string; image?: string; brand?: string; brandLogo?: string; brandBadge?: BrandBadge; brandMark?: ShopMark; url?: string };
   /** The creator's own words. Mandatory: a product without a review is not shown. Clamped to 3 lines here, full on the product page. */
@@ -45,17 +45,20 @@ export function ProductCard({
 }: ProductCardProps) {
   const image = product.image ? <Photo src={product.image} {...CARD} eager={eager} alt={product.name || ""} /> : <Icon name="image" size="lg" />;
   const frameStyle = imageRatio ? { aspectRatio: imageRatio } : undefined;
+  const byline = creator ? (
+    <>
+      <Avatar name={creator.person ?? creator.name} src={creator.avatar} size={40} />
+      <div>
+        <div className="fv-name">{creator.name}</div>
+        {listName ? <div className="fv-list">{listName}</div> : null}
+      </div>
+    </>
+  ) : null;
   return (
     <article className="fv-product">
       <div className="fv-product-head">
         {creator ? (
-          <div className="fv-product-creator">
-            <Avatar name={creator.person ?? creator.name} src={creator.avatar} size={40} />
-            <div>
-              <div className="fv-name">{creator.name}</div>
-              {listName ? <div className="fv-list">{listName}</div> : null}
-            </div>
-          </div>
+          creator.href ? <Link className="fv-product-creator card-creator-link" href={creator.href}>{byline}</Link> : <div className="fv-product-creator">{byline}</div>
         ) : (
           <div className="fv-overline">{number}</div>
         )}

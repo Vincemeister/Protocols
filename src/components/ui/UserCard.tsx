@@ -15,7 +15,7 @@ export interface UserCardProps {
   /** false hides the Follow button (your own card). */
   action?: boolean;
   lined?: boolean;
-  /** Beyond index.d.ts: the creator's profile; the name becomes a link. */
+  /** Beyond index.d.ts: the creator's profile; the photo and the name become links. */
   href?: string;
   onFollow?: MouseEventHandler<HTMLElement>;
 }
@@ -23,7 +23,8 @@ export interface UserCardProps {
 export function UserCard({ name, handle, meta, avatar, size = 48, following, action, lined, href, onFollow }: UserCardProps) {
   return (
     <div className={cx("fv-user-card", lined && "fv-user-card-lined")}>
-      <Avatar name={name} src={avatar} size={size} />
+      {/* The name beside it is the same link, so the photo's is kept from the keyboard and screen readers. */}
+      {href ? <Link href={href} tabIndex={-1} aria-hidden="true" style={{ display: "flex", flex: "none", textDecoration: "none" }}><Avatar name={name} src={avatar} size={size} /></Link> : <Avatar name={name} src={avatar} size={size} />}
       <div className="fv-user-text">
         <div className="fv-name">
           {href ? <Link href={href} style={{ color: "inherit", textDecoration: "none" }}>{name}</Link> : name}
