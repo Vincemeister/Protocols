@@ -1,5 +1,5 @@
 import type { ListRow, ProfileRow } from "./dataset";
-import { datedAt, type DatedReview } from "./dated";
+import { datedAt, inListOrder, type DatedReview } from "./dated";
 import type { ItemLinks } from "./shared";
 
 // The light side of the public data: every product as a name, a picture and a
@@ -32,7 +32,7 @@ export function entriesOf({ profiles, lists, products }: { profiles: ProfileRow[
   return profiles.filter((o) => o.is_public).flatMap((owner) =>
     publicLists(lists, owner.id).flatMap((l) => {
       const href = `/${owner.username}/${l.slug}`;
-      return [...(inList.get(l.id) ?? [])].sort((a, b) => a.position - b.position).map((p, i): Entry => ({
+      return inListOrder(inList.get(l.id) ?? [], owner, (p) => p.review).map((p, i): Entry => ({
         id: p.id, slug: p.slug, name: p.name, brand: p.brand ?? undefined, image: p.image_url ?? undefined,
         list: { id: l.id, name: l.name, slug: l.slug, href }, position: i + 1, href: `${href}/${p.slug}`,
         creator: { id: owner.id, username: owner.username, name: owner.display_name, avatar: owner.avatar_url ?? undefined },

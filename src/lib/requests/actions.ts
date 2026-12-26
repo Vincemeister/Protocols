@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireCreator } from "@/lib/creator/session";
+import { inListOrder, type DatedReview } from "@/lib/data/dated";
 import { refreshEverything } from "@/lib/data/refresh";
 import { CONTACT_EMAIL } from "@/lib/legal";
 import { hasSupabase } from "@/lib/supabase/env";
@@ -60,6 +61,25 @@ export async function switchAccount(token: string): Promise<void> {
   await signInToClaim(token);
 }
 
+/**
+ * A curated page shows its lists latest first; from the claim on the order is
+ * the creator's own, which is the stored one. So the order they saw is written
+ * down, or every list would jump. Not worth failing a claim over.
+ */
+async function keepListOrder(db: Awaited<ReturnType<typeof createUserClient>>) {
+  const { data: me } = await db.rpc("my_profile").maybeSingle<{ id: string }>();
+  if (!me) return;
+  type Row = { id: string; list_id: string; position: number; reviews: DatedReview | DatedReview[] | null };
+  const { data } = await db.from("products")
+    .select("id, list_id, position, reviews(published_at, updated_at, is_verbatim, source_published_at)").eq("owner_id", me.id);
+  const unreviewed: DatedReview = { published_at: null, updated_at: "" };
+  await Promise.all([...Map.groupBy((data ?? []) as Row[], (p) => p.list_id)].map(([list, products]) =>
+    db.rpc("reorder_products", {
+      target_list: list,
+      ordered_ids: inListOrder(products, { curation_status: "curated" }, (p) => [p.reviews].flat()[0] ?? unreviewed).map((p) => p.id),
+    })));
+}
+
 /** The last step of a claim: the page becomes the signed-in person's. */
 export async function claimPage(_prev: AskState, form: FormData): Promise<AskState> {
   const token = form.get("token");
@@ -73,6 +93,7 @@ export async function claimPage(_prev: AskState, form: FormData): Promise<AskSta
     if (/claimed|not an approved/.test(error.message)) return { error: "This claim is no longer open. Reload the page to see where it stands." };
     return { error: `We couldn't hand the page over. Try again.${orWrite}` };
   }
+  await keepListOrder(db).catch(() => undefined);
   refreshEverything();
   const page = data as { username: string; is_public: boolean };
   // A page they had asked to have taken down is theirs but still hidden: the switch for that is on the privacy screen.
