@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { covers, follows, likes, profiles } from "../supabase/seed/demo-content.mjs";
+import { covers, follows, profiles } from "../supabase/seed/demo-content.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -20,10 +20,8 @@ const id = (key) => {
 const slug = (name) => name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const at = (day) => `${day}T03:00:00+00:00`;
 
-const data = { profiles: [], lists: [], products: [], reviews: [], referral_codes: [], follow_counts: [], like_counts: [], item_links: { products: [], sponsored: [] } };
+const data = { profiles: [], lists: [], products: [], reviews: [], referral_codes: [], follow_counts: [], item_links: { products: [], sponsored: [] } };
 const followRows = [];
-const likeRows = [];
-const productIdBySlug = {};
 
 for (const p of profiles) {
   const profileId = id(p.username);
@@ -40,7 +38,6 @@ for (const p of profiles) {
     });
     l.products.forEach((pr, pi) => {
       const productId = id(`${p.username}/${slug(l.name)}/${slug(pr.name)}`);
-      productIdBySlug[slug(pr.name)] = productId;
       data.products.push({
         id: productId, list_id: listId, owner_id: profileId, slug: slug(pr.name), name: pr.name, brand: pr.brand ?? null,
         image_url: null, source_url: pr.url ?? null, source_domain: pr.url ? new URL(pr.url).hostname.replace(/^www\./, "") : null,
@@ -55,17 +52,12 @@ for (const p of profiles) {
   });
 }
 for (const [a, b] of follows) followRows.push({ follower_id: id(a), followee_id: id(b) });
-for (const [a, s] of likes) likeRows.push({ user_id: id(a), product_id: productIdBySlug[s] });
 for (const p of data.profiles) {
   data.follow_counts.push({
     profile_id: p.id,
     followers: followRows.filter((f) => f.followee_id === p.id).length,
     following: followRows.filter((f) => f.follower_id === p.id).length,
   });
-}
-for (const pr of data.products) {
-  const n = likeRows.filter((l) => l.product_id === pr.id).length;
-  if (n) data.like_counts.push({ product_id: pr.id, likes: n });
 }
 
 writeFileSync(resolve(root, "supabase/seed/demo.json"), JSON.stringify(data, null, 2) + "\n");
@@ -87,7 +79,6 @@ const sql = [
   insert("reviews", data.reviews, upsert(Object.keys(data.reviews[0]), "product_id")),
   insert("referral_codes", data.referral_codes, upsert(Object.keys(data.referral_codes[0]), "product_id")),
   insert("follows", followRows, "do nothing"),
-  insert("likes", likeRows, "do nothing"),
 ].join("\n");
 writeFileSync(resolve(root, "supabase/seed/demo.sql"), sql);
 

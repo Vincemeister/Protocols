@@ -13,7 +13,7 @@ function subscribe(fn: () => void) {
 
 /**
  * Cards with reviews, or the compact grid (see `@/lib/product-view`). Two icon
- * buttons, the pressed one in ink, as the heart and bookmark are pressed.
+ * buttons, the pressed one in ink, as the bookmark is pressed.
  * useSyncExternalStore reads a value that lives outside React (here, an
  * attribute on <html> set before paint) and gives the server's answer ("rows")
  * while hydrating, so the markup matches.

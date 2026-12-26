@@ -184,21 +184,13 @@ export const profiles = [
   },
 ];
 
-// Who follows whom, and a few likes, so the counts are not all zero.
+// Who follows whom, so the counts are not all zero.
 export const follows = [
   ["mira.makes", "vince.rehms"],
   ["ketut.rides", "vince.rehms"],
   ["vince.rehms", "mira.makes"],
   ["ketut.rides", "mira.makes"],
   ["vince.rehms", "ketut.rides"],
-];
-export const likes = [
-  ["mira.makes", "everyday-sling-6l"],
-  ["ketut.rides", "everyday-sling-6l"],
-  ["ketut.rides", "dry-bag-10l"],
-  ["vince.rehms", "trail-vest-5l"],
-  ["vince.rehms", "rain-poncho"],
-  ["mira.makes", "rain-poncho"],
 ];
 
 // Placeholder cover tones, taken from the designed screens.

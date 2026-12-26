@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type CSSProperties } from "react";
 import { Button, FollowButton, Icon, ProfileHeader, Toast, UserCard, type IconName, type ProfileHeaderProps, type UserCardProps } from "@/components/ui";
 import { useSyncedState } from "@/components/ui/useSyncedState";
-import { setFollow, setLike, setSaved } from "@/lib/actions/social";
+import { setFollow, setSaved } from "@/lib/actions/social";
 
 // The interactive bits of the public pages. Each shows the new state at once
 // and runs its server action in a transition; if the visitor is signed out the
@@ -92,37 +92,29 @@ export function LiveUserCard({ profileId, ...props }: UserCardProps & { profileI
 }
 
 interface ToggleProps {
-  target: { like: string } | { saveProduct: string } | { saveList: string };
+  target: { saveProduct: string } | { saveList: string };
   on: boolean;
-  /** For likes: the count shown next to the heart. */
-  count?: number;
-  /** "128 likes" instead of "128". */
-  countWord?: string;
 }
 
-function useToggle({ target, on: initial, count }: ToggleProps) {
+function useToggle({ target, on: initial }: ToggleProps) {
   const [on, setOn] = useSyncedState(initial);
   const [, start] = useTransition();
-  const shown = count == null ? undefined : Math.max(0, count + (on === initial ? 0 : on ? 1 : -1)); // the count may be a page older than the heart
   function toggle() {
     setOn(!on);
     start(() =>
-      "like" in target ? setLike(target.like, !on)
-        : "saveProduct" in target ? setSaved({ productId: target.saveProduct }, !on)
-          : setSaved({ listId: target.saveList }, !on),
+      "saveProduct" in target ? setSaved({ productId: target.saveProduct }, !on)
+        : setSaved({ listId: target.saveList }, !on),
     );
   }
-  return { on, shown, toggle };
+  return { on, toggle };
 }
 
-/** Heart or bookmark in a card's action row. */
+/** The bookmark in a card's action row. */
 export function IconToggle(props: ToggleProps & { icon: IconName; label: string }) {
-  const { on, shown, toggle } = useToggle(props);
-  const text = shown ? (props.countWord ? `${shown} ${props.countWord}${shown === 1 ? "" : "s"}` : shown) : null;
+  const { on, toggle } = useToggle(props);
   return (
-    <button className="fv-icon-btn" type="button" aria-pressed={on} aria-label={text ? undefined : props.label} title={props.label} onClick={toggle}>
+    <button className="fv-icon-btn" type="button" aria-pressed={on} aria-label={props.label} title={props.label} onClick={toggle}>
       <Icon name={props.icon} />
-      {text}
     </button>
   );
 }

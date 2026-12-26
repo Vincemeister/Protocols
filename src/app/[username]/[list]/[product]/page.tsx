@@ -8,7 +8,7 @@ import { SeenCode } from "@/components/public/SeenCode";
 import { SourceLine } from "@/components/public/SourceLine";
 import { AppFrame } from "@/components/frame/AppFrame";
 import { ForViewer } from "@/components/frame/ForViewer";
-import { FollowSmall, IconToggle, SaveButton, ShareIcon } from "@/components/social/controls";
+import { FollowSmall, SaveButton, ShareIcon } from "@/components/social/controls";
 import { Avatar, BrandChip, Button, Icon, TopBar } from "@/components/ui";
 import { SAMPLE, getMovedProduct, getProductPage } from "@/lib/data/public";
 import { withoutLeadingName } from "@/lib/review-text";
@@ -115,11 +115,6 @@ export default async function ProductPage({ params }: { params: Params }) {
         </div>
 
         <div className="fv-product-actions product-meta">
-          <ForViewer>
-            {(viewer) => (
-              <IconToggle icon="heart" label="Like" countWord="like" target={{ like: product.id }} on={!!viewer?.likedProducts.has(product.id)} count={product.likes} />
-            )}
-          </ForViewer>
           <span className="caption app-muted" title={product.addedExact}>
             {/* A curated review is dated by the issue or episode it comes from: "added" would be about us, not the creator. */}
             {product.addedFromSource ? "Recommended" : "Added"} {product.added}

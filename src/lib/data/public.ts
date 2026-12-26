@@ -62,7 +62,7 @@ export interface PublicProduct {
   image?: string; images: string[];
   /** The creator was paid to recommend it: every place that shows the review says so. */
   sponsored?: boolean;
-  review: string; source?: ReviewSource; code?: PublicCode; likes: number;
+  review: string; source?: ReviewSource; code?: PublicCode;
   added: string; addedExact: string; edited?: string;
   /** The same moment as a plain date, for the sitemap and search engines. */
   datedAt: string;
@@ -73,12 +73,11 @@ export interface PublicProduct {
   creator: { id: string; username: string; name: string; avatar?: string };
 }
 
-export function index(ds: Pick<Dataset, "reviews" | "referral_codes" | "like_counts">) {
+export function index(ds: Pick<Dataset, "reviews" | "referral_codes">) {
   const reviewOf = new Map(ds.reviews.filter((r) => r.published_at).map((r) => [r.product_id, r]));
   // Expired and retired codes are not shown anywhere; a stale one is shown on its product only.
   const codeOf = new Map(ds.referral_codes.filter((c) => c.status === "active" || c.status === "stale").map((c) => [c.product_id, c]));
-  const likesOf = new Map(ds.like_counts.map((l) => [l.product_id, l.likes]));
-  return { reviewOf, codeOf, likesOf };
+  return { reviewOf, codeOf };
 }
 
 export function toProfile(p: ProfileRow, counts: Dataset["follow_counts"]): PublicProfile {
@@ -129,7 +128,6 @@ function toProduct(pr: ProductRow, list: Pick<ListRow, "name" | "slug">, owner: 
           seen: code.last_seen_at ? `${code.status === "stale" ? "Not seen since" : "Last seen"} ${dayMonth(code.last_seen_at, now)}` : undefined,
         }
       : undefined,
-    likes: ix.likesOf.get(pr.id) ?? 0,
     added: ago(datedAt(review), now), addedExact: exactDate(datedAt(review)), addedFromSource: fromSource(review) || undefined, datedAt: datedAt(review),
     edited: edited ? ago(review.updated_at, now) : undefined,
     list: { name: list.name, slug: list.slug, href: listHref }, position, href: `${listHref}/${pr.slug}`,

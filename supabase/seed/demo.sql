@@ -87,12 +87,3 @@ insert into public.follows (follower_id, followee_id) values
   ('175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', '3d77bff1-6a15-55f5-a597-4dcb14aec420'),
   ('35df0732-07a1-5c54-acdf-ddde494f280e', '175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe')
 on conflict do nothing;
-
-insert into public.likes (user_id, product_id) values
-  ('3d77bff1-6a15-55f5-a597-4dcb14aec420', '0d1aed05-cbae-5284-a116-a55334331097'),
-  ('175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', '0d1aed05-cbae-5284-a116-a55334331097'),
-  ('175c4eaa-e43f-57b2-ad95-7b0ba4fc53fe', 'd182a6ed-2f83-53fa-a20a-52b0ab1e0e50'),
-  ('35df0732-07a1-5c54-acdf-ddde494f280e', '03d769b9-8c89-5438-a54a-5837348bc5da'),
-  ('35df0732-07a1-5c54-acdf-ddde494f280e', 'd1e54113-f57f-5668-a9e8-121fb4ed620d'),
-  ('3d77bff1-6a15-55f5-a597-4dcb14aec420', 'd1e54113-f57f-5668-a9e8-121fb4ed620d')
-on conflict do nothing;

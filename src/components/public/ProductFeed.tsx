@@ -33,20 +33,17 @@ async function cardsOf({ products, profile, as, numbered }: FeedProps): Promise<
     number: as === "list" && numbered ? ordinal(p.position) : undefined,
     brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark,
     text: cardText(p.review, p.name, p.brand),
-    source: p.source, sponsored: p.sponsored, code: p.code, also: also.get(p.creator.id)?.[p.id], likes: p.likes, url: p.url,
+    source: p.source, sponsored: p.sponsored, code: p.code, also: also.get(p.creator.id)?.[p.id], url: p.url,
   }));
 }
 
-/** What the person looking has liked and saved arrives once for all the cards (marks.tsx). */
+/** What the person looking has saved arrives once for all the cards (marks.tsx). */
 function WithMarks({ products, children }: { products: PublicProduct[]; children: ReactNode }) {
   return (
     <MarksProvider>
       <ForViewer>
         {(viewer) => viewer ? (
-          <MarksFor
-            liked={products.flatMap((p) => (viewer.likedProducts.has(p.id) ? [p.id] : []))}
-            saved={products.flatMap((p) => (viewer.savedProducts.has(p.id) ? [p.id] : []))}
-          />
+          <MarksFor saved={products.flatMap((p) => (viewer.savedProducts.has(p.id) ? [p.id] : []))} />
         ) : null}
       </ForViewer>
       {children}
