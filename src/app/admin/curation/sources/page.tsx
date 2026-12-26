@@ -15,7 +15,7 @@ export const maxDuration = 60;
 // C18, third tab: what has been read, and the upload that adds to it. Anyone but an admin gets "not found".
 export default function SourcesPage() {
   return (
-    <Screen title="Curation queue" backHref="/settings">
+    <Screen title="Curation queue" backHref="/settings" backExact current="Profile">
       <Sources />
     </Screen>
   );

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Screen } from "@/components/me/Screen";
 import { SettingsMenu } from "@/components/me/SettingsMenu";
-import { requireViewer } from "@/lib/creator/session";
+import { requireCreator } from "@/lib/creator/session";
+import { isAdmin } from "@/lib/seed/data";
+import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -16,6 +18,7 @@ export default function SettingsPage() {
 }
 
 async function Menu() {
-  const viewer = await requireViewer();
-  return <SettingsMenu email={viewer.email} />;
+  const { db } = await requireCreator();
+  const [viewer, admin] = await Promise.all([getViewer(), isAdmin(db)]);
+  return <SettingsMenu email={viewer?.email} admin={admin} />;
 }

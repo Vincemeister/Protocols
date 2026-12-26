@@ -1,6 +1,8 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { NEXT_COOKIE, nextForNewcomer } from "@/lib/auth/next";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { sameBrand } from "@/lib/brands/name";
 import { refreshCreators, refreshEverything } from "@/lib/data/refresh";
@@ -67,7 +69,11 @@ export async function createProfile(_prev: FormState, form: FormData): Promise<F
     return { error: "We couldn't save that. Try again." };
   }
   refreshEverything(); // the address may have been visited, and kept as "not found"
-  redirect("/lists/new");
+  // Someone who signed in to follow a creator or save something goes back there; anyone else starts their first list.
+  const jar = await cookies();
+  const next = nextForNewcomer(jar.get(NEXT_COOKIE)?.value);
+  jar.delete(NEXT_COOKIE);
+  redirect(next ?? "/lists/new");
 }
 
 // ---------------------------------------------------------------------------

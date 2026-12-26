@@ -24,7 +24,7 @@ export function CreatorScreen({ title, step, backHref, onBack, close, roomy, chi
     <div className="creator-screen">
       <div className="creator-sheet">
         <TopBar
-          title={title} backHref={onBack ? undefined : backHref} onBack={onBack}
+          title={title} backHref={onBack ? undefined : backHref} backExact onBack={onBack}
           backIcon={close ? "x" : "chevron-left"} backLabel={close ? "Close" : "Back"}
           trailing={step ? <span className="caption creator-step">{step}</span> : undefined}
         />

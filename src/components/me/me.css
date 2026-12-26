@@ -33,6 +33,13 @@
 .me-menu-text small { display: block; color: var(--ink-muted); }
 .me-menu form { display: contents; }
 
+.me-legal { display: flex; gap: var(--space-5); margin: 0; padding: var(--space-5) var(--space-4); }
+.me-menu .me-legal a { display: inline; min-height: 0; padding: 0; margin: 0; border: 0; color: var(--ink-muted); }
+.me-menu .me-legal a:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
+/* The end of a feed or of the first search results: the way on. */
+.me-end { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4); text-align: center; }
+.me-end p { margin: 0; }
+
 /* People: a UserCard with one or two actions at the right. */
 .me-person { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-4); border-bottom: 1px solid var(--line); }
 .me-person .fv-user-card { flex: 1; min-width: 0; }

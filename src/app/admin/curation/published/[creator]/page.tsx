@@ -17,7 +17,7 @@ export const maxDuration = 60;
 // C18, second tab, for one creator: what the pipeline has published on their page, where an admin can still change it.
 export default function CreatorPublishedPage({ params }: { params: Params }) {
   return (
-    <Screen title="Curation queue" backHref="/admin/curation/published">
+    <Screen title="Curation queue" backHref="/admin/curation/published" backExact current="Profile">
       <Published params={params} />
     </Screen>
   );

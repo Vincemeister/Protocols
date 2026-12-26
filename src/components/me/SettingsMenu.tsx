@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/ui";
 import { signOut } from "@/lib/auth/actions";
+import { legalReady } from "@/lib/legal";
 import "./me.css";
 
 const ROWS: { href: string; icon: IconName; label: string; hint: string }[] = [
@@ -13,11 +14,14 @@ const ROWS: { href: string; icon: IconName; label: string; hint: string }[] = [
   { href: "/follows", icon: "heart", label: "Followers", hint: "Who follows you, who you follow" },
 ];
 
+/** Only for whoever runs Favolist; until 26 Dec 2026 its address had to be typed. */
+const CURATION = { href: "/admin/curation", icon: "check", label: "Curation queue", hint: "Curated pages, brands and requests" } as const;
+
 /** C13: the settings menu, and the way out. */
-export function SettingsMenu({ email }: { email?: string }) {
+export function SettingsMenu({ email, admin }: { email?: string; admin?: boolean }) {
   return (
     <nav className="me-menu" aria-label="Settings">
-      {ROWS.map((row) => (
+      {(admin ? [...ROWS, CURATION] : ROWS).map((row) => (
         <Link key={row.href} href={row.href}>
           <Icon name={row.icon} />
           <span className="me-menu-text body">
@@ -36,6 +40,7 @@ export function SettingsMenu({ email }: { email?: string }) {
           </span>
         </button>
       </form>
+      {legalReady ? <p className="me-legal caption"><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link></p> : null}
     </nav>
   );
 }

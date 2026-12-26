@@ -21,8 +21,8 @@ export interface CardData {
   id: string; name: string; href: string; image?: string;
   /** All of its pictures, when there is more than one. */
   images?: string[];
-  creator?: { name: string; person?: string; avatar?: string; href?: string }; listName?: string; number?: string;
-  brand?: string; brandLogo?: string; brandBadge?: BrandBadge; brandMark?: ShopMark;
+  creator?: { name: string; person?: string; avatar?: string; href?: string }; listName?: string; listHref?: string; number?: string;
+  brand?: string; brandLogo?: string; brandBadge?: BrandBadge; brandMark?: ShopMark; brandHref?: string;
   text: string; source?: ReviewSource; sponsored?: boolean; code?: PublicCode; also?: Face[]; url?: string;
 }
 
@@ -75,8 +75,8 @@ export function CardViews({ cards }: { cards: CardData[] }) {
 function Card({ card: c, eager }: { card: CardData; eager: boolean }) {
   return (
     <ProductCard
-      creator={c.creator} listName={c.listName} number={c.number}
-      product={{ name: c.name, image: c.image, brand: c.brand, brandLogo: c.brandLogo, brandBadge: c.brandBadge, brandMark: c.brandMark }}
+      creator={c.creator} listName={c.listName} listHref={c.listHref} number={c.number}
+      product={{ name: c.name, image: c.image, brand: c.brand, brandLogo: c.brandLogo, brandBadge: c.brandBadge, brandMark: c.brandMark, brandHref: c.brandHref }}
       review={c.text}
       reviewNote={<><SourceLine source={c.source} sponsored={c.sponsored} />{c.also ? <AlsoLine href={c.href} others={c.also} /> : null}</>}
       codeSlot={c.code ? <SeenCode code={c.code} /> : undefined}

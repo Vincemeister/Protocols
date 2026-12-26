@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Referral codes" };
 // C10 Referrals: the codes across all of the creator's products. (Viewers see them as the Codes tab.)
 export default function ReferralsPage() {
   return (
-    <Screen title="Referral codes" backHref="/settings">
+    <Screen title="Referral codes" backHref="/settings" current="Profile">
       <Referrals />
     </Screen>
   );

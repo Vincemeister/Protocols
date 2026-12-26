@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Page requests", robots: { index: fal
 // C18, fourth tab: claims and requests from the creators of curated pages. Anyone but an admin gets "not found".
 export default function RequestsPage() {
   return (
-    <Screen title="Curation queue" backHref="/settings">
+    <Screen title="Curation queue" backHref="/settings" backExact current="Profile">
       <Requests />
     </Screen>
   );

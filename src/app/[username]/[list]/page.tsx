@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppFrame } from "@/components/frame/AppFrame";
 import { ForViewer } from "@/components/frame/ForViewer";
+import { MoreLists } from "@/components/discover/More";
 import { ProductViews } from "@/components/public/ProductFeed";
 import { FollowSmall, SaveButton, ShareIcon } from "@/components/social/controls";
 import { Avatar, Button, CoverMosaic, EmptyState, Photo, TopBar } from "@/components/ui";
@@ -44,7 +45,7 @@ export default async function ListPage({ params }: { params: Params }) {
     <AppFrame except={profile.username} wide>
       <StructuredData data={listData(page, siteUrl())} />
       <TopBar
-        title={profile.username} backHref={profileHref} backLabel={`Back to ${profile.name}`}
+        title={profile.username} titleHref={profileHref} backHref={profileHref} backLabel="Back"
         trailing={<ShareIcon title={`${list.name} by ${profile.name}`} label="Share list" />}
       />
       <ForViewer>
@@ -69,9 +70,9 @@ export default async function ListPage({ params }: { params: Params }) {
       <div className="list-intro">
         {list.intro ? <p className="body">{list.intro}</p> : null}
         <div className="app-row">
-          <Avatar name={profile.name} src={profile.avatar} size={32} />
+          <Link className="card-photo-link" href={profileHref} tabIndex={-1} aria-hidden="true"><Avatar name={profile.name} src={profile.avatar} size={32} /></Link>
           <div className="app-row-text">
-            <Link href={profileHref} className="body-sm app-strong" style={{ color: "inherit", textDecoration: "none", display: "block" }}>
+            <Link href={profileHref} className="body-sm app-strong quiet-link is-block">
               {profile.name}
             </Link>
             <div className="caption app-muted">{plural(profile.followers, "follower")}</div>
@@ -91,6 +92,7 @@ export default async function ListPage({ params }: { params: Params }) {
       ) : (
         <EmptyState icon="image" title="Nothing in this list yet" message="Products show up here once they have a review." />
       )}
+      <MoreLists profile={profile} lists={page.others} />
     </AppFrame>
   );
 }

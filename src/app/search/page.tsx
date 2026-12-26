@@ -7,7 +7,7 @@ import { People } from "@/components/me/People";
 import { ScreenLoading } from "@/components/me/Screen";
 import { SearchBox } from "@/components/me/SearchBox";
 import { ProductFeed } from "@/components/public/ProductFeed";
-import { EmptyState, ListCard, TopBar } from "@/components/ui";
+import { Button, EmptyState, ListCard, TopBar } from "@/components/ui";
 import { getDirectory, getMostRecommended } from "@/lib/data/discover";
 import { searchPublic, type PublicProfile } from "@/lib/data/public";
 import { plural } from "@/lib/format";
@@ -15,7 +15,7 @@ import "@/components/me/me.css";
 
 export const metadata: Metadata = { title: "Search" };
 
-type Props = { searchParams: Promise<{ q?: string }> };
+type Props = { searchParams: Promise<{ q?: string; all?: string }> };
 
 // A5 Search (with A6, the creators directory, as its starting state,
 // under what is recommended most): find a creator, a list or a product by name.
@@ -48,7 +48,8 @@ function Creators({ creators }: { creators: (PublicProfile & { products?: number
 }
 
 async function Results({ searchParams }: Props) {
-  const query = ((await searchParams).q ?? "").trim().slice(0, 80);
+  const { q, all } = await searchParams;
+  const query = (q ?? "").trim().slice(0, 80);
   const box = <div className="me-search"><SearchBox key={query} query={query} /></div>;
 
   if (!query) {
@@ -69,15 +70,20 @@ async function Results({ searchParams }: Props) {
     );
   }
 
-  const { creators, lists, products } = await searchPublic(query.toLowerCase());
+  const { creators, lists, products, totals } = await searchPublic(query.toLowerCase(), all === "1");
   if (!creators.length && !lists.length && !products.length) {
     return (
       <>
         {box}
-        <EmptyState icon="search" title={`Nothing found for "${query}"`} message="Check the spelling, or try the brand or the creator's name." />
+        <EmptyState icon="search" title={`Nothing found for "${query}"`} message="Check the spelling, or try the brand or the creator's name." action={{ label: "See all creators", href: "/creators", variant: "tertiary" }} />
       </>
     );
   }
+  // What the first page left out, said and one tap away: "Show all 34 products".
+  const more = [
+    totals.lists > lists.length ? plural(totals.lists, "list") : "",
+    totals.products > products.length ? plural(totals.products, "product") : "",
+  ].filter(Boolean).join(" and ");
   return (
     <>
       {box}
@@ -103,6 +109,7 @@ async function Results({ searchParams }: Props) {
           <ProductFeed products={products} as="mixed" />
         </>
       ) : null}
+      {more ? <div className="me-end"><Button href={`/search?q=${encodeURIComponent(query)}&all=1`} label={`Show all ${more}`} /></div> : null}
     </>
   );
 }

@@ -8,6 +8,8 @@ interface ScreenProps {
   /** The navigation item to mark. */
   current?: NavLabel;
   backHref?: string;
+  /** Always go to `backHref`, not to the page one came from. */
+  backExact?: boolean;
   trailing?: ReactNode;
   children: ReactNode;
 }
@@ -16,10 +18,10 @@ interface ScreenProps {
  * A signed-in screen in the page frame: the top bar is sent at once, and the
  * part that needs the session (everything inside) streams in behind Suspense.
  */
-export function Screen({ title, current, backHref = "/", trailing, children }: ScreenProps) {
+export function Screen({ title, current, backHref = "/", backExact, trailing, children }: ScreenProps) {
   return (
     <AppFrame current={current}>
-      <TopBar title={title} backHref={backHref} trailing={trailing} />
+      <TopBar title={title} backHref={backHref} backExact={backExact} trailing={trailing} />
       <Suspense fallback={<ScreenLoading />}>{children}</Suspense>
     </AppFrame>
   );

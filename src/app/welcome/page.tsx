@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CreatorLoading } from "@/components/creator/CreatorScreen";
 import { WelcomeForm } from "@/components/creator/WelcomeForm";
+import { NEXT_COOKIE, nextForNewcomer } from "@/lib/auth/next";
 import { suggestUsername } from "@/lib/creator/slug";
 import { getViewer } from "@/lib/viewer";
 
@@ -25,5 +26,6 @@ async function Welcome() {
   if (!viewer) redirect("/sign-in");
   if (viewer.profile) redirect(`/${viewer.profile.username}`);
   const host = ((await headers()).get("x-forwarded-host") ?? (await headers()).get("host") ?? "favolist").replace(/^www\./, "");
-  return <WelcomeForm suggestedUsername={suggestUsername(viewer.email ?? "")} host={host} />;
+  const returns = !!nextForNewcomer((await cookies()).get(NEXT_COOKIE)?.value);
+  return <WelcomeForm returns={returns} suggestedUsername={suggestUsername(viewer.email ?? "")} host={host} />;
 }

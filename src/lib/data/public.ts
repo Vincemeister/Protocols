@@ -172,7 +172,11 @@ async function listPage(username: string, listSlug: string) {
   if (!list) return null;
   const now = new Date();
   const products = productsOf(ds, list, owner, index(ds), now);
-  return { profile: toProfile(owner, ds.follow_counts), list: toList(list, owner, now, products), products };
+  const ix = index(ds);
+  // The creator's other lists with something in them, for the end of the page.
+  const others = publicLists(ds.lists, owner.id).filter((l) => l.id !== list.id)
+    .map((l) => toList(l, owner, now, productsOf(ds, l, owner, ix, now))).filter((l) => l.productCount);
+  return { profile: toProfile(owner, ds.follow_counts), list: toList(list, owner, now, products), products, others };
 }
 
 /** A2: one list as a reading experience. */
@@ -183,15 +187,20 @@ export async function getListPage(username: string, listSlug: string) {
   return listPage(username, listSlug);
 }
 
+/** How many other products of the list a product page shows at its end. */
+const MORE = 8;
+
 /** A3: one product with the full review. */
 export async function getProductPage(username: string, listSlug: string, productSlug: string) {
   "use cache";
   publicData();
   if (productSlug === SAMPLE) return null;
   const page = await listPage(username, listSlug);
-  const product = page?.products.find((p) => p.slug === productSlug);
-  if (!page || !product) return null;
-  return { profile: page.profile, list: page.list, product, total: page.products.length };
+  const at = page?.products.findIndex((p) => p.slug === productSlug) ?? -1;
+  if (!page || at < 0) return null;
+  // What comes after it in the list, and from the top again at the end, so every product leads on to the next.
+  const more = [...page.products.slice(at + 1), ...page.products.slice(0, at)].slice(0, MORE);
+  return { profile: page.profile, list: page.list, product: page.products[at], more: more.map(({ id, name, href, image }) => ({ id, name, href, image })) };
 }
 
 /**
@@ -350,12 +359,15 @@ export async function getPeople(ids: string[]) {
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-/** A5: creators, lists and products whose name contains the words typed. */
-export async function searchPublic(query: string) {
+/** How many of each kind a search shows at first, and at most. */
+const FIRST_HITS = { lists: 8, products: 12 }, ALL_HITS = { lists: 60, products: 200 };
+
+/** A5: creators, lists and products whose name contains the words typed. The totals say how many there are beyond those shown; `all` shows them. */
+export async function searchPublic(query: string, everything = false) {
   "use cache";
   publicData();
   const words = query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
-  if (!words.length) return { creators: [], lists: [], products: [] };
+  if (!words.length) return { creators: [], lists: [], products: [], totals: { lists: 0, products: 0 } };
   const hit = (...texts: (string | null | undefined)[]) => {
     const hay = texts.filter(Boolean).join(" ").toLowerCase();
     return words.every((w) => hay.includes(w));
@@ -363,9 +375,13 @@ export async function searchPublic(query: string) {
   const [all, counts] = await Promise.all([catalogue(), loadFollowCounts()]);
   const owners = all.profiles.filter((p) => p.is_public);
   const lists = owners.flatMap((o) => publicLists(all.lists, o.id)).filter((l) => hit(l.name, l.intro));
+  const cards = listCards(all, all.entries, lists, counts, new Date());
+  const found = all.entries.filter((e) => hit(e.name, e.brand));
+  const show = everything ? ALL_HITS : FIRST_HITS;
   return {
     creators: owners.filter((p) => hit(p.display_name, p.username, p.bio)).slice(0, 8).map((p) => toProfile(p, counts)),
-    lists: listCards(all, all.entries, lists, counts, new Date()).slice(0, 8),
-    products: await wholeProducts(all.entries.filter((e) => hit(e.name, e.brand)).slice(0, 12)),
+    lists: cards.slice(0, show.lists),
+    products: await wholeProducts(found.slice(0, show.products)),
+    totals: { lists: Math.min(cards.length, ALL_HITS.lists), products: Math.min(found.length, ALL_HITS.products) },
   };
 }
