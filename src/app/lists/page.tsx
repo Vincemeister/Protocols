@@ -24,7 +24,7 @@ async function Lists() {
   return (
     <CreatorScreen title="Your lists" backHref={`/${profile.username}`} close>
       {lists.length ? (
-        <div>
+        <div className="creator-rows">
           {lists.map((l) => (
             <Link key={l.id} href={`/lists/${l.id}/edit`} className="creator-item creator-recent">
               <div className="creator-item-text">

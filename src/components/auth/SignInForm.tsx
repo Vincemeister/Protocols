@@ -23,7 +23,8 @@ export function SignInForm({ notice, google = true }: { notice?: string; google?
           <div className="wall-or caption">OR</div>
         </>
       ) : null}
-      <form action={submit}>
+      {/* noValidate: the action says what is wrong, in the page's own style, instead of the browser's bubble. */}
+      <form action={submit} noValidate>
         <TextField
           id="email" name="email" type="email" label="Email" placeholder="you@example.com"
           autocomplete="email" required error={state.error ?? notice}

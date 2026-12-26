@@ -53,7 +53,7 @@ export default async function ProductPage({ params }: { params: Params }) {
       <StructuredData data={productData(page, siteUrl())} />
       <TopBar
         title={list.name} backHref={list.href} backLabel={`Back to ${list.name}`}
-        trailing={<ShareIcon title={`${product.name}, reviewed by ${profile.name}`} label="Share product" />}
+        trailing={<ShareIcon title={`${product.name}, ${product.source ? "recommended" : "reviewed"} by ${profile.name}`} label="Share product" />}
       />
       <ForViewer>
         {(viewer) =>
