@@ -10,7 +10,7 @@
 /** Never a picture of the product, by its address. */
 const NOT_THE_PRODUCT = /(^|[^a-z])(logos?|icons?|badges?|awards?|accolades?|flags?|swatch(es)?|sprites?|payment|navigation|nav|gnb|menu|avatars?|reviews?|ugc|offers?|partneroffer|compare|comparison|callout|outline|promise|credibility|why|banners?|placeholder|spacer|blank|pixel|whats?-?in-?the-?box|wib|witb|play-?button|social|facebook|instagram|youtube|twitter|tiktok)([^a-z]|$)|bazaarvoice|yotpo|gravatar|metrics\.|beacon|\/b\/ss\//i;
 /** A small copy of a picture that stands in the page at full size too. */
-const SMALL_COPY = /[_-](mo|mob|mobile|m)_?(-tb)?(\.|$)|(^|[^a-z])(thumb(nail)?s?|_?tiny|preview)([^a-z]|$)|[^0-9](\d{1,2}|1\d\d)x(\d{1,2}|1\d\d)([^0-9]|$)/i;
+const SMALL_COPY = /\.(pad|tablet|mo|mob|mobile)\.[a-z]+$|[_-](mo|mob|mobile|m)_?(-tb)?(\.|$)|(^|[^a-z])(thumb(nail)?s?|_?tiny|preview)([^a-z]|$)|[^0-9](\d{1,2}|1\d\d)x(\d{1,2}|1\d\d)([^0-9]|$)/i;
 /** Picture servers whose addresses carry no file ending. */
 const PICTURE_SERVER = /\/is\/image\/|as-images\.apple\.com|\/image\/upload\/|amplience\.net\/i\/|\/cdn-cgi\/image\//i;
 const PICTURE_FILE = /\.(jpe?g|png|webp|avif)($|[?&#])/i;
@@ -19,11 +19,14 @@ const SELLS = /add[\s-]to[\s-](cart|bag|basket)|property=["']og:type["'][^>]*pro
 
 const squash = (text: string) => text.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
 
-/** Page source as plain text: scripts write addresses with escaped slashes, quotes and ampersands. */
+/**
+ * Page source as plain text: scripts write addresses with escaped slashes, quotes and ampersands.
+ * `(?<!\\)` starts each match at the first backslash of a row only: without it a long row takes quadratic time.
+ */
 function plain(html: string) {
   return html
     .replace(/&quot;|&#34;|&#x22;/gi, '"').replace(/&#x27;|&#39;/gi, "'").replace(/&amp;/gi, "&")
-    .replace(/\\+u002f/gi, "/").replace(/\\+u0026/gi, "&").replace(/\\+\//g, "/").replace(/\\+"/g, '"');
+    .replace(/(?<!\\)\\+u002f/gi, "/").replace(/(?<!\\)\\+u0026/gi, "&").replace(/(?<!\\)\\+\//g, "/").replace(/(?<!\\)\\+"/g, '"');
 }
 
 /** The picture behind a resizer that is given its address ("/_next/image?url=…", "?u=…"); any other address as it is. */
@@ -41,7 +44,7 @@ function behindResizer(address: string) {
 function identity(url: URL) {
   return (url.hostname + url.pathname)
     .replace(/\/cdn-cgi\/image\/[^/]+\//, "/")
-    .replace(/\/image\/upload\/(?:[^/]*[_,][^/]*\/)*?(?=v\d+\/)/, "/image/upload/")
+    .replace(/\/image\/upload\/(?:[^/_,]*[_,][^/]*\/)*?(?=v\d+\/)/, "/image/upload/")
     .replace(/_\d+x\d*(?=\.[a-z]+$)/i, "").toLowerCase();
 }
 
