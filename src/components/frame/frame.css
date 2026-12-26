@@ -184,4 +184,10 @@
 .seen-code { display: flex; flex-direction: column; gap: var(--space-2); align-self: stretch; }
 .fv-product .seen-code { align-self: flex-start; }
 .seen-code-note { margin: 0; display: flex; align-items: center; gap: var(--space-2); }
+/* A deal reached by an address instead of a code: the code's frame, growing with its words, which may take two lines on a phone. */
+.deal-link { height: auto; min-height: var(--control); max-width: 100%; padding: var(--space-2) var(--space-3); box-sizing: border-box; color: var(--ink-muted); text-decoration: none; }
+.deal-link-text { min-width: 0; }
+.deal-link code { overflow-wrap: anywhere; }
+.deal-link:hover code { text-decoration: underline; text-underline-offset: 3px; }
+.deal-link svg { flex: none; }
 .seen-code.is-stale .fv-code-frame code, .seen-code.is-stale .fv-code-label { color: var(--ink-muted); }

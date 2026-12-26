@@ -116,6 +116,11 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
         />
         <ProductCard
           creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Everyday Sling 6L", brand: "Peak Design" }} imageRatio="4 / 3" actions={<></>}
+          review="A sponsor who gives an address instead of a code: the address stands where the code would."
+          codeSlot={<SeenCode code={{ link: { href: "https://example.com/mira", address: "example.com/mira" }, label: "One free week supply of glaze with a studio subscription at", sponsor: true, seen: "Last seen 21 Dec" }} />}
+        />
+        <ProductCard
+          creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Everyday Sling 6L", brand: "Peak Design" }} imageRatio="4 / 3" actions={<></>}
           review="A creator's own code, typed in by them: no badge and no date, as before."
           codeSlot={<SeenCode code={{ code: "VINCE10", label: "10% off with" }} />}
         />
