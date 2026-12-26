@@ -3,6 +3,8 @@ import {
   amazonAsin, amazonPictures, appStoreLookupUrl, extractProduct, fromAmazonAddress, fromAppStoreJson, fromGoogleBooks, fromOpenLibrary, fromShopifyJson,
   googleBooksUrl, isAmazon, isIsbn10, normaliseUrl, openLibraryUrl, shopifyJsonUrl, type BookFacts, type ProductDetails,
 } from "./extract";
+import { fromSteamJson, isAppOfPage, linkedAppId, macPageUrl, macPictures, steamDetailsUrl } from "./apps";
+import { isMostlyGround } from "./plain";
 import { FetchError, safeFetch, type SafeResponse } from "./safe-fetch";
 import { serviceFor, type Marketplace } from "./services";
 
@@ -60,13 +62,44 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
     return open ? fromOpenLibrary(open) : null;
   };
 
+  /** An App Store app: Apple's lookup, and beside it the store page for the Mac's screenshots, which it can do without. */
+  const appStore = async (lookup: string, pageUrl: string) => {
+    const [body, page] = await Promise.all([
+      json(lookup),
+      safeFetch(macPageUrl(lookup), { signal: AbortSignal.any([deadline, AbortSignal.timeout(4000)]), accept: "text/html", maxBytes: 4_000_000 }).catch(() => null),
+    ]);
+    return body ? fromAppStoreJson(body, pageUrl, page?.status === 200 ? macPictures(text(page.body)) : []) : null;
+  };
+
+  /**
+   * An app's or a service's own website shows one picture to share, if any.
+   * When it points to its app, the App Store's screenshots follow that
+   * picture, or go before it when it is only a logo on an empty ground.
+   */
+  const withAppPictures = async (product: ProductDetails, html: string): Promise<ProductDetails> => {
+    const id = product.images.length > 1 || product.kind || product.domain === "play.google.com" ? null : linkedAppId(html);
+    const app = id ? await appStore(`https://itunes.apple.com/lookup?id=${id}`, product.url) : null;
+    if (!app?.icon || app.images[0] === app.icon || !isAppOfPage(app.name, product)) return product;
+    const [own] = product.images;
+    const shown = own ? await safeFetch(own, { signal: AbortSignal.any([deadline, AbortSignal.timeout(2500)]), accept: "image/*", maxBytes: 8_000_000 }).catch(() => null) : null;
+    const logoOnly = Boolean(shown && shown.status === 200 && (await isMostlyGround(shown.body)));
+    return { ...product, images: logoOnly ? [...app.images, own] : [...product.images, ...app.images], icon: app.icon, logo: product.logo ?? app.logo };
+  };
+
   try {
     // Apple's lookup API is the dependable source for App Store links.
     const lookup = appStoreLookupUrl(address);
     if (lookup) {
-      const body = await json(lookup);
-      const app = body ? fromAppStoreJson(body, address) : null;
+      const app = await appStore(lookup, address);
       if (app) return { ok: true, product: app };
+    }
+
+    // Steam's own data: its page may ask for a visitor's age first, and gives one picture.
+    const steam = steamDetailsUrl(address);
+    if (steam) {
+      const body = await json(steam);
+      const game = body ? fromSteamJson(body) : null;
+      if (game) return { ok: true, product: { ...game, domain: "store.steampowered.com" } };
     }
 
     // A marketplace with a data-service key: ask the service first.
@@ -123,7 +156,7 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
       if (facts && isAmazon(fromPage.url)) {
         return { ok: true, product: { ...fromPage, brand: facts.author ?? fromPage.brand, images: fromPage.images.length ? fromPage.images : facts.images, kind: "book" } };
       }
-      return { ok: true, product: fromPage };
+      return { ok: true, product: await withAppPictures(fromPage, pageText) };
     }
 
     // Amazon turned us away, and no service answered. The address alone
