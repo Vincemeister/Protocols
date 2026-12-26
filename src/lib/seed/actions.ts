@@ -8,6 +8,7 @@ import { requireCreator } from "@/lib/creator/session";
 import { ownersOfBrand, ownersOfProducts } from "@/lib/data/owners";
 import { refreshCreators, refreshEverything } from "@/lib/data/refresh";
 import { normaliseUrl } from "@/lib/scrape/extract";
+import { PAGE_TROUBLE } from "@/lib/seed/picture-answer";
 import { picturesFromPage, readProduct } from "@/lib/seed/pictures";
 
 // Approving and rejecting in the curation queue. The database decides who may
@@ -69,8 +70,9 @@ export async function fetchPictures(_: CurationState, form: FormData): Promise<C
   const url = normaliseUrl(String(form.get("url") ?? "")); // "momentous.com" will do
   if (!isId(product)) return { error: "That product is no longer there." };
   if (!url) return { error: "Paste the address of a page that shows the product." };
-  const pictures = await picturesFromPage(me, product, url, { logo: false });
-  if (!pictures) return { error: "No pictures could be fetched from that page. Try another page that shows the product." };
+  const name = String(form.get("name") ?? "").slice(0, 200) || undefined;
+  const { found: pictures, why = "none" } = await picturesFromPage(me, product, url, { logo: false, name });
+  if (!pictures) return { error: PAGE_TROUBLE[why] };
   refreshCreators(await ownersOfProducts(me.db, [product]));
   refreshScreens();
   return { done: `${pictures} ${pictures === 1 ? "picture" : "pictures"} from that page.` };

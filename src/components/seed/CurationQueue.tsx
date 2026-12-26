@@ -10,6 +10,7 @@ import type { CurationList, QueuedCandidate } from "@/lib/seed/data";
 import { inBulk, isKind, productsIn, suggestedList, toCheck, type Kind } from "@/lib/seed/queue";
 import { withoutEmphasis, withoutLeadingName, withoutLinks } from "@/lib/review-text";
 import { Chip, ListFilter, matches, Passage } from "./parts";
+import { sayMissing } from "@/lib/seed/picture-answer";
 import { usePictureRun, type FetchOne } from "./usePictureRun";
 import "./curation.css";
 
@@ -231,8 +232,8 @@ function Progress({ bulk, run }: { bulk?: { done: number; total: number; refused
   if (!bulk && !run) return null;
   const parts: string[] = [];
   if (bulk) parts.push(bulk.running ? `Approving ${bulk.done} of ${bulk.total}.` : `Approved ${bulk.total - bulk.refused}${bulk.refused ? `. ${bulk.refused} could not be approved: the reason is on each` : ""}.`);
-  if (run?.running) parts.push(`Fetching pictures: ${run.done} of ${run.total}. Keep this page open, or fetch the rest later from Published.`);
-  else if (run) parts.push(run.missing.length ? `Pictures for ${run.found} of ${run.total}. Without: ${run.missing.slice(0, 5).join(", ")}${run.missing.length > 5 ? ` and ${run.missing.length - 5} more, listed on Published` : ""}.` : run.total === 1 ? "Its pictures are in." : `Pictures for all ${run.total}.`);
+  if (run?.running) parts.push(`Fetching pictures: ${run.done} of ${run.total}. Keep this page open; what is left when you leave goes on when you open Published.`);
+  else if (run) parts.push(run.missing.length ? `Pictures for ${run.found} of ${run.total}. ${sayMissing(run.missing)}` : run.total === 1 ? "Its pictures are in." : `Pictures for all ${run.total}.`);
   const going = Boolean(bulk?.running || run?.running);
   return <div className="curation-progress"><Alert tone={going ? undefined : bulk?.refused || run?.missing.length ? "warning" : "success"} message={parts.join(" ")} /></div>;
 }

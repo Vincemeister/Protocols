@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useDragOrder } from "@/components/creator/useDragOrder";
 import { Modal } from "@/components/me/Modal";
 import { SourceLine } from "@/components/public/SourceLine";
@@ -8,9 +8,10 @@ import { Alert, Badge, Button, EmptyState, Icon, Photo, SearchField, Select, Tex
 import { MAX_REVIEW } from "@/lib/creator/limits";
 import type { CurationState } from "@/lib/seed/actions";
 import type { CurationList, PublishedReview } from "@/lib/seed/data";
+import { sayMissing } from "@/lib/seed/picture-answer";
 import { isBookList } from "@/lib/shop-mark";
 import { Chip, ListFilter, matches, Passage } from "./parts";
-import { usePictureRun, type FetchOne, type PictureJob } from "./usePictureRun";
+import { untried, usePictureRun, type FetchOne, type PictureJob } from "./usePictureRun";
 import "./curation.css";
 
 type Act = (state: CurationState, form: FormData) => Promise<CurationState>;
@@ -50,6 +51,17 @@ export function PublishedReviews({ reviews, lists, actions }: { reviews: Publish
   const [typed, setTyped] = useState("");
   const { run, add } = usePictureRun({ fetchOne: actions.fetchOne, finish: actions.finish });
 
+  // A run that was cut short (the page was left while it went) goes on by
+  // itself: products without a picture that nobody has asked for yet. Once per visit.
+  const resumed = useRef(Boolean(actions.fetchOne)); // not with the made-up data of /dev/screens
+  useEffect(() => {
+    if (resumed.current) return;
+    resumed.current = true;
+    const bare = reviews.filter((r) => !r.images.length && r.url);
+    const left = untried(bare.map((r) => r.productId));
+    add(bare.filter((r) => left.has(r.productId)).map((r) => ({ product: r.productId, name: r.name, want: "first" })));
+  }, [reviews, add]);
+
   if (!reviews.length) return <EmptyState icon="check" title="Nothing published yet" message="Approved candidates appear here, where they can still be changed." />;
 
   // A row that is open stays while it is being worked on, even when it no longer matches ("No picture", then it has one).
@@ -81,7 +93,7 @@ export function PublishedReviews({ reviews, lists, actions }: { reviews: Publish
             tone={run.running ? undefined : run.found ? "success" : "warning"}
             message={run.running
               ? `Fetching pictures: ${run.done} of ${run.total}. Keep this page open.`
-              : `New pictures for ${run.found} of ${run.total}.${run.missing.length ? " For the others, open the product and name another page." : ""}`}
+              : `New pictures for ${run.found} of ${run.total}.${run.missing.length ? ` ${sayMissing(run.missing)}` : ""}`}
           />
         </div>
       ) : null}
@@ -208,6 +220,7 @@ function Pictures({ review: r, fetch, setOrder }: { review: PublishedReview; fet
       {setOrder && r.images.length > 1 ? <PictureOrder product={r.productId} images={r.images} save={setOrder} /> : null}
       <form className="curation-form" action={fetchAction}>
         <input type="hidden" name="product" value={r.productId} />
+        <input type="hidden" name="name" value={r.name} />
         <TextField
           id={`pictures-${r.productId}`} name="url" inputMode="url" autoCapitalize="none" spellCheck={false}
           label="Page to fetch pictures from" value={r.url ?? ""} placeholder="https://"

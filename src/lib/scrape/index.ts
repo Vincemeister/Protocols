@@ -20,12 +20,15 @@ const text = (bytes: Uint8Array) => new TextDecoder("utf-8", { fatal: false }).d
 // unfurl. Tried alongside the ordinary request, never instead of it.
 const PREVIEW_AGENT = { "user-agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)" };
 
+/** The most of a page that is read: shops built with React carry their gallery in data at the end of pages of several megabytes. */
+const MAX_PAGE = 5_000_000;
+
 /**
  * Paste a link, get the product (C4). Always answers within `budgetMs`
  * (8 seconds, build brief section 2) or fails cleanly so the screen can offer
- * the manual path.
+ * the manual path. `known` is the name the product already has here (a curated one).
  */
-export async function scrapeProduct(input: string, budgetMs = 8000): Promise<ScrapeResult> {
+export async function scrapeProduct(input: string, budgetMs = 8000, known?: string): Promise<ScrapeResult> {
   const address = normaliseUrl(input);
   if (!address) return { ok: false, reason: "bad_link" };
 
@@ -111,8 +114,8 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
     const shopify = shopifyJsonUrl(address);
     const asinAtStart = isAmazon(address) ? amazonAsin(address) : null;
     const [page, preview, shopJson, bookAtStart] = await Promise.allSettled([
-      get(address, "text/html,application/xhtml+xml", 1_500_000),
-      get(address, "text/html,application/xhtml+xml", 1_500_000, PREVIEW_AGENT),
+      get(address, "text/html,application/xhtml+xml", MAX_PAGE),
+      get(address, "text/html,application/xhtml+xml", MAX_PAGE, PREVIEW_AGENT),
       shopify ? get(shopify, "application/json", 500_000) : Promise.reject(new Error("not shopify")),
       asinAtStart && isIsbn10(asinAtStart) ? book(asinAtStart) : Promise.resolve(null),
     ]);
@@ -123,8 +126,10 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
       : null;
 
     const read = (res: PromiseSettledResult<SafeResponse>) =>
-      res.status === "fulfilled" && res.value.status < 400 ? extractProduct(text(res.value.body), res.value.url) : null;
-    const fromPage = read(page) ?? read(preview);
+      res.status === "fulfilled" && res.value.status < 400 ? extractProduct(text(res.value.body), res.value.url, known) : null;
+    // What a link preview is shown is used when a browser is shown nothing, or a page without pictures.
+    const asBrowser = read(page), asPreview = asBrowser?.images.length ? null : read(preview);
+    const fromPage = asPreview?.images.length ? asPreview : asBrowser ?? asPreview;
 
     // A Shopify shop reached by another address (a referral link, a short link, a collection
     // page) still has its product's JSON twin, with the shop's whole gallery in order: ask for
@@ -138,7 +143,7 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
 
     if (fromJson) {
       // Shopify's JSON has the cleanest name, vendor and full picture set; the page adds its canonical address and the logo.
-      return { ok: true, product: { ...fromJson, url: fromPage?.url ?? fromJson.url, images: fromJson.images.length ? fromJson.images : fromPage?.images ?? [], logo: fromPage?.logo } };
+      return { ok: true, product: { ...fromJson, url: fromPage?.url ?? fromJson.url, images: fromJson.images.length > 1 || !fromPage || fromPage.images.length < 2 ? (fromJson.images.length ? fromJson.images : fromPage?.images ?? []) : fromPage.images, logo: fromPage?.logo } };
     }
     // A short link (a.co, shp.ee, tokopedia.link) has by now led to the real
     // address; if that is a marketplace the service has not been asked about, ask.
@@ -165,6 +170,13 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
     const amazonUrl = amazonUrls.find((u) => amazonAsin(u)) ?? amazonUrls[0] ?? null;
     if (amazonUrl) {
       const asin = amazonAsin(amazonUrl);
+      // A short link (amzn.to) or one full of tracking may be refused where the product's plain address is not.
+      const own = asin ? `${new URL(amazonUrl).origin}/dp/${asin}` : null;
+      if (own && own !== address) {
+        const res = await get(own, "text/html,application/xhtml+xml", MAX_PAGE).catch(() => null);
+        const product = res && res.status < 400 ? extractProduct(text(res.body), res.url) : null;
+        if (product?.images.length) return { ok: true, product };
+      }
       const facts = bookAtStart.status === "fulfilled" && bookAtStart.value ? bookAtStart.value : asin && isIsbn10(asin) && asin !== asinAtStart ? await book(asin).catch(() => null) : null;
       const pieced = fromAmazonAddress(amazonUrl, facts);
       if (pieced) return { ok: true, product: pieced };
@@ -179,6 +191,8 @@ export async function scrapeProduct(input: string, budgetMs = 8000): Promise<Scr
     if (e instanceof FetchError) {
       if (e.kind === "timeout") return { ok: false, reason: "timeout" };
       if (e.kind === "blocked") return { ok: false, reason: "bad_link" };
+      // A shop that hangs up instead of answering is turning the server away.
+      if (e.kind === "failed") return { ok: false, reason: "blocked" };
       return { ok: false, reason: "not_found" };
     }
     return { ok: false, reason: deadline.aborted ? "timeout" : "not_found" };
