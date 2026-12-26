@@ -32,6 +32,16 @@ const photo = (author: string, file: string, licence: keyof typeof LICENCES): Ph
   source: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replace(/ /g, "_"))}`,
 });
 
+/**
+ * A still from a video its own channel filmed and put under YouTube's Creative
+ * Commons licence (CC BY 3.0; the video's description says so). The source
+ * leads to the second it was taken from. Never from a re-upload.
+ */
+const still = (channel: string, video: string, second: number): PhotoCredit => ({
+  author: channel, licence: "CC BY 3.0", licenceUrl: LICENCES["CC BY 3.0"],
+  source: `https://www.youtube.com/watch?v=${video}&t=${second}s`,
+});
+
 export const PEOPLE_PHOTOS: Record<string, PhotoCredit> = {
   // Released by Tim Ferriss's side; permission on file with Wikimedia (ticket 2024102110010555).
   "/people/tim-ferriss.jpg": photo("Todd White", "Tim Ferriss.jpg", "CC BY-SA 4.0"),
@@ -48,6 +58,11 @@ export const PEOPLE_PHOTOS: Record<string, PhotoCredit> = {
   "/people/naval-ravikant.jpg": photo("Edmund Hillary Fellowship", "Naval2019.png", "CC BY 3.0"),
   "/people/kevin-rose.jpg": photo("TechCrunch", "Kevin Rose 2025.jpg", "CC BY 4.0"),
   "/people/rich-roll.jpg": photo("Compassion Over Killing", "Rich Roll at DC VegFest (cropped).jpg", "CC BY 2.0"),
+  // Not the Flickr account in his name ("Images free to use online"): Wikimedia
+  // deleted a photo from it on 11 Aug 2026 as another photographer's.
+  "/people/steven-bartlett.jpg": still("World Economic Forum", "47vkf49s41E", 2508),
+  "/people/chris-williamson.jpg": still("Mind Pump Show", "FTfTOehle9o", 4960),
+  "/people/ali-abdaal.jpg": still("Kharma Medic", "V1lKBXnGIy0", 29),
 };
 
 /** The credit a profile photo needs, if it is one of these. */
