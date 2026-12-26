@@ -3,7 +3,7 @@ import { test } from "node:test";
 import sharp from "sharp";
 import { imageSize } from "@/lib/creator/image-size";
 import { scaledDown, sniffImage } from "@/lib/creator/images";
-import { entriesOf, linksOf, type CatalogueRow } from "@/lib/data/catalogue";
+import { entriesOf, linksOf, publicLists, type CatalogueRow } from "@/lib/data/catalogue";
 import type { ListRow, ProfileRow } from "@/lib/data/dataset";
 import { FILE, sized, sizes } from "@/lib/picture";
 import { cardText } from "@/lib/review-text";
@@ -58,4 +58,10 @@ test("catalogue: only reviewed products in public lists of public profiles, newe
   });
   assert.deepEqual(entries.map((e) => [e.id, e.position, e.href, e.datedAt]), [["b", 2, "/ann/books/b", "2026-01-02"], ["a", 1, "/ann/books/a", "2020-01-01"]]);
   assert.deepEqual(linksOf(entries), { products: [{ id: "a", item: "i1", book: false }], sponsored: ["a"] });
+});
+
+test("a creator's lists stand in alphabetical order, whatever order they were made in", () => {
+  const list = (name: string, position: number, owner_id = "ann", is_public = true) => ({ name, position, owner_id, is_public });
+  const lists = [list("Tech & audio", 0), list("books", 3), list("Apps & software", 2), list("Draft", 1, "ann", false), list("Another's", 0, "bob")];
+  assert.deepEqual(publicLists(lists, "ann").map((l) => l.name), ["Apps & software", "books", "Tech & audio"]);
 });

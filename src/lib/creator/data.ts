@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { byName } from "@/lib/data/catalogue";
 
 // What a creator sees of their own things: drafts included. These read as the
 // signed-in user (row-level security lets an owner see their unpublished
@@ -20,8 +21,8 @@ const LIST_COLUMNS = "id, name, slug, is_public, numbered, intro, cover_url";
 const toList = (l: ListRow): MyList => ({ id: l.id, name: l.name, slug: l.slug, isPublic: l.is_public, numbered: l.numbered, intro: l.intro ?? "", cover: l.cover_url ?? undefined });
 
 export async function getMyLists(db: SupabaseClient, profileId: string): Promise<MyList[]> {
-  const { data } = await db.from("lists").select(LIST_COLUMNS).eq("owner_id", profileId).order("position");
-  return ((data ?? []) as ListRow[]).map(toList);
+  const { data } = await db.from("lists").select(LIST_COLUMNS).eq("owner_id", profileId);
+  return ((data ?? []) as ListRow[]).map(toList).sort(byName);
 }
 
 /** One list with all of its products, reviewed or not, in order (the edit and reorder screen). */

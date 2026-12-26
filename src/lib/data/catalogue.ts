@@ -23,8 +23,11 @@ export interface Entry {
   item?: string; book: boolean; sponsored: boolean;
 }
 
-export const publicLists = <L extends Pick<ListRow, "owner_id" | "is_public" | "position">>(lists: L[], ownerId: string) =>
-  lists.filter((l) => l.owner_id === ownerId && l.is_public).sort((a, b) => a.position - b.position);
+/** Lists stand in alphabetical order wherever one creator's are shown (Vince, 26 Dec 2026). Upper and lower case count the same. */
+export const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "en", { numeric: true });
+
+export const publicLists = <L extends Pick<ListRow, "owner_id" | "is_public" | "name">>(lists: L[], ownerId: string) =>
+  lists.filter((l) => l.owner_id === ownerId && l.is_public).sort(byName);
 
 /** Every reviewed product in a public list of a public profile, newest first. */
 export function entriesOf({ profiles, lists, products }: { profiles: ProfileRow[]; lists: ListRow[]; products: CatalogueRow[] }): Entry[] {
