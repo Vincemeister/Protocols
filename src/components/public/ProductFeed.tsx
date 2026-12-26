@@ -12,7 +12,7 @@ interface FeedProps {
   products: PublicProduct[]; profile?: PublicProfile;
   /**
    * `profile` heads each card with the creator and list name (Products,
-   * Codes and Sponsored tabs); `list` heads it with its number when the list is numbered;
+   * Codes and Sponsors tabs); `list` heads it with its number when the list is numbered;
    * `mixed` is for several creators together (feed, saved, search): each card
    * is headed by its own creator.
    */

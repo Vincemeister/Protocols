@@ -163,7 +163,7 @@ export async function getProfilePage(username: string) {
     products,
     // The Codes tab is the Products tab filtered to items with a current deal, a code or a link; it exists only when there is one.
     codes: products.filter((p) => p.code && !p.code.stale),
-    // The Sponsored tab: what the creator was paid to recommend, whether or not its deal still runs.
+    // The Sponsors tab: what the creator was paid to recommend, whether or not its deal still runs.
     sponsored: products.filter((p) => p.sponsored),
   };
 }
