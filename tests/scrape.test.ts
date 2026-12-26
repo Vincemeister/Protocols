@@ -291,3 +291,16 @@ test("A service that hangs does not take the whole eight seconds: Amazon is stil
   assert.ok(result.ok && result.product.partial && result.product.name === "Anker Charger Compact Foldable MacBook");
   assert.ok(Date.now() - started < 7000);
 }));
+
+test("an Amazon short link that is refused: the product's plain address is asked", async () => {
+  const wall = "<title>Amazon.com</title><p>Type the characters you see in this image</p>";
+  const asked = network({
+    "https://amzn.to/2abc": { status: 302, location: "https://www.amazon.com/Some-Lamp/dp/B07CQVM7WY?tag=x-20&linkCode=ogi" },
+    "https://www.amazon.com/Some-Lamp/dp/B07CQVM7WY?tag=x-20&linkCode=ogi": { body: wall },
+    "https://www.amazon.com/dp/B07CQVM7WY": { body: `<span id="productTitle">Sunrise Lamp</span><script>{"hiRes":"https://m.media-amazon.com/images/I/71a.jpg","large":"https://m.media-amazon.com/images/I/41a.jpg"},{"hiRes":"https://m.media-amazon.com/images/I/71b.jpg","large":"https://m.media-amazon.com/images/I/41b.jpg"}</script>` },
+  });
+  const result = await scrapeProduct("https://amzn.to/2abc");
+  assert.ok(result.ok);
+  assert.equal(result.product.images.length, 2);
+  assert.ok(asked.includes("https://www.amazon.com/dp/B07CQVM7WY"));
+});

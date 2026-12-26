@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { logoFromPage, picturesFromPage, readProduct } from "@/lib/seed/pictures";
+import { logoFromPage, picturesFor, readProduct } from "@/lib/seed/pictures";
 import { hasSupabase } from "@/lib/supabase/env";
 import { createUserClient } from "@/lib/supabase/server";
 
@@ -18,19 +18,20 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await db.auth.getUser();
   if (!user || (await db.rpc("am_i_admin")).data !== true) return NextResponse.json(NOT_FOUND, { status: 404 });
 
-  const body = (await request.json().catch(() => null)) as { product?: unknown; want?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { product?: unknown; want?: unknown; name?: unknown } | null;
   const product = typeof body?.product === "string" && /^[0-9a-f-]{36}$/i.test(body.product) ? body.product : null;
   const now = product ? await readProduct(db, product) : null;
   if (!product || !now) return NextResponse.json(NOT_FOUND, { status: 404 });
-  if (!now.url) return NextResponse.json({ found: 0 });
+  // Only used to tell this product's pictures from others on the page.
+  const name = typeof body?.name === "string" ? body.name.slice(0, 200) : undefined;
 
   const me = { db, uid: user.id };
   // "more" replaces the pictures, and only when the page gives more than the product has.
-  if (body?.want === "more") return NextResponse.json({ found: await picturesFromPage(me, product, now.url, { moreThan: now.images.length, logo: now.needsLogo }) });
+  if (body?.want === "more") return NextResponse.json(await picturesFor(me, product, now.url, { moreThan: now.images.length, logo: now.needsLogo, name }));
   // Otherwise (just approved): a product that already has pictures keeps them, and is only given its logo.
   if (now.images.length) {
-    if (now.needsLogo) await logoFromPage(me, product, now.url, now.images);
+    if (now.needsLogo && now.url) await logoFromPage(me, product, now.url, now.images);
     return NextResponse.json({ found: now.images.length });
   }
-  return NextResponse.json({ found: await picturesFromPage(me, product, now.url, { logo: now.needsLogo }) });
+  return NextResponse.json(await picturesFor(me, product, now.url, { logo: now.needsLogo, name }));
 }

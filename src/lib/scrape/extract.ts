@@ -7,6 +7,7 @@
 // and <script type="application/ld+json">, and it keeps the server route small.
 
 import { appStorePictures, isAppOfBrand, playPictures } from "./apps";
+import { pageGallery } from "./gallery";
 
 export interface ProductDetails {
   name: string;
@@ -269,8 +270,10 @@ const NOT_A_BRAND = /(^|\.)(amazon\.[a-z.]+|ebay\.[a-z.]+|etsy\.com|aliexpress\.
 /**
  * Reads the product out of a page. Returns null when the page has no usable
  * name (a blocked page, a captcha, an empty shell rendered by JavaScript).
+ * `known`: what the product is already called here, when it is; it helps to
+ * tell its pictures from the page's others.
  */
-export function extractProduct(html: string, pageUrl: string): ProductDetails | null {
+export function extractProduct(html: string, pageUrl: string, known?: string): ProductDetails | null {
   if (isWall(html)) return null;
   const meta = metaTags(html);
   const first = (key: string) => meta.get(key)?.[0] ?? "";
@@ -350,7 +353,9 @@ export function extractProduct(html: string, pageUrl: string): ProductDetails | 
     };
   }
 
-  return { name, brand: brand || undefined, images, url, domain: host, ...(logo ? { logo } : {}), ...(isBook ? { kind: "book" as const } : {}) };
+  // One picture or none in the tags: the shop's gallery is in the page itself. Not Amazon's, whose own reader has said what there is.
+  const gallery = images.length > 1 || isAmazon ? images : tidyImages(pageGallery(html, { name, main: images[0], url: pageUrl, known }), pageUrl);
+  return { name, brand: brand || undefined, images: gallery, url, domain: host, ...(logo ? { logo } : {}), ...(isBook ? { kind: "book" as const } : {}) };
 }
 
 /** A Shopify store serves every product as JSON at /products/<handle>.js. */

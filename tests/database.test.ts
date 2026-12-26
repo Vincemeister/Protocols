@@ -563,7 +563,7 @@ test("the queue at scale: one creator at a time, many approved in one call, and 
   const add = async (source: string, name: string, quote: string, extra: Record<string, unknown> = {}) =>
     (await candidate(quote, { profile_id: rosa, source_id: source, product_name: name, brand: "Maker", item_kind: "physical", category: "Tools", ...extra })).rows[0].id;
   const knife = await add(recent, "Knife", "I love this knife."), knifeAgain = await add(old, "Knife", "I still love this knife.");
-  const novel = await add(recent, "Novel", "I love this novel.", { category: "Novels", item_kind: "book", brand: "Some Novelist", tie: "Their sister wrote it." });
+  const novel = await add(recent, "Novel", "I love this novel.", { category: "Novels", item_kind: "book", brand: "Some Novelist", tie: "Their sister wrote it.", picture_pages: ["https://b.example.com/novel", "https://a.example.com/novel"] });
   const lamp = await add(recent, "Lamp", "I love this lamp.", { doubt: "The model is our guess." });
   const pan = await add(old, "Pan", "I love this pan", { speaker: "sponsor_read", code: "ROSA", code_terms: "10% off" });
   await add(recent, "Guest's pick", "I love this lamp.", { speaker: "guest" });
@@ -602,6 +602,10 @@ test("the queue at scale: one creator at a time, many approved in one call, and 
     assert.ok(of(knife).product);
     assert.equal(of(knifeAgain).product, of(knife).product); // one product, two episodes
     assert.deepEqual(await overview(), { waiting: 1, products: 1, sponsors: 0, ties: 0, to_check: 1, published: 3, without_pictures: 3, is_public: false });
+
+    // Other pages noted for a product's pictures: an admin's to read, by the product.
+    assert.deepEqual((await one<{ pages: string[] }>(`select seed_picture_pages($1) as pages`, [of(novel).product]))?.pages, ["https://b.example.com/novel", "https://a.example.com/novel"]);
+    assert.deepEqual((await one<{ pages: string[] }>(`select seed_picture_pages($1) as pages`, [of(knife).product]))?.pages, []);
 
     // On a hidden page an admin still sees what is published, and its pictures.
     const product = of(knife).product!;

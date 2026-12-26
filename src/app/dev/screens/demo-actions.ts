@@ -1,5 +1,6 @@
 "use server";
 
+import type { PictureAnswer } from "@/lib/seed/picture-answer";
 import type { BrandAnswer } from "@/lib/brands/actions";
 import type { ApproveAnswer, ApproveItem, CurationState, IssueAnswer, IssueUpload } from "@/lib/seed/actions";
 
@@ -11,9 +12,9 @@ export async function demoApprove(items: ApproveItem[]): Promise<ApproveAnswer[]
   await wait(400);
   return items.map((i) => ({ candidate: i.candidate, product: `made-${i.candidate}` }));
 }
-export async function demoFetchOne(product: string): Promise<number> {
+export async function demoFetchOne(product: string): Promise<PictureAnswer> {
   await wait(500);
-  return product.endsWith("3") ? 0 : 5;
+  return product.endsWith("3") ? { found: 0, why: "refused" } : { found: 5 };
 }
 export async function demoAnswer(): Promise<{ done: string }> {
   return { done: "Answered." };
