@@ -15,6 +15,9 @@ import type { NoPictures, PictureAnswer } from "./picture-answer";
 /** How many of a product page's pictures an approved product starts with: a store's gallery, not just its first shot. */
 export const PICTURES = 10;
 
+/** Beside a first picture, a smaller one (in pixels) adds nothing: it is a colour swatch or a thumbnail (Apple's colour dots are 64 wide). */
+const MIN_FURTHER = 200;
+
 /** Who is asking: their database session, and the storage folder the files go into. */
 export interface Fetcher { db: SupabaseClient; uid: string }
 
@@ -46,7 +49,7 @@ export async function picturesFromPage(me: Fetcher, product: string, url: string
   const images = (found?.ok ? found.product.images : found?.images ?? []).slice(0, PICTURES);
   if (images.length <= moreThan) return { found: 0, why: whyNot(found) };
   const [stored, mark] = await Promise.all([
-    Promise.all(images.map((image) => storeImageFromUrl(me.db, me.uid, image))),
+    Promise.all(images.map((image, i) => storeImageFromUrl(me.db, me.uid, image, i ? MIN_FURTHER : undefined))),
     logo && found?.ok ? brandLogo(me, product, found.product, url) : null,
   ]);
   const kept = stored.filter((address): address is string => Boolean(address));
