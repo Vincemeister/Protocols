@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { startTransition, useEffect, useState } from "react";
 import { AlsoLine, type Face } from "@/components/discover/AlsoLine";
+import { BrandLine, type BrandLineData } from "@/components/discover/BrandLine";
 import { CardMarks } from "@/components/social/marks";
 import { Icon, Photo, ProductCard, type BrandBadge } from "@/components/ui";
 import type { PublicCode, ReviewSource } from "@/lib/data/public";
@@ -23,7 +24,7 @@ export interface CardData {
   images?: string[];
   creator?: { name: string; person?: string; avatar?: string; href?: string }; listName?: string; listHref?: string; number?: string;
   brand?: string; brandLogo?: string; brandBadge?: BrandBadge; brandMark?: ShopMark; brandHref?: string;
-  text: string; source?: ReviewSource; sponsored?: boolean; code?: PublicCode; also?: Face[]; url?: string;
+  text: string; source?: ReviewSource; sponsored?: boolean; code?: PublicCode; also?: Face[]; reach?: BrandLineData; url?: string;
 }
 
 /** How many cards come as finished HTML. The rest follow by themselves once the page is up. */
@@ -78,7 +79,7 @@ function Card({ card: c, eager }: { card: CardData; eager: boolean }) {
       creator={c.creator} listName={c.listName} listHref={c.listHref} number={c.number}
       product={{ name: c.name, image: c.image, brand: c.brand, brandLogo: c.brandLogo, brandBadge: c.brandBadge, brandMark: c.brandMark, brandHref: c.brandHref }}
       review={c.text}
-      reviewNote={<><SourceLine source={c.source} sponsored={c.sponsored} />{c.also ? <AlsoLine href={c.href} others={c.also} /> : null}</>}
+      reviewNote={<><SourceLine source={c.source} sponsored={c.sponsored} />{c.also ? <AlsoLine href={c.href} others={c.also} /> : null}{c.reach ? <BrandLine line={c.reach} /> : null}</>}
       codeSlot={c.code ? <SeenCode code={c.code} /> : undefined}
       href={c.href} imageRatio="4 / 3" eager={eager}
       media={c.images ? <CardGallery images={c.images} name={c.name} href={c.href} ratio="4 / 3" eager={eager} /> : undefined}

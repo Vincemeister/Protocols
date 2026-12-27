@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { ForViewer } from "@/components/frame/ForViewer";
 import { MarksFor, MarksProvider } from "@/components/social/marks";
-import { getAlso, getBrandLinks } from "@/lib/data/discover";
+import { getAlso, getBrands } from "@/lib/data/discover";
 import type { PublicProduct, PublicProfile } from "@/lib/data/public";
+import { reachLine } from "@/lib/data/brand-reach";
 import { ordinal } from "@/lib/format";
 import { cardText } from "@/lib/review-text";
 import { CardViews, Cards, type CardData } from "./Cards";
@@ -16,9 +17,10 @@ interface FeedProps {
    * `mixed` is for several creators together (feed, saved, search): each card
    * is headed by its own creator, whose photo and name lead to their profile.
    * (On `profile` they would lead to the page one is on, so they are no link
-   * there.) The list name leads to the list in both.
+   * there.) The list name leads to the list in both. `brand` is `mixed` on the
+   * brand's own page, which already says who else recommends it.
    */
-  as: "profile" | "list" | "mixed"; numbered?: boolean;
+  as: "profile" | "list" | "mixed" | "brand"; numbered?: boolean;
 }
 
 /**
@@ -28,16 +30,21 @@ interface FeedProps {
  */
 async function cardsOf({ products, profile, as, numbered }: FeedProps): Promise<CardData[]> {
   const also = new Map(await Promise.all([...new Set(products.map((p) => p.creator.id))].map(async (id) => [id, await getAlso(id)] as const)));
-  const brands = await getBrandLinks();
-  return products.map((p) => ({
-    id: p.id, name: p.name, href: p.href, image: p.image, images: p.images.length > 1 ? p.images : undefined,
-    creator: as === "mixed" ? { name: p.creator.username, person: p.creator.name, avatar: p.creator.avatar, href: `/${p.creator.username}` } : as === "profile" && profile ? { name: profile.username, person: profile.name, avatar: profile.avatar } : undefined,
-    listName: as === "list" ? undefined : p.list.name, listHref: as === "list" ? undefined : p.list.href,
-    number: as === "list" && numbered ? ordinal(p.position) : undefined,
-    brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark, brandHref: p.brand && !p.brandMark ? brands[p.brand] : undefined,
-    text: cardText(p.review, p.name, p.brand),
-    source: p.source, sponsored: p.sponsored, code: p.code, also: also.get(p.creator.id)?.[p.id], url: p.url,
-  }));
+  const brands = await getBrands();
+  return products.map((p) => {
+    const others = as === "brand" ? undefined : also.get(p.creator.id)?.[p.id];
+    const brand = as === "brand" || !p.brand || p.brandMark || p.brandHidden ? undefined : brands[p.brand];
+    const reach = reachLine(brand, others?.length ?? 0);
+    return {
+      id: p.id, name: p.name, href: p.href, image: p.image, images: p.images.length > 1 ? p.images : undefined,
+      creator: as === "mixed" || as === "brand" ? { name: p.creator.username, person: p.creator.name, avatar: p.creator.avatar, href: `/${p.creator.username}` } : as === "profile" && profile ? { name: profile.username, person: profile.name, avatar: profile.avatar } : undefined,
+      listName: as === "list" ? undefined : p.list.name, listHref: as === "list" ? undefined : p.list.href,
+      number: as === "list" && numbered ? ordinal(p.position) : undefined,
+      brand: p.brandHidden ? undefined : p.brand, brandLogo: p.brandLogo, brandBadge: p.brandBadge, brandMark: p.brandMark, brandHref: brand?.href,
+      text: cardText(p.review, p.name, p.brand),
+      source: p.source, sponsored: p.sponsored, code: p.code, also: others, reach: brand && reach ? { href: brand.href, text: reach } : undefined, url: p.url,
+    };
+  });
 }
 
 /** What the person looking has saved arrives once for all the cards (marks.tsx). */

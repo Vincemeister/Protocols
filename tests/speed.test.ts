@@ -46,7 +46,7 @@ test("catalogue: only reviewed products in public lists of public profiles, newe
   const profile = (id: string, is_public = true) => ({ id, username: id, display_name: id.toUpperCase(), avatar_url: null, is_public }) as ProfileRow;
   const list = (id: string, owner_id: string, is_public = true) => ({ id, owner_id, slug: id, name: id, is_public, position: 0 }) as ListRow;
   const row = (id: string, list_id: string, owner_id: string, position: number, at: string | null, more: Partial<CatalogueRow> = {}): CatalogueRow =>
-    ({ id, list_id, owner_id, slug: id, name: id, brand: null, image_url: null, position, item_id: null, is_book: false, review: { published_at: at, updated_at: at ?? "" }, ...more });
+    ({ id, list_id, owner_id, slug: id, name: id, brand: null, image_url: null, position, item_id: null, is_book: false, brand_id: null, review: { published_at: at, updated_at: at ?? "" }, ...more });
   const entries = entriesOf({
     profiles: [profile("ann"), profile("hid", false)],
     lists: [list("books", "ann"), list("draft", "ann", false), list("hidden", "hid")],
