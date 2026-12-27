@@ -74,6 +74,8 @@ The rules (seed-pipeline §5), in short:
 - `speaker`: `sponsor_read` for anything in a sponsorship segment, however it is phrased; `guest` for the guest; `creator` only for the host outside sponsor segments.
 - `deal_from` (since `20261213000000_deal_out_of_review.sql`; Vini, 13 Dec: the deal belongs in the deal, not in the review): for a `sponsor_read` whose passage ends in an offer (a code, a discount, "go to …/tim", a date it runs to), the first three to six words of the offer exactly as the source has them, e.g. `Go to EightSleep.com/Tim`. The passage a review may show then ends before those words; everything before stays word for word. Choose the first sentence that is offer rather than reason, and put the offer itself in `code`, `code_url` and `code_terms` as before. A marker that is not the source's own words is refused. Leave it empty when a sponsor's passage has no offer.
 - `code`, `code_url`, `code_terms` only when the source states them; copy exactly.
+- `deal_ends` (since `20261227200000_deal_windows.sql`): the last day of the offer, whenever the source fixes it: a date ("valid through November 30"), a length ("for two weeks only", counted from the source's date) or a dated event (Black Friday / Cyber Monday). The page shows "Ends 30 Nov" and hides the deal afterwards. Never guess one.
+- `deal_limited`: true when the offer is for a while but the source does not say until when ("for a limited time", "their biggest sale of the year"). It is hidden six weeks after the last mention. "Right now" alone is not enough: sponsors say it all year.
 - `category`: which of the creator's lists it belongs in. `confidence` below 0.6 is still inserted; it is the approver's cue.
 - `doubt` (since `20261224210000_curation_at_scale.sql`): one plain sentence when a person should look before this goes on the page ("They only name the brand: the exact model is our guess"). Shown on Waiting under "Check"; approving in bulk leaves it waiting. Leave it empty when there is none: a doubt on everything is a doubt on nothing.
 - `tie` (same migration): what the creator has to do with the maker, and whether the review says so ("Invested in the company, and says so"). Shown as "Stake"; it holds nothing back. Neither is ever public.
@@ -112,7 +114,9 @@ For every code a source mentions, whether or not it produced a candidate:
 select touch_code(:profile, 'TIM', :source, 'athletic greens');  -- the hint: which sponsor's TIM
 ```
 
-Several sponsors share one code string, so always pass the hint. Monthly, and after reading the sponsor page: `select refresh_code_status();` (six weeks unseen → stale, twelve → expired; seen again → active).
+Several sponsors share one code string, so always pass the hint. When the new mention names a last day, or a limited time, pass it too: `select touch_code(:profile, 'TIM', :source, 'athletic greens', '2027-11-30', false);`
+
+An ongoing deal is shown for half a year after its last mention, muted until a year, then hidden; one with a last day goes when it is over. The pages work that out themselves from the dates; `select refresh_code_status();` only brings the stored status in line.
 
 ## 5. Approval (Vini decides, in the app)
 
