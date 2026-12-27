@@ -62,9 +62,7 @@ export default async function ListPage({ params }: { params: Params }) {
         {list.pictures.length ? <CoverMosaic pictures={list.pictures} shape="banner" /> : list.cover ? <Photo src={list.cover} widths={[1200]} eager /> : null}
         <div className="list-cover-text">
           <h2 className="heading-3">{list.name}</h2>
-          <p className="body-sm" title={`Updated ${list.updatedExact}`}>
-            {plural(list.productCount, "product")} · updated {list.updated}
-          </p>
+          <p className="body-sm">{plural(list.productCount, "product")} · Edited {list.edited}</p>
         </div>
       </div>
       <div className="list-intro">
