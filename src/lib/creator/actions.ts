@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { NEXT_COOKIE, nextForNewcomer } from "@/lib/auth/next";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { sameBrand } from "@/lib/brands/name";
+import { TYPED_IN } from "@/lib/data/deal";
 import { refreshCreators, refreshEverything } from "@/lib/data/refresh";
 import { domainOf, normaliseUrl } from "@/lib/scrape/extract";
 import { hasSupabase } from "@/lib/supabase/env";
@@ -224,7 +225,7 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   }
 
   if (code) {
-    const { error } = await me.db.from("referral_codes").upsert({ product_id: productId, code, benefit_text: benefit || null, status: "active" });
+    const { error } = await me.db.from("referral_codes").upsert({ product_id: productId, code, benefit_text: benefit || null, status: "active", ...TYPED_IN });
     if (error) return { error: "We couldn't save the referral code. Try again." };
   } else if (id) {
     await me.db.from("referral_codes").delete().eq("product_id", productId);

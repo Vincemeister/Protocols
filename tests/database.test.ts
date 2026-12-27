@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
+import { dealState } from "@/lib/data/deal";
 import type { PGlite } from "@electric-sql/pglite";
 import { dir, emptyDatabase } from "./postgres.ts";
 
@@ -122,7 +123,7 @@ test("a guest's words are never approved as the host's review; a claimed profile
   await fails(`select approve_candidate($1, $2)`, [c, list], /claimed/);
 });
 
-test("codes: a sponsor read makes a sponsor code; seen again keeps it active; six and twelve weeks without a mention age it", async () => {
+test("codes: a sponsor read makes a sponsor code; seen again keeps it active; half a year without a mention mutes it, a year hides it", async () => {
   const c = (await candidate("It lives in my carry-on.", { speaker: "sponsor_read", product_name: "Theragun mini", brand: "Therabody", item_kind: "physical", code: "TIM", code_url: "https://example.com/tim", code_terms: "10% off" })).rows[0].id;
   const gadgets = (await one<{ id: string }>(`insert into lists (owner_id, name, slug) values ($1, 'Gadgets', 'gadgets') returning id`, [tim]))!.id;
   const product = (await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [c, gadgets]))!.id;
@@ -133,12 +134,12 @@ test("codes: a sponsor read makes a sponsor code; seen again keeps it active; si
   const count = () => one<{ active_codes: number }>(`select active_codes from profile_code_counts where profile_id = $1`, [tim]);
   assert.equal((await count())?.active_codes, 1);
 
-  await db.query(`select refresh_code_status('2026-11-20T00:00:00Z')`);   // five weeks on
+  await db.query(`select refresh_code_status('2027-04-10T00:00:00Z')`);   // under six months on
   assert.equal((await code())?.status, "active");
-  await db.query(`select refresh_code_status('2026-12-10T00:00:00Z')`);   // eight weeks
+  await db.query(`select refresh_code_status('2027-05-10T00:00:00Z')`);   // nearly seven
   assert.equal((await code())?.status, "stale");
   assert.equal(await count(), undefined);                                  // off the Codes tab
-  await db.query(`select refresh_code_status('2027-02-01T00:00:00Z')`);   // fifteen weeks
+  await db.query(`select refresh_code_status('2027-11-01T00:00:00Z')`);   // over a year
   assert.equal((await code())?.status, "expired");
 
   // A later episode mentions it again: active, with the new date. A hint that matches another sponsor's product touches nothing.
@@ -152,6 +153,43 @@ test("codes: a sponsor read makes a sponsor code; seen again keeps it active; si
   await db.query(`select touch_code($1, 'TIM', $2)`, [tim, episode]);
   await db.query(`select refresh_code_status('2027-02-01T00:00:00Z')`);
   assert.equal((await code())?.status, "retired");
+});
+
+test("deals: an end date or a limited time comes over from the queue, a later mention renews it, and the pages count as the database does", async () => {
+  const c = (await candidate("It lives in my carry-on.", { speaker: "sponsor_read", product_name: "Winter bag", brand: "Bagmaker", item_kind: "physical", code: "WINTER", code_terms: "30% off", deal_ends: "2026-11-30" })).rows[0].id;
+  const gadgets = (await one<{ id: string }>(`select id from lists where owner_id = $1 and slug = 'gadgets'`, [tim]))!.id;
+  const product = (await one<{ id: string }>(`select approve_candidate($1, $2) as id`, [c, gadgets]))!.id;
+  const deal = () => one<{ status: string; ends: string | null; limited: boolean }>(`select status::text, ends_on::text as ends, limited from referral_codes where product_id = $1`, [product]);
+  const on = async (day: string) => { await db.query(`select refresh_code_status($1)`, [day]); return (await deal())?.status; };
+  assert.equal((await deal())?.ends, "2026-11-30");
+  assert.equal(await on("2026-11-30T23:00:00Z"), "active");
+  assert.equal(await on("2026-12-01T11:59:00Z"), "active");   // still 30 November in the last time zone
+  assert.equal(await on("2026-12-01T12:00:00Z"), "expired");
+
+  // Corrected in the queue: the product follows.
+  await db.query(`update candidates set deal_ends = null, deal_limited = true where id = $1`, [c]);
+  assert.deepEqual([(await deal())?.ends, (await deal())?.limited], [null, true]);
+  assert.equal(await on("2026-11-27T00:00:00Z"), "active");
+  assert.equal(await on("2026-12-10T00:00:00Z"), "expired");  // six weeks, never muted
+
+  // Mentioned again a year later, with a new last day; then once more after it, without one.
+  const issue = async (id: string, day: string) => (await one<{ id: string }>(`insert into sources (profile_id, kind, title, published_at, external_id, raw_text) values ($1, 'podcast', $2, $3, $2, 'code WINTER') returning id`, [tim, id, day]))!.id;
+  await db.query(`select touch_code($1, 'WINTER', $2, null, '2027-11-29', false)`, [tim, await issue("w1", "2027-11-10T00:00:00Z")]);
+  assert.deepEqual([(await deal())?.ends, (await deal())?.limited], ["2027-11-29", false]);
+  await db.query(`select touch_code($1, 'WINTER', $2)`, [tim, await issue("w0", "2026-11-01T00:00:00Z")]);
+  assert.equal((await deal())?.ends, "2027-11-29");           // an older mention changes nothing
+  await db.query(`select touch_code($1, 'WINTER', $2)`, [tim, await issue("w2", "2028-02-01T00:00:00Z")]);
+  assert.equal((await deal())?.ends, null);
+
+  // The same rule twice, in SQL and in TypeScript.
+  const seen = "2026-01-10T08:00:00.000Z";
+  for (const status of ["active", "expired", "retired"]) for (const last_seen_at of [seen, null]) for (const ends_on of [null, "2026-02-01"]) for (const limited of [false, true])
+    for (const days of [0, 22, 23, 24, 41.9, 42.1, 182.9, 183.1, 364.9, 365.1]) {
+      const at = new Date(Date.parse(seen) + days * 86_400_000);
+      const stored = (await one<{ s: string }>(`select private.deal_status($1, $2, $3, $4, $5)::text as s`, [status, last_seen_at, ends_on, limited, at.toISOString()]))!.s;
+      assert.equal(dealState({ status, last_seen_at, ends_on, limited }, at), stored === "active" || stored === "stale" ? stored : undefined, JSON.stringify({ status, last_seen_at, ends_on, limited, days }));
+    }
+  await db.query(`select refresh_code_status()`);
 });
 
 test("a code its creator typed in has no last-seen date, and the freshness rule leaves it alone", async () => {
