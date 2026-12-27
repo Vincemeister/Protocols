@@ -15,9 +15,6 @@
 .also-item .app-row-text > span { display: block; }
 .also-item:hover .also-name { color: var(--accent); }
 .also-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.also-paid { margin: 0; }
-.also-item ~ .also-paid { padding-top: var(--space-4); border-top: 1px solid var(--line); }
-.also-paid a { color: inherit; }
 
 /* The same on a card, in one line under the review. */
 .also-line { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); text-decoration: none; }

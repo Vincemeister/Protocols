@@ -225,7 +225,7 @@ export async function loadCatalogue(): Promise<Catalogue> {
     const paid = new Set(demo.item_links.sponsored);
     return {
       profiles: demo.profiles, lists: demo.lists,
-      products: demo.products.map((p) => ({ ...p, item_id: itemOf.get(p.id)?.item ?? null, is_book: itemOf.get(p.id)?.book ?? false, review: { ...reviewOf.get(p.id)!, body_text: undefined, sponsored: paid.has(p.id) } })),
+      products: demo.products.map((p) => ({ ...p, item_id: itemOf.get(p.id)?.item ?? null, is_book: itemOf.get(p.id)?.book ?? false, brand_id: itemOf.get(p.id)?.book ? null : p.brand, review: { ...reviewOf.get(p.id)!, body_text: undefined, sponsored: paid.has(p.id) } })),
     };
   }
   const db = createPublicClient();
@@ -233,7 +233,7 @@ export async function loadCatalogue(): Promise<Catalogue> {
     loadProfiles(),
     readAll((from, to) => db.from("lists").select(LIST).order("id").range(from, to)),
     readAll((from, to) => db.from("products")
-      .select("id, list_id, owner_id, slug, name, brand, image_url, position, item_id, is_book, reviews(published_at, updated_at, is_verbatim, source_published_at, sponsored)")
+      .select("id, list_id, owner_id, slug, name, brand, image_url, position, item_id, is_book, brand_id, reviews(published_at, updated_at, is_verbatim, source_published_at, sponsored)")
       .order("id").range(from, to), 2),
   ]);
   return {
