@@ -59,7 +59,7 @@ export interface SafeResponse { url: string; status: number; contentType: string
  */
 export async function safeFetch(
   address: string,
-  opts: { signal: AbortSignal; maxBytes: number; accept: string; headers?: Record<string, string>; /** For the data services that take their question as JSON. */ post?: string },
+  opts: { signal: AbortSignal; maxBytes: number; accept: string; headers?: Record<string, string>; /** For the data services that take their question as JSON. */ post?: string; /** A file longer than maxBytes is read that far instead of refused. */ cut?: boolean },
 ): Promise<SafeResponse> {
   let url = new URL(address);
   for (let hop = 0; hop < 5; hop++) {
@@ -80,7 +80,7 @@ export async function safeFetch(
       continue;
     }
     const declared = Number(res.headers.get("content-length") ?? 0);
-    if (declared > opts.maxBytes) throw new FetchError("too_large", "That file is too big.");
+    if (declared > opts.maxBytes && !opts.cut) throw new FetchError("too_large", "That file is too big.");
     const chunks: Uint8Array[] = [];
     let size = 0;
     const reader = res.body?.getReader();
@@ -92,7 +92,7 @@ export async function safeFetch(
         if (size > opts.maxBytes) {
           await reader.cancel();
           // A long page is still worth reading: the tags we want sit in <head>.
-          if (opts.accept.includes("text/html")) break;
+          if (opts.cut || opts.accept.includes("text/html")) break;
           throw new FetchError("too_large", "That file is too big.");
         }
         chunks.push(value);

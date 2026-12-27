@@ -1,5 +1,6 @@
 "use server";
 
+import type { DealAnswer } from "@/lib/deals/actions";
 import type { PictureAnswer } from "@/lib/seed/picture-answer";
 import type { BrandAnswer } from "@/lib/brands/actions";
 import type { ApproveAnswer, ApproveItem, CurationState, IssueAnswer, IssueUpload } from "@/lib/seed/actions";
@@ -60,3 +61,7 @@ export async function demoStore(_profile: string, issues: IssueUpload[]): Promis
   return issues.map((issue, i) => ({ externalId: issue.externalId, stored: true, sections: issue.sections.length, reviews: i === 0 ? 1 : 0 }));
 }
 export async function demoFinish(): Promise<void> {}
+export async function demoDeal(_state: DealAnswer, form: FormData): Promise<DealAnswer> {
+  const decision = form.get("decision");
+  return { done: decision === "save" ? "saved" : decision === "undo" ? "put back" : "taken down" };
+}

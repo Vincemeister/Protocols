@@ -25,13 +25,14 @@ import { ChangesForm, ClaimForm } from "@/components/requests/RequestForms";
 import { RequestStatus } from "@/components/requests/RequestStatus";
 import type { AdminRequest } from "@/lib/requests/data";
 import { Brands } from "@/components/seed/Brands";
+import { Deals } from "@/components/seed/Deals";
 import { SourceUpload } from "@/components/seed/SourceUpload";
 import { ReviewText } from "@/components/public/ReviewText";
 import { SourceLine } from "@/components/public/SourceLine";
 import { TextPage } from "@/components/legal/TextPage";
 import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
-import { demoAnswer, demoApprove, demoBadge, demoBrandLogo, demoFetchLogo, demoFetchOne, demoFetchPictures, demoFinish, demoMove, demoReject, demoRemoveLogo, demoRestore, demoSave, demoSetOrder, demoSetPublic, demoStore, demoTakeBack } from "./demo-actions";
+import { demoAnswer, demoDeal, demoApprove, demoBadge, demoBrandLogo, demoFetchLogo, demoFetchOne, demoFetchPictures, demoFinish, demoMove, demoReject, demoRemoveLogo, demoRestore, demoSave, demoSetOrder, demoSetPublic, demoStore, demoTakeBack } from "./demo-actions";
 import { CURATORS, CURATION_LISTS, PUBLISHED, WAITING } from "./demo-curation";
 
 import { getCreators, getFeed } from "@/lib/data/public";
@@ -218,6 +219,27 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
           />
         ))}
       </div>
+    ),
+  },
+  {
+    // Invented deals; the buttons answer without saving.
+    name: "curation-deals", title: "C18 Curation queue, deals (admin)",
+    render: () => (
+      <Framed title="Curation queue">
+        <CurationTabs selected="deals" creators={CURATORS} />
+        <Deals
+          answer={demoDeal}
+          deals={{
+            fine: 38, waiting: 0, lastRun: "28 Dec 2026", unreadFeeds: ["Mira Santoso"],
+            attention: [
+              { id: "d1", creator: "Mira Santoso", product: "Ridgeline day pack", href: "#", benefit: "20% off", terms: "20% off with MIRA20", link: "https://ridgeline.example.com/mira", seen: "8 Oct 2026", problem: "changed", said: { line: "Ridgeline: https://ridgeline.example.com/mira for 30% off the travel bundle", date: "9 Dec 2026", url: "https://example.com" } },
+              { id: "d2", creator: "Mira Santoso", product: "Clayworks starter wheel", href: "#", benefit: "10% off", terms: "10% off at clayworks.example.com/mira", link: "https://clayworks.example.com/mira", seen: "2 Sep 2026", problem: "hidden" },
+              { id: "d3", creator: "Ketut Ardana", product: "Gripline phone mount", href: "#", benefit: "Free shipping", terms: "Free shipping with KETUT", link: "https://gripline.example.com", seen: "14 Dec 2026", problem: "noOffer" },
+            ],
+            unread: [{ id: "d4", creator: "Ketut Ardana", product: "Melid travel mug", href: "#", benefit: "", terms: "", link: "https://melid.example.com/ketut", seen: "1 Dec 2026" }],
+          }}
+        />
+      </Framed>
     ),
   },
   {
