@@ -162,7 +162,8 @@ export function galleryImages(html: string): string[] {
       // a theme's script that is not plain JSON
     }
   }
-  return out.filter(Boolean);
+  // Some sites number their zoomable pictures in the same attribute (Oppo: data-zoom-image="0"); a number is no address.
+  return out.filter((address) => /[/.]/.test(address));
 }
 
 /** Absolute https addresses, in order, without repeats, data: links or tracking pixels. */
