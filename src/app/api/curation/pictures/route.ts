@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await db.auth.getUser();
   if (!user || (await db.rpc("am_i_admin")).data !== true) return NextResponse.json(NOT_FOUND, { status: 404 });
 
-  const body = (await request.json().catch(() => null)) as { product?: unknown; want?: unknown; name?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { product?: unknown; want?: unknown; name?: unknown; had?: unknown } | null;
   const product = typeof body?.product === "string" && /^[0-9a-f-]{36}$/i.test(body.product) ? body.product : null;
   const now = product ? await readProduct(db, product) : null;
   if (!product || !now) return NextResponse.json(NOT_FOUND, { status: 404 });
@@ -26,6 +26,8 @@ export async function POST(request: NextRequest) {
   const name = typeof body?.name === "string" ? body.name.slice(0, 200) : undefined;
 
   const me = { db, uid: user.id };
+  // Asked again because the first answer was lost, though its pictures were saved.
+  if (body?.want === "more" && typeof body.had === "number" && now.images.length > body.had) return NextResponse.json({ found: now.images.length });
   // "more" replaces the pictures, and only when the page gives more than the product has.
   if (body?.want === "more") return NextResponse.json(await picturesFor(me, product, now.url, { moreThan: now.images.length, logo: now.needsLogo, name }));
   // Otherwise (just approved): a product that already has pictures keeps them, and is only given its logo.
