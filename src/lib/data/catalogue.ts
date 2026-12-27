@@ -1,5 +1,5 @@
 import type { ListRow, ProfileRow } from "./dataset";
-import { datedAt, inListOrder, type DatedReview } from "./dated";
+import { datedAt, inListOrder, touchedAt, type DatedReview } from "./dated";
 import type { ItemLinks } from "./shared";
 
 // The light side of the public data: every product as a name, a picture and a
@@ -22,6 +22,8 @@ export interface Entry {
   creator: { id: string; username: string; name: string; avatar?: string };
   /** When it counts as recommended (dated.ts). */
   datedAt: string;
+  /** When it was published or its review last changed here (dated.ts). */
+  touchedAt: string;
   item?: string; book: boolean; sponsored: boolean;
   /** Its brand is a brand, not a book's author. */
   branded: boolean;
@@ -40,7 +42,7 @@ export function entriesOf({ profiles, lists, products }: { profiles: ProfileRow[
         id: p.id, slug: p.slug, name: p.name, brand: p.brand ?? undefined, image: p.image_url ?? undefined,
         list: { id: l.id, name: l.name, slug: l.slug, href }, position: i + 1, href: `${href}/${p.slug}`,
         creator: { id: owner.id, username: owner.username, name: owner.display_name, avatar: owner.avatar_url ?? undefined },
-        datedAt: datedAt(p.review), item: p.item_id ?? undefined, book: p.is_book, sponsored: p.review.sponsored === true, branded: !!p.brand_id,
+        datedAt: datedAt(p.review), touchedAt: touchedAt(p.review), item: p.item_id ?? undefined, book: p.is_book, sponsored: p.review.sponsored === true, branded: !!p.brand_id,
       }));
     }),
   ).sort((a, b) => b.datedAt.localeCompare(a.datedAt));

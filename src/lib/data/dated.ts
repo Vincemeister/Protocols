@@ -26,6 +26,20 @@ export const datedAt = (r: DatedReview) => (fromSource(r) ? r.source_published_a
 export const wasEdited = (r: DatedReview) =>
   !fromSource(r) && new Date(r.updated_at).getTime() - new Date(r.published_at!).getTime() > 86_400_000;
 
+/** The latest of some moments. Compared as moments: the database does not write them all with the same digits. */
+export const latest = (first: string, ...rest: string[]) => rest.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a), first);
+
+/** When a published review last changed here, whatever its source's date. */
+export const touchedAt = (r: DatedReview) => latest(r.published_at!, r.updated_at);
+
+/**
+ * When a list was last edited (Vince, 27 Dec 2026): its own words saved, a
+ * product published in it, or a review in it changed. The list's own
+ * `updated_at` alone knows only the first. Pictures fetched again do not count.
+ */
+export const listEditedAt = (list: { updated_at: string }, products: { touchedAt: string }[]) =>
+  latest(list.updated_at, ...products.map((p) => p.touchedAt));
+
 /**
  * The products of one list in the order they are shown. On a curated page
  * nobody arranged them: they were stored in the order they were approved in,

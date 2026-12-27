@@ -2,6 +2,7 @@ import "server-only";
 import { brandsOf } from "./brand-reach";
 import { publicLists } from "./catalogue";
 import { loadProtocolAddresses, publicData } from "./dataset";
+import { listEditedAt } from "./dated";
 import { isDemo } from "./demo";
 import { catalogue } from "./public";
 
@@ -21,10 +22,13 @@ export async function getPublicPages(): Promise<Entry[]> {
   const creators = profiles.filter((c) => c.is_public && !isDemo(c.id)).flatMap((creator) => {
     const products = entries.filter((e) => e.creator.id === creator.id);
     if (!products.length) return [];
-    const filled = publicLists(lists, creator.id).filter((l) => products.some((p) => p.list.id === l.id));
+    const filled = publicLists(lists, creator.id).flatMap((l) => {
+      const inList = products.filter((p) => p.list.id === l.id);
+      return inList.length ? [{ slug: l.slug, editedAt: listEditedAt(l, inList) }] : [];
+    });
     return [
-      { path: `/${creator.username}`, at: newest([...filled.map((l) => l.updated_at), ...products.map((p) => p.datedAt)]) },
-      ...filled.map((l) => ({ path: `/${creator.username}/${l.slug}`, at: l.updated_at })),
+      { path: `/${creator.username}`, at: newest([...filled.map((l) => l.editedAt), ...products.map((p) => p.datedAt)]) },
+      ...filled.map((l) => ({ path: `/${creator.username}/${l.slug}`, at: l.editedAt })),
       ...protocols.filter((p) => p.owner_id === creator.id).map((p) => ({ path: `/${creator.username}/protocols/${p.slug}`, at: p.updated_at })),
       ...products.map((p) => ({ path: p.href, at: p.datedAt, image: p.image })),
     ];

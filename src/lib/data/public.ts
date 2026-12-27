@@ -1,7 +1,7 @@
 import "server-only";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
 import { dealOf, dealState, type Deal } from "./deal";
-import { datedAt, fromSource, inListOrder, wasEdited } from "./dated";
+import { datedAt, fromSource, inListOrder, latest, listEditedAt, touchedAt, wasEdited } from "./dated";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { fullest } from "./full";
 import { isBookList, shopMarkOf, type ShopMark } from "@/lib/shop-mark";
@@ -46,8 +46,10 @@ export interface PublicList {
   cover?: string;
   /** The list's product pictures, in order: what its cover is made of. */
   pictures: string[];
-  productCount: number; updated: string; updatedExact: string; href: string;
-  /** The same moment as a plain date, for the sitemap and search engines. */
+  productCount: number; href: string;
+  /** The day it was last edited, as the list page writes it: "26 Dec 2026". */
+  edited: string;
+  /** The same moment as stored, for search engines (dated.ts, listEditedAt). */
   updatedAt: string;
 }
 export interface PublicProduct {
@@ -66,6 +68,8 @@ export interface PublicProduct {
   added: string; addedExact: string; edited?: string;
   /** The same moment as a plain date, for the sitemap and search engines. */
   datedAt: string;
+  /** When it was published or its review last changed here (dated.ts). */
+  touchedAt: string;
   /** The date is the source's (a curated review), not when it was added here. */
   addedFromSource?: boolean;
   list: { name: string; slug: string; href: string }; position: number; href: string;
@@ -76,7 +80,9 @@ export interface PublicProduct {
 /** What a step or a row of protocols shows of a product: enough for its picture, its name and the way to it. */
 export type StepProduct = Pick<PublicProduct, "id" | "name" | "href" | "image" | "sponsored">;
 export interface PublicProtocol {
-  id: string; slug: string; name: string; intro?: string; outro?: string; href: string; updatedAt: string;
+  id: string; slug: string; name: string; intro?: string; outro?: string; href: string;
+  /** The day it was last edited, "26 Dec 2026", and the same moment as stored. */
+  edited: string; updatedAt: string;
   /** Set when the words are quoted: everything on the page but its name is then word for word from there. */
   source?: ReviewSource;
   steps: { id: string; title: string; body?: string; products: StepProduct[] }[];
@@ -104,12 +110,13 @@ export function toProfile(p: ProfileRow, counts: Dataset["follow_counts"]): Publ
 }
 
 /** `products`: the list's public products in order; their pictures make its cover (see CoverMosaic). */
-export function toList(l: ListRow, owner: ProfileRow, now: Date, products: { image?: string }[]): PublicList {
+export function toList(l: ListRow, owner: ProfileRow, products: { image?: string; touchedAt: string }[]): PublicList {
+  const updatedAt = listEditedAt(l, products);
   return {
     id: l.id, slug: l.slug, name: l.name, intro: l.intro ?? undefined, cover: l.cover_url ?? undefined, numbered: l.numbered,
     pictures: products.flatMap((p) => (p.image ? [p.image] : [])).slice(0, 9),
-    productCount: products.length, updated: ago(l.updated_at, now), updatedExact: exactDate(l.updated_at), href: `/${owner.username}/${l.slug}`,
-    updatedAt: l.updated_at,
+    productCount: products.length, edited: shortDate(updatedAt), href: `/${owner.username}/${l.slug}`,
+    updatedAt,
   };
 }
 
@@ -143,7 +150,7 @@ function toProduct(pr: ProductRow, list: Pick<ListRow, "name" | "slug">, owner: 
             : code.last_seen_at ? `${code.status === "stale" ? "Not seen since" : code.limited ? "Limited time, last seen" : "Last seen"} ${dayMonth(code.last_seen_at, now)}` : undefined,
         }
       : undefined,
-    added: ago(datedAt(review), now), addedExact: exactDate(datedAt(review)), addedFromSource: fromSource(review) || undefined, datedAt: datedAt(review),
+    added: ago(datedAt(review), now), addedExact: exactDate(datedAt(review)), addedFromSource: fromSource(review) || undefined, datedAt: datedAt(review), touchedAt: touchedAt(review),
     edited: edited ? ago(review.updated_at, now) : undefined,
     list: { name: list.name, slug: list.slug, href: listHref }, position, href: `${listHref}/${pr.slug}`,
     creator: { id: owner.id, username: owner.username, name: owner.name, avatar: owner.avatar },
@@ -165,8 +172,9 @@ function protocolsOf(ds: Dataset, owner: ProfileRow, products: PublicProduct[]):
     const steps = inOrder(p.protocol_steps).map((s) => ({
       id: s.id, title: s.title, body: s.body ?? undefined, products: inOrder(s.protocol_step_products).flatMap((x) => shown.get(x.product_id) ?? []),
     }));
+    const updatedAt = latest(p.published_at!, p.updated_at);
     return {
-      id: p.id, slug: p.slug, name: p.name, intro: p.intro ?? undefined, outro: p.outro ?? undefined, href: `/${owner.username}/protocols/${p.slug}`, updatedAt: p.updated_at,
+      id: p.id, slug: p.slug, name: p.name, intro: p.intro ?? undefined, outro: p.outro ?? undefined, href: `/${owner.username}/protocols/${p.slug}`, edited: shortDate(updatedAt), updatedAt,
       source: p.is_verbatim && p.source_title
         ? { title: p.source_title, url: p.source_url ?? undefined, date: p.source_published_at ? shortDate(p.source_published_at) : undefined } : undefined,
       steps, products: [...new Map(steps.flatMap((s) => s.products).map((x) => [x.id, x])).values()],
@@ -194,7 +202,7 @@ export async function getProfilePage(username: string) {
   const products = byList.flatMap((x) => x.products).sort((a, b) => b.datedAt.localeCompare(a.datedAt));
   return {
     profile: toProfile(owner, ds.follow_counts),
-    lists: byList.map((x) => toList(x.list, owner, now, x.products)),
+    lists: byList.map((x) => toList(x.list, owner, x.products)),
     products,
     // The Codes tab is the Products tab filtered to items with a current deal, a code or a link; it exists only when there is one.
     codes: products.filter((p) => p.code && !p.code.stale),
@@ -227,8 +235,8 @@ async function listPage(username: string, listSlug: string) {
   const ix = index(ds, now);
   // The creator's other lists with something in them, for the end of the page.
   const others = publicLists(ds.lists, owner.id).filter((l) => l.id !== list.id)
-    .map((l) => toList(l, owner, now, productsOf(ds, l, owner, ix, now))).filter((l) => l.productCount);
-  return { profile: toProfile(owner, ds.follow_counts), list: toList(list, owner, now, products), products, others };
+    .map((l) => toList(l, owner, productsOf(ds, l, owner, ix, now))).filter((l) => l.productCount);
+  return { profile: toProfile(owner, ds.follow_counts), list: toList(list, owner, products), products, others };
 }
 
 /** A2: one list as a reading experience. */
@@ -324,11 +332,11 @@ export async function wholeProducts(entries: Entry[]): Promise<PublicProduct[]> 
 type ListEntry = { list: PublicList; creator: PublicProfile };
 
 /** Lists with something in them, as cards. */
-function listCards(all: Catalogue, entries: Entry[], lists: ListRow[], counts: Dataset["follow_counts"], now: Date): ListEntry[] {
+function listCards(all: Catalogue, entries: Entry[], lists: ListRow[], counts: Dataset["follow_counts"]): ListEntry[] {
   return lists.flatMap((l) => {
     const owner = all.profiles.find((o) => o.id === l.owner_id && o.is_public);
     const items = entries.filter((e) => e.list.id === l.id).sort((a, b) => a.position - b.position);
-    return owner && items.length ? [{ list: toList(l, owner, now, items), creator: toProfile(owner, counts) }] : [];
+    return owner && items.length ? [{ list: toList(l, owner, items), creator: toProfile(owner, counts) }] : [];
   });
 }
 
@@ -349,7 +357,7 @@ async function suggestionPool() {
   const size = (l: ListRow) => inList.get(l.id)?.length ?? 0;
   const tops = owners.slice(0, 3).flatMap((o) => publicLists(all.lists, o.id).sort((a, b) => size(b) - size(a)).slice(0, 1));
   return {
-    lists: listCards(all, all.entries, tops, [], new Date())
+    lists: listCards(all, all.entries, tops, [])
       .map(({ list, creator }) => ({ list, creator: { username: creator.username, name: creator.name, avatar: creator.avatar } })),
     people: owners.slice(0, 4).map((p) => ({ id: p.id, username: p.username, name: p.display_name, avatar: p.avatar_url ?? undefined })),
   };
@@ -401,7 +409,7 @@ export async function getSaved(productIds: string[], listIds: string[]) {
   const wanted = new Set(productIds);
   return {
     products: await wholeProducts(all.entries.filter((e) => wanted.has(e.id))),
-    lists: listCards(all, all.entries, all.lists.filter((l) => listIds.includes(l.id) && l.is_public), [], new Date()),
+    lists: listCards(all, all.entries, all.lists.filter((l) => listIds.includes(l.id) && l.is_public), []),
   };
 }
 
@@ -429,7 +437,7 @@ export async function searchPublic(query: string, everything = false) {
   const [all, counts] = await Promise.all([catalogue(), loadFollowCounts()]);
   const owners = all.profiles.filter((p) => p.is_public);
   const lists = owners.flatMap((o) => publicLists(all.lists, o.id)).filter((l) => hit(l.name, l.intro));
-  const cards = listCards(all, all.entries, lists, counts, new Date());
+  const cards = listCards(all, all.entries, lists, counts);
   const found = all.entries.filter((e) => hit(e.name, e.brand));
   const show = everything ? ALL_HITS : FIRST_HITS;
   return {
