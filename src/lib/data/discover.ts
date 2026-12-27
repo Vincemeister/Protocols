@@ -1,25 +1,24 @@
 import "server-only";
 import { cache } from "react";
 import type { Face } from "@/components/discover/AlsoLine";
+import { brandsOf, type BrandReach } from "./brand-reach";
 import type { Entry } from "./catalogue";
 import { loadFollowCounts, publicData } from "./dataset";
 import { isFull } from "./full";
-import { catalogue, toProfile, wholeProducts, type PublicProduct, type PublicProfile } from "./public";
+import { SAMPLE, catalogue, toProfile, wholeProducts, type PublicProduct, type PublicProfile } from "./public";
 import { othersOf, rankShared, type RankedItem } from "./shared";
 
 // Discovery across creators: who else recommends a product, what is
 // recommended most, and the directory of creators. Cached like public.ts, and
 // worked out on the light catalogue: only the reviews shown are loaded.
 
-/** A3: the other creators with this product, their own words first and sponsor reads apart. */
-export async function getOthers(productId: string): Promise<{ recommended: PublicProduct[]; sponsored: Entry[] }> {
+/** A3: the other creators with this product, those who were paid to mention it last and marked (`sponsored`). */
+export async function getOthers(productId: string): Promise<PublicProduct[]> {
   "use cache";
   publicData();
   const { entries, shared } = await catalogue();
   const product = entries.find((e) => e.id === productId);
-  if (!product) return { recommended: [], sponsored: [] };
-  const { recommended, sponsored } = othersOf(product, shared);
-  return { recommended: await wholeProducts(recommended), sponsored };
+  return product ? wholeProducts(othersOf(product, shared).map((m) => m.product)) : [];
 }
 
 async function alsoByProduct(creatorId: string): Promise<Record<string, Face[]>> {
@@ -27,21 +26,37 @@ async function alsoByProduct(creatorId: string): Promise<Record<string, Face[]>>
   publicData();
   const { entries, shared } = await catalogue();
   return Object.fromEntries(entries.filter((e) => e.creator.id === creatorId).flatMap((e) => {
-    const by = othersOf(e, shared).recommended.map(({ creator }) => ({ username: creator.username, name: creator.name, avatar: creator.avatar }));
+    const by = othersOf(e, shared).map(({ product: { creator }, sponsored }): Face => ({ username: creator.username, name: creator.name, avatar: creator.avatar, sponsored: sponsored || undefined }));
     return by.length ? [[e.id, by]] : [];
   }));
 }
+
+/** What a product's page and card need of its brand: where its badge leads, and how many creators recommend it. */
+export type BrandInfo = Pick<BrandReach, "name" | "href" | "creators" | "paid">;
+
 /**
- * Where a brand's badge leads: a search for the brand, for the brands with more than one product
- * here (a link to the one product it is on would be a dead end). By the name as it is written on the product.
+ * The brands with more than one product here (a link to the one product it is
+ * on would be a dead end), by the name as it is written on the product.
  */
-export async function getBrandLinks(): Promise<Record<string, string>> {
+export async function getBrands(): Promise<Record<string, BrandInfo>> {
   "use cache";
   publicData();
   const { entries } = await catalogue();
-  const count = new Map<string, number>();
-  for (const { brand } of entries) if (brand) count.set(brand.toLowerCase(), (count.get(brand.toLowerCase()) ?? 0) + 1);
-  return Object.fromEntries(entries.flatMap(({ brand }) => (brand && count.get(brand.toLowerCase())! > 1 ? [[brand, `/search?q=${encodeURIComponent(brand)}`]] : [])));
+  return Object.fromEntries([...brandsOf(entries).values()].filter((b) => b.products.length > 1).flatMap(({ name, href, creators, paid, products }) =>
+    products.map((p) => [p.brand!, { name, href, creators, paid }])));
+}
+
+export type BrandPage = BrandInfo & { products: PublicProduct[] };
+
+/** One brand with every public product of it, newest first. */
+export async function getBrandPage(slug: string): Promise<BrandPage | null> {
+  "use cache";
+  publicData();
+  if (slug === SAMPLE) return null;
+  const brand = brandsOf((await catalogue()).entries).get(slug);
+  if (!brand) return null;
+  const { name, href, creators, paid } = brand;
+  return { name, href, creators, paid, products: await wholeProducts(brand.products) };
 }
 
 /** For cards: who else recommends each product of a creator, only for the products somebody else does. React's cache() reads it once per page, however many cards ask. */
