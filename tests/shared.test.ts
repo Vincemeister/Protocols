@@ -5,12 +5,12 @@ import { indexShared, namesOf, othersOf, rankShared } from "../src/lib/data/shar
 const p = (id: string, creator: string, name = "Pod", image?: string) => ({ id, name, image, creator: { id: creator } });
 const link = (id: string, item: string, book = false) => ({ id, item, book });
 
-test("others: each other creator once, own words before a sponsor's read, sponsors apart", () => {
-  const products = [p("1", "ann"), p("2", "ben"), p("3", "ben"), p("4", "cat"), p("5", "dan")];
+test("others: each other creator once, own words before a sponsor's read, the paid ones last and marked", () => {
+  const products = [p("1", "ann"), p("4", "cat"), p("2", "ben"), p("3", "ben"), p("5", "dan")];
   const ix = indexShared(products, { products: ["1", "2", "3", "4"].map((id) => link(id, "pod")), sponsored: ["2", "4"] });
   const others = othersOf(products[0], ix);
-  assert.deepEqual([others.recommended.map((x) => x.id), others.sponsored.map((x) => x.id)], [["3"], ["4"]]);
-  assert.deepEqual(othersOf(products[4], ix), { recommended: [], sponsored: [] });
+  assert.deepEqual(others.map((x) => [x.product.id, x.sponsored]), [["3", false], ["4", true]]);
+  assert.deepEqual(othersOf(products[4], ix), []);
 });
 
 test("ranking: two of their own accord at least, most first, newest breaks a tie", () => {

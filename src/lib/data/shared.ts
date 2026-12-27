@@ -4,7 +4,8 @@
 //
 // Two rules hold everywhere (Vini: a sponsor's product is not "mentioned from
 // his own will"):
-//   * a sponsor's read is shown and labelled, and never counted;
+//   * a sponsor's read is shown among the others with a "Sponsored" tag, and
+//     never counted in the ranking;
 //   * a creator counts once, however many times they list a thing.
 
 export interface ItemLinks {
@@ -40,10 +41,11 @@ export function indexShared<P extends Sharable>(products: P[], links: ItemLinks)
   return { itemOf, books, mentions };
 }
 
-/** The other creators' products of the same item: those who recommend it, and those who only read an ad for it. */
-export function othersOf<P extends Sharable>(product: { id: string; creator: { id: string } }, ix: SharedIndex<P>) {
-  const all = (ix.mentions.get(ix.itemOf.get(product.id) ?? "") ?? []).filter((m) => m.product.creator.id !== product.creator.id);
-  return { recommended: all.filter((m) => !m.sponsored).map((m) => m.product), sponsored: all.filter((m) => m.sponsored).map((m) => m.product) };
+/** The other creators' products of the same item: who recommends it of their own accord first, then who was paid to. */
+export function othersOf<P extends Sharable>(product: { id: string; creator: { id: string } }, ix: SharedIndex<P>): { product: P; sponsored: boolean }[] {
+  return (ix.mentions.get(ix.itemOf.get(product.id) ?? "") ?? [])
+    .filter((m) => m.product.creator.id !== product.creator.id)
+    .sort((a, b) => Number(a.sponsored) - Number(b.sponsored)); // a stable sort: newest first within each
 }
 
 export interface RankedItem<P extends Sharable> {
@@ -71,10 +73,15 @@ export function rankShared<P extends Sharable>(products: P[], ix: SharedIndex<P>
   return ranked.sort((a, b) => b.by.length - a.by.length || age.get(a.by[0].id)! - age.get(b.by[0].id)!);
 }
 
+/** How many of these to name before "and 3 others". "and 1 other" takes as much room as the name it hides, so that one is named. */
+export const namedOf = (total: number, show = 2) => (total <= show + 1 ? total : show);
+
+/** What stands before the name at `i` of `named`, when `total` people are meant. */
+export const joinerOf = (i: number, named: number, total: number) => (i === 0 ? "" : i === named - 1 && named === total ? " and " : ", ");
+
 /** "Rich Roll", "Rich Roll and Kevin Rose", "Rich Roll, Kevin Rose and 3 others". */
 export function namesOf(names: string[], show = 2): string {
-  if (names.length <= show) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
-  // "and 1 other" takes as much room as the name it hides.
-  if (names.length === show + 1) return `${names.slice(0, show).join(", ")} and ${names[show]}`;
-  return `${names.slice(0, show).join(", ")} and ${names.length - show} others`;
+  const named = namedOf(names.length, show);
+  const text = names.slice(0, named).map((name, i) => joinerOf(i, named, names.length) + name).join("");
+  return names.length > named ? `${text} and ${names.length - named} others` : text;
 }
