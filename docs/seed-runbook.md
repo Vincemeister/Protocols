@@ -79,7 +79,7 @@ The rules (seed-pipeline §5), in short:
 - `tie` (same migration): what the creator has to do with the maker, and whether the review says so ("Invested in the company, and says so"). Shown as "Stake"; it holds nothing back. Neither is ever public.
 - `picture_pages` (since `20261227100000_picture_pages.sql`): up to five other pages that show this very product, best first, for its pictures. **Always fill it when `product_url` is a shop that turns servers away**, and when in doubt; Vince does not want to look for pictures by hand. Known to refuse (26 Dec 2026): Best Buy, Canon, Fleet Feet, Gatorade, Herman Miller, Home Depot, Ocado, Pure Encapsulations, Ray-Ban, REI, Sony, Truemed, Vans, Vivobarefoot, Whoop, YETI. Good second pages: the product on Amazon by its plain address, `https://www.amazon.com/dp/<number>` (whole galleries, nearly every time; never an amzn.to link), a smaller shop (most run on Shopify, whose whole gallery can be read), the maker's page in another country, an app's store page. The exact model and version, never a relative of it.
 - Return nothing rather than guess.
-- **What was left out on purpose in the 2020 to 2026 backfill**, and should be again: articles, essays, podcasts, films and music; people, charities and events; tips and recipes; things he says he is only looking into; giveaways (the passage is about the giveaway); an item whose section is only the shop's description with no word of his own; his own products (the Coyote game); a sponsor whose read has no first-person sentence (Incogni, Gusto, Harbor).
+- **What was left out on purpose in the 2020 to 2026 backfill**, and should be again: articles, essays, podcasts, films and music; people, charities and events; tips and recipes; things he says he is only looking into; giveaways (the passage is about the giveaway); an item whose section is only the shop's description with no word of his own; a sponsor whose read has no first-person sentence (Incogni, Gusto, Harbor). **A creator's own products were left out then and no longer are** (Vince, 27 Dec 2026): queue them with `tie` saying whose they are.
 
 ```sql
 insert into candidates (profile_id, source_id, product_name, brand, product_url, category, item_kind,
@@ -175,6 +175,7 @@ A protocol is one page or episode in which the creator walks through a routine (
 4. A step's text keeps its paragraphs (blank line) and lists ("- "); a link is written `[words](address)`, in the source text too.
 5. Put a product beside a step only when the creator recommends that very kind of thing on their page and nothing in the source contradicts it.
 6. The creator's caveats ("you don't need to copy my routine") go in `outro`. Leave none out.
-7. `published_at` makes it public as soon as the profile is: set it only on Vince's word.
+7. Products the protocol names and the creator's page lacks become candidates (`doubt` where the exact model is a guess). After approval, put them beside their steps.
+8. `published_at` makes it public as soon as the profile is: set it only on Vince's word.
 
-The first three (Bryan Johnson: morning, evening, oral care) are made by a script that cuts the words from the saved pages, outside this repository: `/mnt/project-files/seeding/protocols/build.py` and the SQL it writes.
+The first three (Bryan Johnson: morning, evening, oral care) and the fourteen of 27 Dec 2026 are made by a script that cuts the words from the saved pages, outside this repository: `/mnt/project-files/seeding/protocols/build.py`, `more/build.py` beside it, and the SQL they write (`more/`: 1 candidates, 2 protocols, 3 new products beside their steps). Rows written by SQL show within the hour; until then a creator's new Protocols tab can answer "not found" to its first visitor.
