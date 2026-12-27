@@ -172,6 +172,7 @@ A protocol is one page or episode in which the creator walks through a routine (
 1. Read the source whole, not the passages already stored: those were cut around products, so steps without one are missing.
 2. One source per protocol, every step in its order, also the ones without a product. Never fill a gap from another source.
 3. Store the source as its own `sources` row (its own `external_id`, so the passages stored for the products are left alone), then `protocols`, `protocol_steps` and `protocol_step_products`. The database checks every word.
+   After changing or removing a step later, also run `update public.protocols set updated_at = now() where id = …`: the page says when it was last edited, and a step alone does not move that date.
 4. A step's text keeps its paragraphs (blank line) and lists ("- "); a link is written `[words](address)`, in the source text too.
 5. Put a product beside a step only when the creator recommends that very kind of thing on their page and nothing in the source contradicts it.
 6. The creator's caveats ("you don't need to copy my routine") go in `outro`. Leave none out.

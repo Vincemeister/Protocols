@@ -1,7 +1,7 @@
 import "server-only";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
 import { dealOf, type Deal } from "./deal";
-import { datedAt, fromSource, inListOrder, listEditedAt, touchedAt, wasEdited } from "./dated";
+import { datedAt, fromSource, inListOrder, latest, listEditedAt, touchedAt, wasEdited } from "./dated";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { fullest } from "./full";
 import { isBookList, shopMarkOf, type ShopMark } from "@/lib/shop-mark";
@@ -80,7 +80,9 @@ export interface PublicProduct {
 /** What a step or a row of protocols shows of a product: enough for its picture, its name and the way to it. */
 export type StepProduct = Pick<PublicProduct, "id" | "name" | "href" | "image" | "sponsored">;
 export interface PublicProtocol {
-  id: string; slug: string; name: string; intro?: string; outro?: string; href: string; updatedAt: string;
+  id: string; slug: string; name: string; intro?: string; outro?: string; href: string;
+  /** The day it was last edited, "26 Dec 2026", and the same moment as stored. */
+  edited: string; updatedAt: string;
   /** Set when the words are quoted: everything on the page but its name is then word for word from there. */
   source?: ReviewSource;
   steps: { id: string; title: string; body?: string; products: StepProduct[] }[];
@@ -166,8 +168,9 @@ function protocolsOf(ds: Dataset, owner: ProfileRow, products: PublicProduct[]):
     const steps = inOrder(p.protocol_steps).map((s) => ({
       id: s.id, title: s.title, body: s.body ?? undefined, products: inOrder(s.protocol_step_products).flatMap((x) => shown.get(x.product_id) ?? []),
     }));
+    const updatedAt = latest(p.published_at!, p.updated_at);
     return {
-      id: p.id, slug: p.slug, name: p.name, intro: p.intro ?? undefined, outro: p.outro ?? undefined, href: `/${owner.username}/protocols/${p.slug}`, updatedAt: p.updated_at,
+      id: p.id, slug: p.slug, name: p.name, intro: p.intro ?? undefined, outro: p.outro ?? undefined, href: `/${owner.username}/protocols/${p.slug}`, edited: shortDate(updatedAt), updatedAt,
       source: p.is_verbatim && p.source_title
         ? { title: p.source_title, url: p.source_url ?? undefined, date: p.source_published_at ? shortDate(p.source_published_at) : undefined } : undefined,
       steps, products: [...new Map(steps.flatMap((s) => s.products).map((x) => [x.id, x])).values()],

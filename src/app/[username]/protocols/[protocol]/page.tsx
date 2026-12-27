@@ -57,7 +57,7 @@ export default async function ProtocolPage({ params }: { params: Params }) {
           <Link className="card-photo-link" href={profileHref} tabIndex={-1} aria-hidden="true"><Avatar name={profile.name} src={profile.avatar} size={40} /></Link>
           <div className="app-row-text">
             <Link href={profileHref} className="body-sm app-strong quiet-link is-block">{profile.name}</Link>
-            <div className="caption app-muted">{protocolFacts(protocol)}</div>
+            <div className="caption app-muted">{protocolFacts(protocol)} · Edited {protocol.edited.replace(/ /g, "\u00a0")}</div>
           </div>
           <ForViewer>
             {(viewer) => (viewer?.profile?.id === profile.id ? null : <FollowSmall profileId={profile.id} following={!!viewer?.following.has(profile.id)} />)}
