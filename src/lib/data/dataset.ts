@@ -55,6 +55,8 @@ export interface CodeRow {
   kind?: string | null; last_seen_at?: string | null;
   /** The last day the deal is valid, when its source says so; and "for a limited time" without a date (20261227200000_deal_windows.sql). */
   ends_on?: string | null; limited?: boolean | null;
+  /** Hidden since: the weekly check found its link gone twice in a row (20261227210000_deal_checks.sql). */
+  link_gone_at?: string | null;
 }
 /** One of a creator's routines, with its steps and the products beside them (20261227000000_protocols.sql). */
 export interface ProtocolRow {
@@ -97,7 +99,7 @@ const LIST = "id, owner_id, slug, name, intro, cover_url, is_public, numbered, p
 const PRODUCT = `id, list_id, owner_id, slug, name, brand, brand_logo_url, brand_id, show_brand_logo, image_url, image_urls, source_url, source_domain, position, created_at,
   brands(id, logo_url, badge),
   reviews(product_id, body_text, tidied, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at, quote_start_hint, also_sources, sponsored),
-  referral_codes(product_id, code, link, benefit_text, status, kind, last_seen_at, ends_on, limited)`;
+  referral_codes(product_id, code, link, benefit_text, status, kind, last_seen_at, ends_on, limited, link_gone_at)`;
 
 const PROTOCOL = `id, owner_id, slug, name, intro, outro, position, published_at, updated_at, is_verbatim, source_title, source_url, source_published_at,
   protocol_steps(id, position, title, body, protocol_step_products(product_id, position))`;

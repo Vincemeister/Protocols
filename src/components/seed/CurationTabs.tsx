@@ -16,7 +16,7 @@ const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one
  * profile, the brands' logos, what has been read, and what creators ask for.
  * On one creator's screen the first two stay with that creator.
  */
-export function CurationTabs({ selected, creators, creator, requests }: { selected: "waiting" | "published" | "brands" | "sources" | "requests"; creators: CreatorSummary[]; creator?: CreatorSummary; requests?: number }) {
+export function CurationTabs({ selected, creators, creator, requests }: { selected: "waiting" | "published" | "brands" | "deals" | "sources" | "requests"; creators: CreatorSummary[]; creator?: CreatorSummary; requests?: number }) {
   const of = creator ? [creator] : creators;
   const at = creator ? `/${creator.username}` : "";
   return (
@@ -27,6 +27,7 @@ export function CurationTabs({ selected, creators, creator, requests }: { select
           { id: "waiting", label: "Waiting", count: of.reduce((n, c) => n + c.waiting, 0), href: `/admin/curation${at}` },
           { id: "published", label: "Published", count: of.reduce((n, c) => n + c.published, 0), href: `/admin/curation/published${at}` },
           { id: "brands", label: "Brands", href: "/admin/curation/brands" },
+          { id: "deals", label: "Deals", href: "/admin/curation/deals" },
           { id: "sources", label: "Sources", href: "/admin/curation/sources" },
           { id: "requests", label: "Requests", count: requests || undefined, href: "/admin/curation/requests" },
         ]}

@@ -118,6 +118,15 @@ Several sponsors share one code string, so always pass the hint. When the new me
 
 An ongoing deal is shown for half a year after its last mention, muted until a year, then hidden; one with a last day goes when it is over. The pages work that out themselves from the dates; `select refresh_code_status();` only brings the stored status in line.
 
+**The weekly check does most of this by itself** (Mondays; `20261227210000_deal_checks.sql`): it searches the show notes of each creator's podcast feed and newly stored newsletters. Give a new curated creator with deals their feed, or only newsletters are searched:
+
+```sql
+insert into private.deal_feeds (profile_id, url) select id, 'https://…' from profiles where username = '…'
+on conflict (profile_id) do update set url = excluded.url;
+```
+
+A deal only spoken in an episode, and not in its notes, still needs `touch_code`. What the check cannot decide (a changed offer, a dead link) is on `/admin/curation/deals`.
+
 ## 5. Approval (Vini decides, in the app)
 
 The queue is a screen: **`/admin/curation`**, for whoever is in `private.admins` (everyone else gets "not found"). It opens on the creators with something waiting; each has their own queue, list by list, one compact row per candidate: tick approves, cross rejects (with Undo), and opening a row lets the review be shortened or another list chosen. "Approve all", or the button on a list's heading, approves many at once and leaves whatever is marked Check. Pictures follow by themselves while the page stays open; what is left can be fetched on Published. "Show page" makes a hidden profile public once something is on it. To make someone an admin, as the database's owner:

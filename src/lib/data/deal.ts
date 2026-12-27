@@ -18,10 +18,11 @@ const DAY = 86_400_000;
  * limited time goes after six weeks; one with an end date goes when that day
  * is over everywhere. Worked out here, from the dates, so that a deal
  * disappears by itself. The database's private.deal_status()
- * (20261227200000_deal_windows.sql) is the same rule: change both.
+ * (20261227200000_deal_windows.sql) is the same rule: change both. Beside it
+ * stands the weekly check's finding that the deal's link is gone.
  */
-export function dealState(row: Pick<CodeRow, "status" | "last_seen_at" | "ends_on" | "limited">, now: Date): "active" | "stale" | undefined {
-  if (row.status === "retired") return;
+export function dealState(row: Pick<CodeRow, "status" | "last_seen_at" | "ends_on" | "limited" | "link_gone_at">, now: Date): "active" | "stale" | undefined {
+  if (row.status === "retired" || row.link_gone_at) return;
   if (row.ends_on && now.getTime() >= Date.parse(row.ends_on) + 1.5 * DAY) return;
   // Typed in by its creator: it stays until they take it down.
   if (!row.last_seen_at) return row.status === "active" || row.status === "stale" ? row.status : undefined;
@@ -51,4 +52,4 @@ export function dealOf(row: Pick<CodeRow, "code" | "link" | "benefit_text">): De
 }
 
 /** Saved with a code its creator types in: from then on it is theirs, not one we found in a source, and nothing ages it. */
-export const TYPED_IN = { last_seen_at: null, ends_on: null, limited: false };
+export const TYPED_IN = { last_seen_at: null, ends_on: null, limited: false, link_gone_at: null, check_result: null };
