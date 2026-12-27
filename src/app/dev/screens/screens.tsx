@@ -120,6 +120,18 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
           codeSlot={<SeenCode code={{ link: { href: "https://example.com/mira", address: "example.com/mira" }, label: "One free week supply of glaze with a studio subscription at", sponsor: true, seen: "Last seen 21 Dec" }} />}
         />
         <ProductCard
+          creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Winter glaze set", brand: "Mudtools" }} imageRatio="4 / 3" actions={<></>}
+          review="A seasonal offer whose source names its last day."
+          reviewNote={<SourceLine source={{ title: "The Slow Lane", date: "19 Dec 2026" }} sponsored />}
+          codeSlot={<SeenCode code={{ code: "WINTER", label: "30% off your first glaze set with", seen: "Ends 6 Jan 2027" }} />}
+        />
+        <ProductCard
+          creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Apron", brand: "Mudtools" }} imageRatio="4 / 3" actions={<></>}
+          review="An offer for a limited time, without a last day."
+          reviewNote={<SourceLine source={{ title: "The Slow Lane", date: "19 Dec 2026" }} sponsored />}
+          codeSlot={<SeenCode code={{ link: { href: "https://example.com/mira", address: "example.com/mira" }, label: "15% off at", seen: "Limited time, last seen 19 Dec" }} />}
+        />
+        <ProductCard
           creator={{ name: "mira.makes" }} listName="Studio tools" product={{ name: "Everyday Sling 6L", brand: "Peak Design" }} imageRatio="4 / 3" actions={<></>}
           review="A creator's own code, typed in by them: no badge and no date, as before."
           codeSlot={<SeenCode code={{ code: "VINCE10", label: "10% off with" }} />}

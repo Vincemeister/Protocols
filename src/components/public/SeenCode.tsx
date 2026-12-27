@@ -5,8 +5,9 @@ import type { PublicCode } from "@/lib/data/public";
  * A code with what we know about it. A creator's own code is just the code
  * frame. A code found in a creator's sources (seed pipeline) also says when
  * it was last seen there, because we never claim it still works; a sponsor's
- * code is badged as one; and a code not seen for six weeks is muted and says
- * "Not seen since 12 Sep". (Expired codes never reach this component.)
+ * code is badged as one; and a code not seen for half a year is muted and says
+ * "Not seen since 12 Sep". An offer whose source names its last day says
+ * "Ends 30 Nov" instead. (Deals that are over never reach this component.)
  *
  * Many sponsors give an address instead of a code ("eightsleep.com/huberman").
  * That address stands where the code would, in the same frame, and opens the

@@ -1,6 +1,6 @@
 import "server-only";
 import { ago, dayMonth, exactDate, shortDate } from "@/lib/format";
-import { dealOf, type Deal } from "./deal";
+import { dealOf, dealState, type Deal } from "./deal";
 import { datedAt, fromSource, inListOrder, wasEdited } from "./dated";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { fullest } from "./full";
@@ -35,9 +35,9 @@ export interface PublicCode extends Deal {
   label: string;
   /** A sponsor's code on a product that is not sponsored itself (that one says so beside its source). */
   sponsor?: boolean;
-  /** For codes found in a creator's sources: "Last seen 17 Oct", or "Not seen since 12 Sep" once it is stale. */
+  /** For codes found in a creator's sources: "Last seen 17 Oct", "Not seen since 12 Sep" once it is stale, or "Ends 30 Nov". */
   seen?: string;
-  /** Not mentioned for six weeks: still on the product page, muted, and off the Codes tab. */
+  /** Not mentioned for half a year: still on the product page, muted, and off the Codes tab. */
   stale?: boolean;
 }
 export interface PublicList {
@@ -84,10 +84,13 @@ export interface PublicProtocol {
   products: StepProduct[];
 }
 
-export function index(ds: Pick<Dataset, "reviews" | "referral_codes">) {
+export function index(ds: Pick<Dataset, "reviews" | "referral_codes">, now: Date) {
   const reviewOf = new Map(ds.reviews.filter((r) => r.published_at).map((r) => [r.product_id, r]));
-  // Expired and retired codes are not shown anywhere; a stale one is shown on its product only.
-  const codeOf = new Map(ds.referral_codes.filter((c) => c.status === "active" || c.status === "stale").map((c) => [c.product_id, c]));
+  // A deal that is over or retired is not shown anywhere; a stale one is shown on its product only.
+  const codeOf = new Map(ds.referral_codes.flatMap((c) => {
+    const state = dealState(c, now);
+    return state ? [[c.product_id, { ...c, status: state }] as const] : [];
+  }));
   return { reviewOf, codeOf };
 }
 
@@ -135,8 +138,9 @@ function toProduct(pr: ProductRow, list: Pick<ListRow, "name" | "slug">, owner: 
       ? {
           ...deal, label: code.benefit_text ? `${code.benefit_text} ${deal.code ? "with" : "at"}` : "Code",
           sponsor: (code.kind === "sponsor" && !review.sponsored) || undefined, stale: code.status === "stale" || undefined,
-          // We never claim a found code works; we say when it was last seen.
-          seen: code.last_seen_at ? `${code.status === "stale" ? "Not seen since" : "Last seen"} ${dayMonth(code.last_seen_at, now)}` : undefined,
+          // We never claim a found code works; we say until when it was offered, or when it was last seen.
+          seen: code.ends_on ? `Ends ${dayMonth(code.ends_on, now)}`
+            : code.last_seen_at ? `${code.status === "stale" ? "Not seen since" : code.limited ? "Limited time, last seen" : "Last seen"} ${dayMonth(code.last_seen_at, now)}` : undefined,
         }
       : undefined,
     added: ago(datedAt(review), now), addedExact: exactDate(datedAt(review)), addedFromSource: fromSource(review) || undefined, datedAt: datedAt(review),
@@ -172,7 +176,7 @@ function protocolsOf(ds: Dataset, owner: ProfileRow, products: PublicProduct[]):
 
 /** Every reviewed product of a creator's public lists. */
 const allProducts = (ds: Dataset, owner: ProfileRow, now: Date) => {
-  const ix = index(ds);
+  const ix = index(ds, now);
   return publicLists(ds.lists, owner.id).flatMap((l) => productsOf(ds, l, owner, ix, now));
 };
 
@@ -184,8 +188,8 @@ export async function getProfilePage(username: string) {
   const ds = await loadCreator(username);
   if (!ds) return null;
   const [owner] = ds.profiles;
-  const ix = index(ds);
   const now = new Date();
+  const ix = index(ds, now);
   const byList = publicLists(ds.lists, owner.id).map((l) => ({ list: l, products: productsOf(ds, l, owner, ix, now) }));
   const products = byList.flatMap((x) => x.products).sort((a, b) => b.datedAt.localeCompare(a.datedAt));
   return {
@@ -219,8 +223,8 @@ async function listPage(username: string, listSlug: string) {
   const list = owner && publicLists(ds.lists, owner.id).find((l) => l.slug === listSlug);
   if (!list) return null;
   const now = new Date();
-  const products = productsOf(ds, list, owner, index(ds), now);
-  const ix = index(ds);
+  const products = productsOf(ds, list, owner, index(ds, now), now);
+  const ix = index(ds, now);
   // The creator's other lists with something in them, for the end of the page.
   const others = publicLists(ds.lists, owner.id).filter((l) => l.id !== list.id)
     .map((l) => toList(l, owner, now, productsOf(ds, l, owner, ix, now))).filter((l) => l.productCount);
@@ -265,7 +269,7 @@ export async function getMovedProduct(username: string, productSlug: string) {
   const ds = await loadCreator(username);
   if (!ds) return null;
   const [owner] = ds.profiles;
-  const { reviewOf } = index(ds);
+  const { reviewOf } = index(ds, new Date());
   const lists = new Map(publicLists(ds.lists, owner.id).map((l) => [l.id, l.slug]));
   const found = ds.products.filter((p) => p.slug === productSlug && lists.has(p.list_id) && reviewOf.has(p.id));
   return found.length === 1 ? `/${owner.username}/${lists.get(found[0].list_id)}/${productSlug}` : null;
@@ -307,9 +311,9 @@ export async function catalogue() {
 export async function wholeProducts(entries: Entry[]): Promise<PublicProduct[]> {
   if (!entries.length) return [];
   const rows = await loadProducts(entries.map((e) => e.id).sort());
-  const ix = index(rows);
-  const rowOf = new Map(rows.products.map((p) => [p.id, p]));
   const now = new Date();
+  const ix = index(rows, now);
+  const rowOf = new Map(rows.products.map((p) => [p.id, p]));
   return entries.flatMap((e) => {
     const row = rowOf.get(e.id);
     // Taken down between the two reads: it is left out.

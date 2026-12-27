@@ -9,6 +9,7 @@ import { ownFolder, ownImagePaths } from "@/lib/creator/pictures";
 import { requireCreator } from "@/lib/creator/session";
 import { USERNAME_PATTERN } from "@/lib/creator/slug";
 import { FOLLOW_COUNTS, creatorTag } from "@/lib/data/dataset";
+import { TYPED_IN } from "@/lib/data/deal";
 import { refreshCreators, refreshEverything } from "@/lib/data/refresh";
 import { normaliseUrl } from "@/lib/scrape/extract";
 import { createUserClient } from "@/lib/supabase/server";
@@ -34,7 +35,7 @@ export async function saveCode(_prev: SavedState, form: FormData): Promise<Saved
   const code = text(form, "code", 40);
   const benefit = text(form, "benefit", 40);
   const { error } = code
-    ? await me.db.from("referral_codes").upsert({ product_id: productId, code, benefit_text: benefit || null, status: "active" })
+    ? await me.db.from("referral_codes").upsert({ product_id: productId, code, benefit_text: benefit || null, status: "active", ...TYPED_IN })
     : await me.db.from("referral_codes").delete().eq("product_id", productId);
   if (error) return { error: "We couldn't save the code. Try again." };
   refreshCreators([me.profile.id]);
