@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { AlsoRecommended } from "@/components/discover/AlsoRecommended";
 import { MoreInList } from "@/components/discover/More";
-import { getBrandLinks } from "@/lib/data/discover";
+import { BrandLine } from "@/components/discover/BrandLine";
+import { reachLine } from "@/lib/data/brand-reach";
+import { getAlso, getBrands } from "@/lib/data/discover";
 import { Gallery } from "@/components/public/Gallery";
 import { ReviewText } from "@/components/public/ReviewText";
 import { SeenCode } from "@/components/public/SeenCode";
@@ -51,7 +53,9 @@ export default async function ProductPage({ params }: { params: Params }) {
   const { profile, list, product } = page;
   const chip = (product.brand && !product.brandHidden) || product.brandMark
     ? <BrandChip name={product.brand ?? ""} logo={product.brandLogo} badge={product.brandBadge} mark={product.brandMark} /> : null;
-  const brandHref = product.brand && !product.brandMark ? (await getBrandLinks())[product.brand] : undefined;
+  const brand = product.brand && !product.brandMark && !product.brandHidden ? (await getBrands())[product.brand] : undefined;
+  const brandHref = brand?.href;
+  const reach = reachLine(brand, (await getAlso(profile.id))[product.id]?.length ?? 0);
 
   return (
     <AppFrame except={profile.username}>
@@ -103,6 +107,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         {/* A long review keeps its paragraphs, and its web addresses are links. An opening that only repeats the product's name is not shown: the name is the page's title. */}
         <ReviewText text={withoutLeadingName(product.review, product.name, product.brand)} />
         <SourceLine source={product.source} sponsored={product.sponsored} />
+        {brand && reach ? <BrandLine line={{ href: brand.href, text: reach }} /> : null}
 
         {product.code ? <SeenCode code={product.code} /> : null}
 
