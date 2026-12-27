@@ -66,7 +66,7 @@ export function PublishedReviews({ reviews, lists, actions }: { reviews: Publish
 
   // A row that is open stays while it is being worked on, even when it no longer matches ("No picture", then it has one).
   const shown = reviews.filter((r) => r.productId === open || (needs(r, need) && (!list || r.listId === list) && matches(typed, r.name, r.brand, r.review)));
-  const jobs = (some: PublishedReview[], want: PictureJob["want"]) => some.map((r) => ({ product: r.productId, name: r.name, want }));
+  const jobs = (some: PublishedReview[], want: PictureJob["want"]) => some.map((r) => ({ product: r.productId, name: r.name, want, had: r.images.length }));
   const bare = shown.filter((r) => !r.images.length && r.url);
   const few = shown.filter((r) => r.images.length && r.images.length < FULL && r.url);
   const count = (n: Need) => reviews.filter((r) => needs(r, n)).length;
