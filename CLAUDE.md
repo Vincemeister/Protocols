@@ -205,6 +205,8 @@ Update this section at the end of each phase.
   - *Requests hold here too*: a product asked down disappears from its step, and "quote less of the writing" takes the page's protocols down, because they are nothing but writing. Undo brings them back.
   - The pages run without the table (no protocols shown), so the code may be live before the migration is applied.
   - `ReviewText` reads a third way of writing a link, `[words](https://…)`, for sources that say which words the link is on.
+  - *Fourteen more, for ten creators* (27 Dec, on Vince's word): seventeen in all. Five creators had no routine told whole in one place (Lex Fridman, Steven Bartlett, Kevin Rose, André Duqum, MKBHD) and have no tab.
+  - *A product the protocol names belongs in the creator's lists*, a creator's own product included (Vince: "The creator's own products, they can go on the page"). It goes through Waiting like any other, with `tie` saying whose it is, and is put beside its step once approved.
   - Not built: a screen to add or edit one (also for a creator who claimed their page), saving a protocol, search, and topics across creators (Sleep, side by side), which was sketched as the step after this. Give the tab's row and the step a README at the next re-export.
 - **Known design-system bug, list cards** (24 Dec): `.fv-list-card img` treats the creator's photo as the cover and stretches it; it first showed when a creator got a photo. `app.css` works around it; fix the selector at the next re-export.
 - **Known design-system bug**: in the light theme `bundle.css` shows both mark files side by side in the rail and top bar (`.fv-rail-brand img` outranks `.fv-mark-dark`). `app.css` works around it; fix it in the design system at the next re-export.
