@@ -1,6 +1,7 @@
 "use server";
 
 import type { DealAnswer } from "@/lib/deals/actions";
+import type { LinkReply } from "@/lib/links/actions";
 import type { PictureAnswer } from "@/lib/seed/picture-answer";
 import type { BrandAnswer } from "@/lib/brands/actions";
 import type { ApproveAnswer, ApproveItem, CurationState, IssueAnswer, IssueUpload } from "@/lib/seed/actions";
@@ -64,4 +65,8 @@ export async function demoFinish(): Promise<void> {}
 export async function demoDeal(_state: DealAnswer, form: FormData): Promise<DealAnswer> {
   const decision = form.get("decision");
   return { done: decision === "save" ? "saved" : decision === "undo" ? "put back" : "taken down" };
+}
+export async function demoLink(_state: LinkReply, form: FormData): Promise<LinkReply> {
+  await wait(300);
+  return form.get("decision") === "save" && !form.get("link") ? { error: "Enter the address of a page, like shop.com/product." } : null;
 }

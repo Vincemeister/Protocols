@@ -5,6 +5,7 @@ import {
 } from "./extract";
 import { fromSteamJson, isAppOfPage, linkedAppId, macPageUrl, macPictures, steamDetailsUrl } from "./apps";
 import { isMostlyGround } from "./plain";
+import { imageSize } from "@/lib/creator/image-size";
 import { FetchError, safeFetch, type SafeResponse } from "./safe-fetch";
 import { serviceFor, type Marketplace } from "./services";
 
@@ -63,6 +64,22 @@ export async function scrapeProduct(input: string, budgetMs = 8000, known?: stri
     if (found) return found;
     const open = await json(openLibraryUrl(isbn));
     return open ? fromOpenLibrary(open) : null;
+  };
+
+  /**
+   * A book pieced together from its address has up to three pictures, and all
+   * are its cover: the first that is really there is the one shown. When none
+   * could be looked at in time, all are handed on and storing them will tell.
+   */
+  const oneCover = async (covers: string[]) => {
+    if (covers.length < 2) return covers;
+    const there = await Promise.all(covers.map(async (cover) => {
+      const res = await safeFetch(cover, { signal: AbortSignal.any([deadline, AbortSignal.timeout(3000)]), accept: "image/*", maxBytes: 8_000_000 }).catch(() => null);
+      const size = res?.status === 200 ? imageSize(res.body) : null;
+      return Boolean(size && Math.min(size.width, size.height) >= 200);
+    }));
+    const first = covers.find((_, i) => there[i]);
+    return first ? [first] : covers;
   };
 
   /** An App Store app: Apple's lookup, and beside it the store page for the Mac's screenshots, which it can do without. */
@@ -179,9 +196,9 @@ export async function scrapeProduct(input: string, budgetMs = 8000, known?: stri
       }
       const facts = bookAtStart.status === "fulfilled" && bookAtStart.value ? bookAtStart.value : asin && isIsbn10(asin) && asin !== asinAtStart ? await book(asin).catch(() => null) : null;
       const pieced = fromAmazonAddress(amazonUrl, facts);
-      if (pieced) return { ok: true, product: pieced };
+      if (pieced) return { ok: true, product: { ...pieced, images: await oneCover(pieced.images) } };
       // An address with only the number in it ("/dp/B0…") gives no name, but the picture is still found by that number.
-      const images = amazonPictures(amazonUrl);
+      const images = await oneCover(amazonPictures(amazonUrl));
       return { ok: false, reason: "blocked", ...(images.length ? { images } : {}) };
     }
 

@@ -14,7 +14,7 @@ syncBuiltinESMExports();
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 
-type Reply = { status?: number; body?: string; type?: string; location?: string; hang?: boolean };
+type Reply = { status?: number; body?: string | Uint8Array; type?: string; location?: string; hang?: boolean };
 function network(routes: Record<string, Reply>) {
   const asked: string[] = [];
   globalThis.fetch = (async (input: URL | string, init?: RequestInit) => {
@@ -28,7 +28,7 @@ function network(routes: Record<string, Reply>) {
     }
     const headers = new Headers({ "content-type": reply.type ?? "text/html; charset=utf-8" });
     if (reply.location) headers.set("location", reply.location);
-    return new Response(reply.location ? null : reply.body ?? "", { status: reply.status ?? 200, headers });
+    return new Response(reply.location ? null : (reply.body as BodyInit | undefined) ?? "", { status: reply.status ?? 200, headers });
   }) as typeof fetch;
   return asked;
 }
@@ -141,8 +141,8 @@ test("Amazon behind its robot check: a printed book comes from the book catalogu
     product: {
       name: "Project Hail Mary", brand: "Andy Weir", kind: "book", partial: true, domain: "amazon.com", url: "https://www.amazon.com/dp/0593135202",
       images: [
-        "https://covers.openlibrary.org/b/isbn/0593135202-L.jpg?default=false",
         "https://m.media-amazon.com/images/P/0593135202.01._SCLZZZZZZZ_.jpg",
+        "https://covers.openlibrary.org/b/isbn/0593135202-L.jpg?default=false",
         "https://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=0&source=gbs_api",
       ],
     },
@@ -211,7 +211,7 @@ function services(routes: Record<string, Reply>) {
     }
     const out = new Headers({ "content-type": reply.type ?? "text/html; charset=utf-8" });
     if (reply.location) out.set("location", reply.location);
-    return new Response(reply.location ? null : reply.body ?? "", { status: reply.status ?? 200, headers: out });
+    return new Response(reply.location ? null : (reply.body as BodyInit | undefined) ?? "", { status: reply.status ?? 200, headers: out });
   }) as typeof fetch;
   return sent;
 }
@@ -303,4 +303,36 @@ test("an Amazon short link that is refused: the product's plain address is asked
   assert.ok(result.ok);
   assert.equal(result.product.images.length, 2);
   assert.ok(asked.includes("https://www.amazon.com/dp/B07CQVM7WY"));
+});
+
+/** The first bytes of a PNG of this size: enough for its size to be read. */
+function png(width: number, height: number) {
+  const bytes = Buffer.alloc(64);
+  Buffer.from("89504e470d0a1a0a0000000d49484452", "hex").copy(bytes);
+  bytes.writeUInt32BE(width, 16);
+  bytes.writeUInt32BE(height, 20);
+  return new Uint8Array(bytes);
+}
+
+test("a book pieced together from its address shows its cover once, not the same cover from three catalogues", async () => {
+  const link = "https://www.amazon.com/dp/1585429139";
+  const amazon = "https://m.media-amazon.com/images/P/1585429139.01._SCLZZZZZZZ_.jpg", library = "https://covers.openlibrary.org/b/isbn/1585429139-L.jpg?default=false";
+  const facts = { type: "application/json", body: JSON.stringify({ "ISBN:1585429139": { title: "Attached", authors: [{ name: "Amir Levine" }], cover: { large: "https://covers.openlibrary.org/b/id/7-L.jpg" } } }) };
+  const catalogue = "https://openlibrary.org/api/books?bibkeys=ISBN:1585429139&format=json&jscmd=data";
+  const picture = (width: number, height: number) => ({ type: "image/png", body: png(width, height) });
+
+  network({ [link]: { body: AMAZON_WALL }, [catalogue]: facts, [amazon]: picture(333, 500), [library]: picture(333, 500), "https://covers.openlibrary.org/b/id/7-L.jpg": picture(333, 500) });
+  const both = await scrapeProduct(link);
+  assert.ok(both.ok);
+  assert.deepEqual(both.product.images, [amazon]);
+
+  // Amazon answers with its blank pixel: the catalogue's cover.
+  network({ [link]: { body: AMAZON_WALL }, [catalogue]: facts, [amazon]: picture(1, 1), [library]: picture(333, 500) });
+  const one = await scrapeProduct(link);
+  assert.ok(one.ok);
+  assert.deepEqual(one.product.images, [library]);
+
+  // No catalogue knows the book: its cover is still given, once.
+  network({ [link]: { body: AMAZON_WALL }, [amazon]: picture(333, 500), [library]: picture(333, 500) });
+  assert.deepEqual(await scrapeProduct(link), { ok: false, reason: "blocked", images: [amazon] });
 });

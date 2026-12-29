@@ -473,10 +473,15 @@ export function nameFromAmazonSlug(url: string) {
 /** Where Amazon has long served a product's main picture by ASIN alone. It answers a 1×1 blank when it has none, which the form filters out. */
 export const amazonImageByAsin = (asin: string) => `https://m.media-amazon.com/images/P/${asin}.01._SCLZZZZZZZ_.jpg`;
 export const openLibraryCover = (isbn: string) => `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
-/** The pictures an Amazon address gives away by itself: the main one by its number, and for a printed book the catalogue's cover. */
+/**
+ * The pictures an Amazon address gives away by itself: the main one by its
+ * number, and for a printed book the catalogue's cover. Amazon's comes first:
+ * the catalogue's is often a dim library scan, now and then of a title page
+ * or a shop's placeholder.
+ */
 export function amazonPictures(pageUrl: string) {
   const asin = amazonAsin(pageUrl);
-  return asin ? [...(isIsbn10(asin) ? [openLibraryCover(asin)] : []), amazonImageByAsin(asin)] : [];
+  return asin ? [amazonImageByAsin(asin), ...(isIsbn10(asin) ? [openLibraryCover(asin)] : [])] : [];
 }
 export const googleBooksUrl = (isbn: string) => `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1`;
 export const openLibraryUrl = (isbn: string) => `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`;

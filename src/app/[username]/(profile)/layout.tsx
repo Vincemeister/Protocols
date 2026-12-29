@@ -119,7 +119,9 @@ export default async function ProfileLayout({ children, params }: { children: Re
           ) : null
         }
       </ForViewer>
-      <ProfileTabs username={profile.username} lists={lists.length} products={products.length} protocols={protocols.length} codes={codes.length} sponsored={sponsored.length} />
+      <ProfileTabs username={profile.username} lists={lists.length} products={products.length} protocols={protocols.length} codes={codes.length} sponsored={sponsored.length}
+        // A curated page has no introduction by its creator: the tab would only repeat the line under the name.
+        about={!profile.curated || Boolean(profile.about || profile.bio || profile.links.length)} />
       {children}
     </AppFrame>
   );
