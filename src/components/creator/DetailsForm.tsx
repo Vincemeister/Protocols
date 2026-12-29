@@ -3,10 +3,11 @@
 /* eslint-disable @next/next/no-img-element */
 import { useActionState, useEffect, useState } from "react";
 import { Alert, BrandChip, Button, Icon, Select, TextField } from "@/components/ui";
-import { FieldShell } from "@/components/ui/Field";
 import { findSharedLogo, saveProduct, type FormState, type SharedLogo } from "@/lib/creator/actions";
 import type { MyList } from "@/lib/creator/data";
+import type { DealFields as Values } from "@/lib/creator/deal-form";
 import { sameBrand } from "@/lib/brands/name";
+import { DealFields } from "./DealFields";
 import { useDragOrder } from "./useDragOrder";
 import { usePictures } from "./usePictures";
 
@@ -16,8 +17,7 @@ export interface DetailsValues {
   name?: string;
   brand?: string;
   listId?: string;
-  code?: string;
-  benefit?: string;
+  deal?: Values;
   /** The pictures already saved with the product, in order. */
   images?: string[];
   /** The logo saved with the product itself, for a brand that shares none. */
@@ -47,8 +47,6 @@ export function DetailsForm({ lists, values, found }: DetailsFormProps) {
   const logo = shared?.logo ?? found?.logo ?? (sameBrand(brand, values.brand) ? values.logo : undefined);
   const [logoHidden, setLogoHidden] = useState(values.hideLogo ?? false);
   const [list, setList] = useState(values.listId && lists.some((l) => l.id === values.listId) ? values.listId : lists[0]?.id ?? "new");
-  const [code, setCode] = useState(values.code ?? "");
-  const [benefit, setBenefit] = useState(values.benefit ?? "");
 
   const [state, submit, pending] = useActionState<FormState, FormData>(
     async (prev, form) => {
@@ -59,10 +57,6 @@ export function DetailsForm({ lists, values, found }: DetailsFormProps) {
     {},
   );
   const dragging = useDragOrder({ keys: pictures.order, move: pictures.reorder, disabled: pending });
-
-  const codeHelp = code.trim()
-    ? `Shown as "${benefit.trim() ? `${benefit.trim()} with ${code.trim()}` : `Code ${code.trim()}`}" under your review.`
-    : 'Shown as "10% off with VINCE10" under your review.';
 
   return (
     <form action={submit}>
@@ -138,18 +132,7 @@ export function DetailsForm({ lists, values, found }: DetailsFormProps) {
         />
       ) : null}
 
-      <FieldShell id="code" label="Referral code" optional help={codeHelp}>
-        <div className="creator-pair">
-          <input
-            className="fv-input creator-code" id="code" name="code" type="text" placeholder="VINCE10" maxLength={40} value={code}
-            autoCapitalize="characters" autoComplete="off" spellCheck={false} aria-describedby="code-help" onChange={(e) => setCode(e.target.value)}
-          />
-          <input
-            className="fv-input" name="benefit" type="text" placeholder="10% off" maxLength={40} value={benefit}
-            aria-label="What the code gives" autoComplete="off" onChange={(e) => setBenefit(e.target.value)}
-          />
-        </div>
-      </FieldShell>
+      <DealFields values={values.deal} errors={state.fields} />
 
       <div className="creator-foot">
         <Button

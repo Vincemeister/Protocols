@@ -35,7 +35,10 @@ async function readCreator(feed: Work["feeds"][number]) {
   }
   return {
     feed: { profile: feed.profile, problem },
-    mentions: feed.deals.flatMap(({ product, ...deal }) => latestMentions(items, deal).map((m) => ({ product, ...m }))),
+    mentions: feed.deals.flatMap(({ product, ...deal }) => {
+      // On a claimed page the words are the creator's own: one that cannot be searched for must not stop the run.
+      try { return latestMentions(items, deal).map((m) => ({ product, ...m })); } catch { return []; }
+    }),
   };
 }
 

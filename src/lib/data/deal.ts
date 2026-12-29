@@ -11,6 +11,9 @@ export interface Deal {
 
 const DAY = 86_400_000;
 
+/** Its last day is over everywhere on earth: noon UTC the day after. */
+export const dealOver = (endsOn: string, now: Date) => now.getTime() >= Date.parse(endsOn) + 1.5 * DAY;
+
 /**
  * How a deal is shown today: as it is, muted because its creator has not
  * mentioned it for long, or not at all. An ongoing deal stays for half a year
@@ -23,7 +26,7 @@ const DAY = 86_400_000;
  */
 export function dealState(row: Pick<CodeRow, "status" | "last_seen_at" | "ends_on" | "limited" | "link_gone_at">, now: Date): "active" | "stale" | undefined {
   if (row.status === "retired" || row.link_gone_at) return;
-  if (row.ends_on && now.getTime() >= Date.parse(row.ends_on) + 1.5 * DAY) return;
+  if (row.ends_on && dealOver(row.ends_on, now)) return;
   // Typed in by its creator: it stays until they take it down.
   if (!row.last_seen_at) return row.status === "active" || row.status === "stale" ? row.status : undefined;
   if (row.ends_on) return "active";
@@ -33,7 +36,7 @@ export function dealState(row: Pick<CodeRow, "status" | "last_seen_at" | "ends_o
 }
 
 /** A web address as a person would say it: without "https://www.", the tracking after "?" or a closing slash. */
-function spoken(href: string): string | undefined {
+export function spoken(href: string): string | undefined {
   if (!URL.canParse(href)) return;
   const { protocol, hostname, pathname } = new URL(href);
   if (protocol !== "https:" && protocol !== "http:") return;
@@ -51,5 +54,5 @@ export function dealOf(row: Pick<CodeRow, "code" | "link" | "benefit_text">): De
   return address ? { link: { href: row.link, address } } : undefined;
 }
 
-/** Saved with a code its creator types in: from then on it is theirs, not one we found in a source, and nothing ages it. */
+/** Saved with a code its creator types in: from then on it is theirs, not one we found in a source, and nothing ages it but a last day they give it. */
 export const TYPED_IN = { last_seen_at: null, ends_on: null, limited: false, link_gone_at: null, check_result: null };

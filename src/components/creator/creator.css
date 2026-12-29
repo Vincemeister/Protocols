@@ -57,6 +57,7 @@
 .creator-avatar .fv-uploader { width: 96px; flex: none; border-radius: var(--radius-full); padding: 0; }
 .creator-brand { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: calc(var(--space-3) * -1); }
 .creator-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.creator-pair.is-stacked { grid-template-columns: 1fr; }
 .creator-code { font-family: var(--font-mono); letter-spacing: 0.02em; }
 
 /* C6: the review field takes the room that is left. */

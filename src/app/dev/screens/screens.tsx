@@ -361,7 +361,7 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
     name: "edit-pictures", title: "C7 Edit product, pictures already saved",
     render: () => (
       <CreatorScreen title="Check the details" step="2 of 3" backHref="/dev/screens">
-        <DetailsForm lists={lists} values={{ id: product.id, name: "Everyday Sling 6L", brand: "Peak Design", listId: lists[0].id, images: ["/demo/covers/slate.svg", "/demo/covers/umber.svg", "/demo/covers/sage.svg", "/demo/covers/plum.svg", "/demo/covers/slate.svg?2", "/demo/covers/umber.svg?2"] }} />
+        <DetailsForm lists={lists} values={{ id: product.id, name: "Everyday Sling 6L", brand: "Peak Design", listId: lists[0].id, deal: { code: "VINCE10", benefit: "10% off", ends: "2027-01-31" }, images: ["/demo/covers/slate.svg", "/demo/covers/umber.svg", "/demo/covers/sage.svg", "/demo/covers/plum.svg", "/demo/covers/slate.svg?2", "/demo/covers/umber.svg?2"] }} />
       </CreatorScreen>
     ),
   },
@@ -383,9 +383,12 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
       <Framed title="Referral codes">
         <ReferralList
           items={[
-            { productId: "r1", name: "Everyday Sling 6L", listName: "Camera bag essentials", code: "VINCE10", benefit: "10% off", reviewed: true },
-            { productId: "r2", name: "Studio Display", listName: "Desk setup", code: "", benefit: "", reviewed: true },
-            { productId: "r3", name: "Keychron Q1 Pro", listName: "Desk setup", code: "", benefit: "", reviewed: false },
+            { productId: "r4", name: "Pod 6", listName: "Home & sleep", deal: { code: "eightsleep.com/you", benefit: "$350 off", ends: "" }, label: "$350 off at", note: { state: "off", text: "Its link didn't open two weeks in a row. It comes back by itself if the link opens, or save it again if the deal is still on." }, reviewed: true },
+            { productId: "r5", name: "Creatine", listName: "Supplements", deal: { code: "MODERN", benefit: "35% off", ends: "" }, label: "35% off with", note: { state: "look", text: "On 4 Jan 2027 you said: “Get 40% off your first order with the code MODERN.”", href: "https://example.com" }, reviewed: true },
+            { productId: "r6", name: "Electrolytes", listName: "Supplements", deal: { code: "drinklmnt.com/you", benefit: "A free sample pack", ends: "" }, label: "A free sample pack at", note: { text: "Last mentioned 21 Dec 2026" }, reviewed: true },
+            { productId: "r1", name: "Everyday Sling 6L", listName: "Camera bag essentials", deal: { code: "VINCE10", benefit: "10% off", ends: "2027-01-31" }, label: "10% off with", note: { text: "Ends 31 Jan 2027" }, reviewed: true },
+            { productId: "r2", name: "Studio Display", listName: "Desk setup", deal: { code: "", benefit: "", ends: "" }, reviewed: true },
+            { productId: "r3", name: "Keychron Q1 Pro", listName: "Desk setup", deal: { code: "", benefit: "", ends: "" }, reviewed: false },
           ]}
         />
       </Framed>
@@ -397,6 +400,7 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
       <Framed title="Notifications">
         <NotificationRows
           items={[
+            { id: "n0", actor: { name: "Favolist" }, message: "took your Pod 6 deal off your page: its link no longer opens.", time: "today", read: false, href: "/dev/screens" },
             { id: "n1", actor: { name: "Mira Santoso" }, message: "started following you.", time: "today", read: false, href: "/dev/screens" },
             { id: "n2", actor: { name: "Ketut Arta" }, message: "saved Everyday Sling 6L.", time: "yesterday", read: false, href: "/dev/screens" },
             { id: "n3", actor: { name: "Sebastian Holm" }, message: "saved your list Desk setup.", time: "3 days ago", read: true, href: "/dev/screens" },

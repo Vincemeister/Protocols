@@ -4,12 +4,13 @@ import { updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/lib/creator/actions";
+import { readDeal, writeDeal } from "@/lib/creator/deal";
+import { MAX_BENEFIT, MAX_CODE, dealChange } from "@/lib/creator/deal-form";
 import { storeImageFile } from "@/lib/creator/images";
 import { ownFolder, ownImagePaths } from "@/lib/creator/pictures";
 import { requireCreator } from "@/lib/creator/session";
 import { USERNAME_PATTERN } from "@/lib/creator/slug";
 import { FOLLOW_COUNTS, creatorTag } from "@/lib/data/dataset";
-import { TYPED_IN } from "@/lib/data/deal";
 import { refreshCreators, refreshEverything } from "@/lib/data/refresh";
 import { normaliseUrl } from "@/lib/scrape/extract";
 import { createUserClient } from "@/lib/supabase/server";
@@ -27,17 +28,16 @@ export interface SavedState extends FormState { saved?: boolean }
 
 // --- C10 Referrals ---------------------------------------------------------
 
-/** Sets, changes or (with an empty code) removes the referral code of one product. */
+/** Sets, changes, confirms or (with an empty code) removes the deal of one product. */
 export async function saveCode(_prev: SavedState, form: FormData): Promise<SavedState> {
   const me = await requireCreator();
   const productId = text(form, "product", 40);
   if (!isId(productId)) return { error: "That product no longer exists." };
-  const code = text(form, "code", 40);
-  const benefit = text(form, "benefit", 40);
-  const { error } = code
-    ? await me.db.from("referral_codes").upsert({ product_id: productId, code, benefit_text: benefit || null, status: "active", ...TYPED_IN })
-    : await me.db.from("referral_codes").delete().eq("product_id", productId);
-  if (error) return { error: "We couldn't save the code. Try again." };
+  const before = await readDeal(me.db, productId);
+  if (before === undefined) return { error: "We couldn't save the code. Try again." };
+  const change = dealChange(before, { code: text(form, "code", MAX_CODE), benefit: text(form, "benefit", MAX_BENEFIT), ends: text(form, "ends", 10) }, new Date(), true);
+  if ("fields" in change) return { fields: change.fields };
+  if (!(await writeDeal(me.db, productId, before, change))) return { error: "We couldn't save the code. Try again." };
   refreshCreators([me.profile.id]);
   return { saved: true };
 }
