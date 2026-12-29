@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logoFor, shareLogo } from "@/lib/brands/store";
-import { MIN_LOGO, storeImageFromUrl } from "@/lib/creator/images";
+import { MIN_LOGO, storeGallery, storeImageFromUrl } from "@/lib/creator/images";
 import { scrapeProduct } from "@/lib/scrape";
 import type { ProductDetails } from "@/lib/scrape/extract";
 import type { NoPictures, PictureAnswer } from "./picture-answer";
@@ -48,11 +48,10 @@ export async function picturesFromPage(me: Fetcher, product: string, url: string
   // The product is already named, so a page that would not open but gave a picture away (Amazon) is still good for that.
   const images = (found?.ok ? found.product.images : found?.images ?? []).slice(0, PICTURES);
   if (images.length <= moreThan) return { found: 0, why: whyNot(found) };
-  const [stored, mark] = await Promise.all([
-    Promise.all(images.map((image, i) => storeImageFromUrl(me.db, me.uid, image, i ? MIN_FURTHER : undefined))),
+  const [kept, mark] = await Promise.all([
+    storeGallery(me.db, me.uid, images, { further: MIN_FURTHER, book: found?.ok && found.product.kind === "book" }),
     logo && found?.ok ? brandLogo(me, product, found.product, url) : null,
   ]);
-  const kept = stored.filter((address): address is string => Boolean(address));
   if (!kept.length || kept.length <= moreThan) return { found: 0, why: found?.ok ? "none" : "refused" };
   const saved = await me.db.rpc("seed_set_pictures", { product, pictures: kept, logo: mark });
   if (!saved.error) return { found: kept.length };

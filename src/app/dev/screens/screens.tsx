@@ -26,13 +26,14 @@ import { RequestStatus } from "@/components/requests/RequestStatus";
 import type { AdminRequest } from "@/lib/requests/data";
 import { Brands } from "@/components/seed/Brands";
 import { Deals } from "@/components/seed/Deals";
+import { ProductLinks } from "@/components/seed/ProductLinks";
 import { SourceUpload } from "@/components/seed/SourceUpload";
 import { ReviewText } from "@/components/public/ReviewText";
 import { SourceLine } from "@/components/public/SourceLine";
 import { TextPage } from "@/components/legal/TextPage";
 import { PRIVACY, TERMS } from "@/lib/legal";
 import type { MyList } from "@/lib/creator/data";
-import { demoAnswer, demoDeal, demoApprove, demoBadge, demoBrandLogo, demoFetchLogo, demoFetchOne, demoFetchPictures, demoFinish, demoMove, demoReject, demoRemoveLogo, demoRestore, demoSave, demoSetOrder, demoSetPublic, demoStore, demoTakeBack } from "./demo-actions";
+import { demoAnswer, demoDeal, demoLink, demoApprove, demoBadge, demoBrandLogo, demoFetchLogo, demoFetchOne, demoFetchPictures, demoFinish, demoMove, demoReject, demoRemoveLogo, demoRestore, demoSave, demoSetOrder, demoSetPublic, demoStore, demoTakeBack } from "./demo-actions";
 import { CURATORS, CURATION_LISTS, PUBLISHED, WAITING } from "./demo-curation";
 
 import { getCreators, getFeed } from "@/lib/data/public";
@@ -237,6 +238,24 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
               { id: "d3", creator: "Ketut Ardana", product: "Gripline phone mount", href: "#", benefit: "Free shipping", terms: "Free shipping with KETUT", link: "https://gripline.example.com", seen: "14 Dec 2026", problem: "noOffer" },
             ],
             unread: [{ id: "d4", creator: "Ketut Ardana", product: "Melid travel mug", href: "#", benefit: "", terms: "", link: "https://melid.example.com/ketut", seen: "1 Dec 2026" }],
+          }}
+        />
+      </Framed>
+    ),
+  },
+  {
+    name: "curation-links", title: "C18 Curation queue, links (admin)",
+    render: () => (
+      <Framed title="Curation queue">
+        <CurationTabs selected="links" creators={CURATORS} />
+        <ProductLinks
+          answer={demoLink}
+          links={{
+            fine: 512, unsure: 3, unread: 41, lastRun: "4 Jan 2027",
+            attention: [
+              { id: "l1", creator: "Mira Santoso", product: "Clayworks starter wheel", href: "#", link: "https://clayworks.example.com/wheel", site: "clayworks.example.com", problem: "gone", since: "28 Dec 2026" },
+              { id: "l2", creator: "Ketut Ardana", product: "Gripline phone mount", href: "#", link: "https://gripline.example.com/mount", site: "gripline.example.com", problem: "home", since: "28 Dec 2026" },
+            ],
           }}
         />
       </Framed>

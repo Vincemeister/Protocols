@@ -4,8 +4,8 @@ import { useSelectedLayoutSegment } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Tabs } from "@/components/ui";
 
-/** Lists · Products · Protocols · Codes · Sponsors · About. Each tab is its own address; Protocols, Codes and Sponsors appear only when there is something in them. */
-export function ProfileTabs({ username, lists, products, protocols, codes, sponsored }: { username: string; lists: number; products: number; protocols: number; codes: number; sponsored: number }) {
+/** Lists · Products · Protocols · Codes · Sponsors · About. Each tab is its own address; Protocols, Codes, Sponsors and About appear only when there is something in them. */
+export function ProfileTabs({ username, lists, products, protocols, codes, sponsored, about }: { username: string; lists: number; products: number; protocols: number; codes: number; sponsored: number; about: boolean }) {
   // The part of the address after the username: null on the Lists tab, otherwise "products", "protocols", "codes", "sponsors" or "about".
   const segment = useSelectedLayoutSegment();
   const base = `/${username}`;
@@ -29,7 +29,7 @@ export function ProfileTabs({ username, lists, products, protocols, codes, spons
           ...(protocols ? [{ id: "protocols", label: "Protocols", count: protocols, href: `${base}/protocols` }] : []),
           ...(codes ? [{ id: "codes", label: "Codes", count: codes, href: `${base}/codes` }] : []),
           ...(sponsored ? [{ id: "sponsors", label: "Sponsors", count: sponsored, href: `${base}/sponsors` }] : []),
-          { id: "about", label: "About", href: `${base}/about` },
+          ...(about ? [{ id: "about", label: "About", href: `${base}/about` }] : []),
         ]}
       />
     </div>

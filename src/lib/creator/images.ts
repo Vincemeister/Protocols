@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { showcaseShots } from "@/lib/scrape/apps";
@@ -74,8 +74,8 @@ export async function storeImageFile(db: SupabaseClient, uid: string, file: Form
   return store(db, uid, new Uint8Array(await file.arrayBuffer()));
 }
 
-/** A picture found on the product's page: fetched once and copied into our storage. Null when it cannot be had, or is too small to be one. */
-export async function storeImageFromUrl(db: SupabaseClient, uid: string, url: string, min = MIN_PICTURE) {
+/** A picture found on the product's page, as it would be stored. Null when it cannot be had, or is too small to be one. */
+async function readImage(url: string, min = MIN_PICTURE): Promise<Uint8Array | null> {
   const get = (address: string) => safeFetch(address, { signal: AbortSignal.timeout(8000), accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", maxBytes: MAX_BYTES });
   try {
     // An app's screenshots, one address for several: drawn side by side, without any that would not come.
@@ -83,14 +83,46 @@ export async function storeImageFromUrl(db: SupabaseClient, uid: string, url: st
     if (shots) {
       const got = await Promise.all(shots.map((shot) => get(shot).then((r) => (r.status === 200 ? r.body : null)).catch(() => null)));
       const drawn = await drawShowcase(got.filter((b) => b !== null));
-      return drawn ? await store(db, uid, await scaledDown(drawn)) : null;
+      return drawn ? await scaledDown(drawn) : null;
     }
     const res = await get(url);
     if (res.status !== 200) return null;
     const size = imageSize(res.body);
     if (size && Math.min(size.width, size.height) < min) return null;
-    return await store(db, uid, await scaledDown(res.body));
+    return await scaledDown(res.body);
   } catch {
     return null;
   }
+}
+
+/** One found picture, fetched once and copied into our storage. */
+export async function storeImageFromUrl(db: SupabaseClient, uid: string, url: string, min = MIN_PICTURE) {
+  const bytes = await readImage(url, min);
+  return bytes ? store(db, uid, bytes).catch(() => null) : null;
+}
+
+/**
+ * A page's pictures, in its order, each once: shops file one picture under
+ * several addresses, so what is compared is the picture itself. `further` is
+ * the smallest side of any but the first; `book` leaves out quote cards.
+ */
+export async function storeGallery(db: SupabaseClient, uid: string, urls: string[], { further, book = false }: { further: number; book?: boolean }): Promise<string[]> {
+  const read = await Promise.all(urls.map((url, i) => readImage(url, i ? further : undefined)));
+  const stored = await Promise.all(gallery(read, book).map((bytes) => store(db, uid, bytes).catch(() => null)));
+  return stored.filter((address): address is string => Boolean(address));
+}
+
+/** Which of the pictures that came are kept: no doubles, and for a book no quote cards. */
+export function gallery(read: (Uint8Array | null)[], book: boolean): Uint8Array[] {
+  const seen = new Set<string>();
+  return read.filter((bytes): bytes is Uint8Array => {
+    if (!bytes) return false;
+    const mark = createHash("sha256").update(bytes).digest("hex");
+    if (seen.has(mark)) return false;
+    // Amazon ends many books' galleries with a reader's sentence on a 16:9 card. No cover or page has that shape.
+    const size = book && seen.size ? imageSize(bytes) : null;
+    if (size && Math.abs(size.width / size.height - 16 / 9) < 0.01) return false;
+    seen.add(mark);
+    return true;
+  });
 }
