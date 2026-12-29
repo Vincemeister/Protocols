@@ -1,5 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readDeal } from "./deal";
+import { dealFields, type DealFields } from "./deal-form";
 
 // What a creator sees of their own things: drafts included. These read as the
 // signed-in user (row-level security lets an owner see their unpublished
@@ -9,7 +11,7 @@ export interface MyList { id: string; name: string; slug: string; isPublic: bool
 export interface MyProduct {
   id: string; slug: string; name: string; brand: string; logo?: string; hideLogo: boolean; image?: string; images: string[]; sourceUrl: string; sourceDomain: string;
   list: { id: string; name: string; slug: string };
-  code: string; benefit: string;
+  deal: DealFields;
   review: { body: string; raw: string; audioPath: string; tidied: boolean; published: boolean } | null;
 }
 export interface ListProduct { id: string; slug: string; name: string; brand: string; image?: string; reviewed: boolean }
@@ -47,18 +49,18 @@ export async function getMyProduct(db: SupabaseClient, profileId: string, produc
     .select("id, slug, name, brand, brand_logo_url, show_brand_logo, image_url, image_urls, source_url, source_domain, list_id").eq("owner_id", profileId).eq("id", productId)
     .maybeSingle<{ id: string; slug: string; name: string; brand: string | null; brand_logo_url: string | null; show_brand_logo: boolean; image_url: string | null; image_urls: string[] | null; source_url: string | null; source_domain: string | null; list_id: string }>();
   if (!p) return null;
-  const [list, review, code] = await Promise.all([
+  const [list, review, deal] = await Promise.all([
     db.from("lists").select("id, name, slug").eq("id", p.list_id).maybeSingle<{ id: string; name: string; slug: string }>(),
     db.from("reviews").select("body_text, raw_transcript, audio_url, tidied, published_at").eq("product_id", p.id)
       .maybeSingle<{ body_text: string; raw_transcript: string | null; audio_url: string | null; tidied: boolean; published_at: string | null }>(),
-    db.from("referral_codes").select("code, benefit_text").eq("product_id", p.id).maybeSingle<{ code: string | null; benefit_text: string | null }>(),
+    readDeal(db, p.id),
   ]);
   if (!list.data) return null;
   return {
     id: p.id, slug: p.slug, name: p.name, brand: p.brand ?? "", logo: p.brand_logo_url ?? undefined, hideLogo: !p.show_brand_logo, image: p.image_url ?? undefined,
     images: p.image_urls?.length ? p.image_urls : p.image_url ? [p.image_url] : [],
     sourceUrl: p.source_url ?? "", sourceDomain: p.source_domain ?? "", list: list.data,
-    code: code.data?.code ?? "", benefit: code.data?.benefit_text ?? "",
+    deal: dealFields(deal),
     review: review.data
       ? { body: review.data.body_text, raw: review.data.raw_transcript ?? "", audioPath: review.data.audio_url ?? "", tidied: review.data.tidied, published: Boolean(review.data.published_at) }
       : null,

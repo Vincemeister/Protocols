@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 import { NEXT_COOKIE, nextForNewcomer } from "@/lib/auth/next";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { sameBrand } from "@/lib/brands/name";
-import { TYPED_IN } from "@/lib/data/deal";
 import { refreshCreators, refreshEverything } from "@/lib/data/refresh";
 import { domainOf, normaliseUrl } from "@/lib/scrape/extract";
 import { hasSupabase } from "@/lib/supabase/env";
 import { createUserClient } from "@/lib/supabase/server";
+import { readDeal, writeDeal } from "./deal";
+import { MAX_BENEFIT, MAX_CODE, dealChange } from "./deal-form";
 import { MIN_LOGO, storeImageFile, storeImageFromUrl } from "./images";
 import { allowedPictures, ownFolder } from "./pictures";
 import { MAX_REVIEW, MIN_REVIEW } from "./limits";
@@ -152,8 +153,7 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   const id = text(form, "id", 40);
   const name = text(form, "name", 80);
   const brand = text(form, "brand", 60);
-  const code = text(form, "code", 40);
-  const benefit = text(form, "benefit", 40);
+  const typed = { code: text(form, "code", MAX_CODE), benefit: text(form, "benefit", MAX_BENEFIT), ends: text(form, "ends", 10) };
   const listChoice = text(form, "list", 40);
   const newListName = text(form, "new_list", 60);
   const sourceUrl = normaliseUrl(String(form.get("source_url") ?? ""));
@@ -163,6 +163,11 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   if (listChoice === "new" && !newListName) fields.new_list = "Give the new list a name.";
   if (listChoice !== "new" && !isId(listChoice)) fields.list = "Choose a list.";
   if (id && !isId(id)) return { error: "That product no longer exists." };
+  // The deal is judged before anything is saved, and only written when it was touched (deal-form.ts).
+  const dealBefore = id && isId(id) ? await readDeal(me.db, id) : null;
+  if (dealBefore === undefined) return { error: "We couldn't save the product. Try again." };
+  const deal = dealChange(dealBefore, typed, new Date());
+  if ("fields" in deal) Object.assign(fields, deal.fields);
   if (Object.keys(fields).length) return { fields };
 
   // The list: an existing one of theirs, or one made on the spot.
@@ -224,12 +229,7 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
     if (error) return { error: "We couldn't save the product. Try again." };
   }
 
-  if (code) {
-    const { error } = await me.db.from("referral_codes").upsert({ product_id: productId, code, benefit_text: benefit || null, status: "active", ...TYPED_IN });
-    if (error) return { error: "We couldn't save the referral code. Try again." };
-  } else if (id) {
-    await me.db.from("referral_codes").delete().eq("product_id", productId);
-  }
+  if (!(await writeDeal(me.db, productId, dealBefore, deal))) return { error: "We couldn't save the referral code. Try again." };
 
   if (moved) refreshEverything(); // the other list may be a draft, which hides the product
   else refreshCreators([me.profile.id]);

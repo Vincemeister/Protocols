@@ -5,7 +5,8 @@ import { FieldShell, type FieldProps } from "./Field";
 import { useSyncedState } from "./useSyncedState";
 
 export interface TextFieldProps extends FieldProps {
-  type?: "text" | "email" | "url" | "number";
+  /** "date" is beyond index.d.ts. */
+  type?: "text" | "email" | "url" | "number" | "date";
   value?: string;
   placeholder?: string;
   autocomplete?: string;

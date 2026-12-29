@@ -47,16 +47,20 @@ async function Notifications() {
         const list = n.listId ? listOf.get(n.listId) : undefined;
         const listSlug = product ? (Array.isArray(product.lists) ? product.lists[0]?.slug : product.lists?.slug) : undefined;
         // A request about a curated page (only whoever runs Favolist gets these): the page is the "actor".
-        const message = n.kind === "request" ? "has a request about their page."
+        // One about a deal comes from Favolist's weekly check, not from a person.
+        const deal = n.kind === "deal_hidden" || n.kind === "deal_changed";
+        const message = n.kind === "deal_hidden" ? `took your ${product?.name ?? ""} deal off your page: its link no longer opens.`.replace("  ", " ")
+          : n.kind === "deal_changed" ? `noticed you gave another offer for ${product?.name ?? "a product"}. Check your deal.`
+          : n.kind === "request" ? "has a request about their page."
           : n.kind === "follow" ? "started following you."
           : product ? `saved ${product.name}.`
           : list ? `saved your list ${list.name}.`
           : "saved something of yours.";
-        const href = n.kind === "request" ? "/admin/curation/requests"
+        const href = deal ? "/referrals" : n.kind === "request" ? "/admin/curation/requests"
           : n.kind === "follow" || (!product && !list) ? (actor ? `/${actor.username}` : "/follows")
           : product && listSlug ? `/${profile.username}/${listSlug}/${product.slug}`
           : list ? `/${profile.username}/${list.slug}` : "/";
-        return { id: n.id, actor: { name: actor?.name ?? "Someone", avatar: actor?.avatar }, message, time: ago(n.createdAt, now), read: n.read, href };
+        return { id: n.id, actor: deal ? { name: "Favolist" } : { name: actor?.name ?? "Someone", avatar: actor?.avatar }, message, time: ago(n.createdAt, now), read: n.read, href };
       })}
     />
   );

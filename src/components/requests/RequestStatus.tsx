@@ -111,7 +111,7 @@ function TakeOver({ token, request: r, viewer }: { token: string; request: PageR
   return (
     <form action={action}>
       <input type="hidden" name="token" value={token} />
-      <p className="body">Everything on it becomes yours: change it, add to it, or delete it. We stop adding to it.</p>
+      <p className="body">Everything on it becomes yours: change it, add to it, or delete it. We stop adding to it. Our weekly check that its deals still work goes on, and you decide what to do with what it finds.</p>
       {state.error ? <Alert tone="danger" message={state.error} /> : null}
       <Button type="submit" variant="primary" size="lg" block disabled={pending} label={pending ? "Handing it over…" : "Take over this page"} />
     </form>

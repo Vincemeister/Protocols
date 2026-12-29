@@ -130,7 +130,7 @@ test("without a pass there is nothing to see or save, and a pass works once", as
   assert.equal(await work(late), null);
 });
 
-test("what is due: shown deals of curated pages, once a week; typed-in codes and claimed pages are left alone", async () => {
+test("what is due: shown deals of curated pages, once a week; typed-in codes and pages we never curated are left alone", async () => {
   const shown = await add(10), over = await add(400), typed = await add(1);
   await db.query(`update referral_codes set last_seen_at = null where product_id = $1`, [typed]);
   await db.query(`insert into sources (profile_id, kind, title, external_id, published_at, raw_text) values ($1, 'newsletter', 'Issue', 'one', now() - interval '3 days', 'Hello')`, [page]);
@@ -214,4 +214,64 @@ test("a deal taken down stays down through the check, and can be put back", asyn
   assert.equal((await get(id)).status, "retired");
   await as(admin, () => db.query(`select seed_retire_deal($1, false)`, [id]));
   assert.equal((await get(id)).status, "active");
+});
+
+// --- After a claim (20261229120100_deal_checks_claimed.sql) ------------------
+/** The page's creator takes it over. `found`: products that came in through the pipeline. */
+async function claim(...found: string[]) {
+  const user = (await one<{ id: string }>(`insert into auth.users (email) values ('creator@example.com') returning id`))!.id;
+  const source = (await one<{ id: string }>(`insert into sources (profile_id, kind, title, external_id, published_at, raw_text) values ($1, 'podcast', 'Episode', gen_random_uuid()::text, now(), 'I love this thing') returning id`, [page]))!.id;
+  for (const id of found) {
+    await db.query(`insert into candidates (profile_id, source_id, product_name, category, quote, raw_excerpt, confidence, speaker, status, matched_product_id) values ($1, $2, 'Thing', 'Things', 'I love this thing', 'I love this thing', 0.9, 'creator', 'approved', $3)`, [page, source, id]);
+  }
+  await db.query(`update profiles set curation_status = 'claimed', curated_note = null, auth_user_id = $2 where id = $1`, [page, user]);
+  return user;
+}
+const told = async (user: string) => (await as(user, () => rows<{ kind: string }>(`select kind::text from notifications order by created_at, kind`))).map((n) => n.kind);
+
+test("a claimed page: found deals stay in the check, and its creator is told instead of an admin", async () => {
+  const id = await add(20), typed = await add(20), own = await add(20);
+  const user = await claim(id, typed);
+  await as(user, () => db.query(`update referral_codes set code = 'MINE', last_seen_at = null where product_id = $1`, [typed]));
+  const w = (await work(await pass()))!;
+  assert.deepEqual([w.links.map((l) => l.product), w.feeds[0].deals.length], [[id], 1], "not what a creator typed in, nor a product we did not find");
+  await save({ mentions: [mention(id, "same", 3), mention(typed, "same", 3), mention(own, "same", 3)] });
+  assert.equal(await age(id), 3);
+  assert.equal((await get(typed)).last, null);
+  assert.equal(await age(own), 20);
+
+  await save({ mentions: [mention(id, "changed", 2)] });
+  await save({ mentions: [mention(id, "changed", 1)] });
+  assert.deepEqual(await told(user), ["deal_changed"], "once, not every week");
+  assert.equal((await as(admin, () => rows(`select * from seed_deals()`))).length, 0);
+  await assert.rejects(as(admin, () => db.query(`select seed_set_deal_terms($1, '30% off')`, [id])), /not a deal the pipeline may change/);
+  await assert.rejects(as(admin, () => db.query(`select seed_retire_deal($1, true)`, [id])), /not a deal the pipeline may change/);
+});
+
+test("a claimed page: a dead link hides the deal and says so; its creator's word keeps it up", async () => {
+  const id = await add(20);
+  const user = await claim(id);
+  const gone = () => save({ links: [{ product: id, state: "gone", http: 404 }] });
+  await gone(); await aWeek(); await gone(); await aWeek(); await gone();
+  assert.ok((await get(id)).link_gone_at);
+  assert.deepEqual(await told(user), ["deal_hidden"]);
+  await as(user, () => db.query(`update referral_codes set last_seen_at = '2099-01-01', status = 'active' where product_id = $1`, [id]));
+  assert.equal(await age(id), 0, "from now, whatever date was sent");
+  assert.equal((await get(id)).link_gone_at, null);
+  await aWeek(); await gone();
+  assert.equal((await get(id)).link_gone_at, null);
+  assert.deepEqual(await told(user), ["deal_hidden"]);
+});
+
+test("a creator cannot write what the check found, so nobody's row can stop the run", async () => {
+  const id = await add(20), other = await add(20);
+  const user = await claim(id, other);
+  await as(user, () => db.query(`update referral_codes set check_result = '{"gone_since":"never"}', last_checked_at = now(), link_gone_at = now(), benefit_text = '5% off' where product_id = $1`, [id]));
+  const row = (await one<{ check_result: unknown; last_checked_at: unknown; link_gone_at: unknown; benefit_text: string }>(`select check_result, last_checked_at, link_gone_at, benefit_text from referral_codes where product_id = $1`, [id]))!;
+  assert.deepEqual(row, { check_result: null, last_checked_at: null, link_gone_at: null, benefit_text: "5% off" });
+  await as(user, () => db.query(`delete from referral_codes where product_id = $1`, [other]));
+  await as(user, () => db.query(`insert into referral_codes (product_id, code, last_seen_at, check_result, ends_on) values ($1, 'NEW', now(), '{"gone_since":"never"}', '2099-01-01')`, [other]));
+  const fresh = (await one<{ last_seen_at: unknown; check_result: unknown; ends: string }>(`select last_seen_at, check_result, ends_on::text as ends from referral_codes where product_id = $1`, [other]))!;
+  assert.deepEqual(fresh, { last_seen_at: null, check_result: null, ends: "2099-01-01" });
+  assert.deepEqual((await work(await pass()))!.links.map((l) => l.product), [id]);
 });

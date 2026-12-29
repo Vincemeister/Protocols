@@ -31,12 +31,12 @@ async function EditProduct({ params }: Props) {
     <CreatorScreen title="Check the details" step="2 of 3" backHref={back} close>
       <DetailsForm
         lists={lists}
-        values={{ id: product.id, name: product.name, brand: product.brand, listId: product.list.id, code: product.code, benefit: product.benefit, images: product.images, logo: product.logo, hideLogo: product.hideLogo, sourceUrl: product.sourceUrl }}
+        values={{ id: product.id, name: product.name, brand: product.brand, listId: product.list.id, deal: product.deal, images: product.images, logo: product.logo, hideLogo: product.hideLogo, sourceUrl: product.sourceUrl }}
       />
       <div style={{ display: "flex", justifyContent: "center" }}>
         <ConfirmDelete
           label="Delete product" title={`Delete ${product.name}?`}
-          message={`It comes off ${product.list.name}, with your review${product.code ? ", its code" : ""} and the recording. This cannot be undone.`}
+          message={`It comes off ${product.list.name}, with your review${product.deal.code ? ", its code" : ""} and the recording. This cannot be undone.`}
           // bind() fixes the first argument on the server side, so the browser cannot ask to delete something else.
           action={deleteProduct.bind(null, product.id)}
         />
