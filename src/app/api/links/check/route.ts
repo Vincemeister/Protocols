@@ -5,7 +5,7 @@ import { createPublicClient } from "@/lib/supabase/server";
 
 // One batch of the product-link check. The database calls this on Mondays
 // with a pass that works once and for ten minutes; without one there is
-// nothing to do and nothing to see (20261229120000_link_checks.sql).
+// nothing to do and nothing to see (20261229110000_link_checks.sql).
 export const maxDuration = 60;
 
 const NOT_FOUND = { error: "not_found" };

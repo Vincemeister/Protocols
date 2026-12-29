@@ -3,7 +3,7 @@ import { readDealPage } from "@/lib/deals/link";
 import { FetchError, safeFetch } from "@/lib/scrape/safe-fetch";
 import { sentHome, type LinkState } from "./attention";
 
-// One batch of the product-link check (supabase/migrations/20261229120000_link_checks.sql):
+// One batch of the product-link check (supabase/migrations/20261229110000_link_checks.sql):
 // opens what the database hands out and answers what was found.
 
 export interface LinkWork { product: string; link: string }

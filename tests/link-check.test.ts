@@ -1,5 +1,5 @@
 // The product-link check: what counts as gone, and what the database makes of
-// it (supabase/migrations/20261229120000_link_checks.sql).
+// it (supabase/migrations/20261229110000_link_checks.sql).
 import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
 import type { PGlite } from "@electric-sql/pglite";
