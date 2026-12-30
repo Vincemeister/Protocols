@@ -4,7 +4,8 @@
 .wall-row { overflow: hidden; min-height: 0; }
 .wall-track { display: flex; gap: var(--space-1); height: 100%; width: max-content; animation: fv-drift 120s linear infinite; }
 .wall-row:nth-child(even) .wall-track { animation-direction: reverse; }
-.wall-tile { height: 100%; aspect-ratio: 1 / 1; flex: none; }
+.wall-tile { height: 100%; aspect-ratio: 1 / 1; flex: none; background: var(--surface-sunken); }
+.wall-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .wall-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: var(--opacity-scrim); }
 /* One set of tiles is a third of the track (plus its share of the gaps). */
 @keyframes fv-drift { to { transform: translateX(calc(-100% / 3 - var(--space-1) / 3)); } }
