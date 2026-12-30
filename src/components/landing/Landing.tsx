@@ -3,9 +3,9 @@ import { CreatorTile } from "@/components/discover/CreatorFaces";
 import { MostRecommendedStrip, SectionHead } from "@/components/discover/MostRecommended";
 import { VisitorBar } from "@/components/frame/AppFrame";
 import { ProductFeed } from "@/components/public/ProductFeed";
-import { Button, ListCard, Mark } from "@/components/ui";
+import { Button, ListCard, Mark, Photo } from "@/components/ui";
 import { APP_NAME, SITE_HOST } from "@/lib/config";
-import type { getFrontPage } from "@/lib/data/front";
+import type { HeroPicture, getFrontPage } from "@/lib/data/front";
 import { plural } from "@/lib/format";
 import { legalReady } from "@/lib/legal";
 import "./landing.css";
@@ -23,7 +23,7 @@ type Props = Awaited<ReturnType<typeof getFrontPage>>;
  * people want to look around before they sign up). A part without data, on a
  * fresh checkout, is left out.
  */
-export function Landing({ creators, most, lists, example }: Props) {
+export function Landing({ hero, creators, most, lists, example }: Props) {
   return (
     <div className="landing">
       <div className="landing-inner">
@@ -52,23 +52,21 @@ export function Landing({ creators, most, lists, example }: Props) {
             </div>
             <p className="caption landing-muted">Look around without an account. Free for creators, no ads, no marketplace.</p>
           </div>
-          {/* The mark's geometry as a mosaic: squares, one of them subdivided. The two muted tones stand in for product photos.
-              It assembles once on arrival the way the mark does (design system, Motion: "The mark assembles"). */}
-          <div className="landing-mosaic-wrap" aria-hidden="true">
-            <div className="landing-mosaic">
-              <div style={{ background: "var(--ink)" }} />
-              <div style={{ background: "#c9bfb6" }} />
-              <div style={{ background: "var(--accent-soft)" }} />
-              <div style={{ background: "var(--accent-vivid)" }} />
-              <div className="landing-mosaic-mark">
-                <span style={{ background: "var(--ink)" }} />
-                <span style={{ background: "var(--ink)" }} />
-                <span style={{ background: "var(--accent-vivid)" }} />
-                <span style={{ background: "var(--accent-vivid)" }} />
+          {/* The mark's geometry as a mosaic of real products: squares, one of them subdivided, with the mark's pink in it.
+              Each leads to its product. It assembles once on arrival the way the mark does (design system, Motion: "The mark assembles"). */}
+          {hero.length ? (
+            <div className="landing-mosaic-wrap">
+              <div className="landing-mosaic">
+                {hero.slice(0, 4).map((p) => <HeroTile key={p.href} picture={p} />)}
+                <div className="landing-mosaic-mark">
+                  {hero.slice(8).map((p) => <HeroTile key={p.href} picture={p} />)}
+                  <span style={{ background: "var(--accent-vivid)" }} />
+                  <span style={{ background: "var(--accent-vivid)" }} />
+                </div>
+                {hero.slice(4, 8).map((p) => <HeroTile key={p.href} picture={p} />)}
               </div>
-              <div style={{ background: "#5a6b5e" }} />
             </div>
-          </div>
+          ) : null}
         </section>
 
         {creators.length ? (
@@ -147,4 +145,10 @@ export function Landing({ creators, most, lists, example }: Props) {
       <div className="app-bottom"><VisitorBar current="Home" /></div>
     </div>
   );
+}
+
+/** Not `eager`: on a phone the mosaic is not shown, and a picture that waits is then never fetched. */
+function HeroTile({ picture: { name, by, href, image } }: { picture: HeroPicture }) {
+  const label = `${name}, recommended by ${by}`;
+  return <Link className="landing-tile" href={href} aria-label={label} title={label}><Photo src={image} widths={[480]} /></Link>;
 }
