@@ -7,6 +7,7 @@ import { People } from "@/components/me/People";
 import { ProductFeed } from "@/components/public/ProductFeed";
 import { Landing } from "@/components/landing/Landing";
 import { Button, EmptyState, Icon, MarkLoader, TopBar } from "@/components/ui";
+import { getFrontPage } from "@/lib/data/front";
 import { getFullCreators, getFeed } from "@/lib/data/public";
 import { plural } from "@/lib/format";
 import { getViewer } from "@/lib/viewer";
@@ -20,7 +21,7 @@ const PAGE = 12;
 // and A8, the landing page, for a visitor.
 export default async function Home(props: Props) {
   // Asked for here, in the part of the page that is finished ahead, so that the part below has the answer with it.
-  await getFullCreators();
+  await Promise.all([getFullCreators(), getFrontPage()]);
   return (
     // Who is looking is request data: the choice streams in. The mark assembles meanwhile.
     <Suspense fallback={<div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><MarkLoader /></div>}>
@@ -82,7 +83,5 @@ async function HomeFor({ searchParams }: Props) {
 }
 
 async function Visitor() {
-  // "See a creator's page" leads to a real one: the fullest there is, or search when there is none yet.
-  const creators = await getFullCreators();
-  return <Landing creatorHref={creators[0] ? `/${creators[0].username}` : "/search"} />;
+  return <Landing {...await getFrontPage()} />;
 }

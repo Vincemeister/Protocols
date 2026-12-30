@@ -2,6 +2,8 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { carryOut } from "@/lib/auth/carry-out";
+import { INTENT_COOKIE, readIntent } from "@/lib/auth/intent";
 import { NEXT_COOKIE, nextForNewcomer } from "@/lib/auth/next";
 import type { BrandBadge } from "@/components/ui/BrandChip";
 import { sameBrand } from "@/lib/brands/name";
@@ -62,16 +64,20 @@ export async function createProfile(_prev: FormState, form: FormData): Promise<F
   if (Object.keys(fields).length) return { fields };
 
   const avatar = await storeImageFile(db, user.id, form.get("avatar_file"));
-  const { error } = await db.from("profiles").insert({ auth_user_id: user.id, username, display_name: name, bio: bio || null, avatar_url: avatar });
+  const { data: made, error } = await db.from("profiles").insert({ auth_user_id: user.id, username, display_name: name, bio: bio || null, avatar_url: avatar }).select("id").single<{ id: string }>();
   if (error) {
     // 23505 unique (the username, or this person already has a profile), 23514 a reserved word.
     if (error.code === "23505" && /auth_user_id/.test(error.message)) redirect("/lists/new");
     if (error.code === "23505" || error.code === "23514") return { fields: { username: "That username is taken. Try another." } };
     return { error: "We couldn't save that. Try again." };
   }
+  // The follow or save they pressed before they had an account is done now.
+  const jar = await cookies();
+  const intent = readIntent(jar.get(INTENT_COOKIE)?.value);
+  if (intent) await carryOut(db, made.id, intent);
+  jar.delete(INTENT_COOKIE);
   refreshEverything(); // the address may have been visited, and kept as "not found"
   // Someone who signed in to follow a creator or save something goes back there; anyone else starts their first list.
-  const jar = await cookies();
   const next = nextForNewcomer(jar.get(NEXT_COOKIE)?.value);
   jar.delete(NEXT_COOKIE);
   redirect(next ?? "/lists/new");

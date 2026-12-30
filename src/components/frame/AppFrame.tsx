@@ -1,7 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { LiveUserCard } from "@/components/social/controls";
-import { BottomBar, Button, Icon, ListCard, SideNav, UserCard, type SideNavItem } from "@/components/ui";
+import { BottomBar, Button, ListCard, SideNav, UserCard, type SideNavItem } from "@/components/ui";
 import { getSuggestions } from "@/lib/data/public";
 import { signInHref } from "@/lib/auth/next";
 import { plural } from "@/lib/format";
@@ -9,20 +8,51 @@ import type { Viewer } from "@/lib/viewer";
 import { ForViewer } from "./ForViewer";
 import "./frame.css";
 
-export type NavLabel = "Home" | "Search" | "Create" | "Saved" | "Notifications" | "Profile";
+export type NavLabel = "Home" | "Search" | "Creators" | "Most recommended" | "Create" | "Saved" | "Notifications" | "Profile";
 
-/** A visitor is sent to sign-in by everything except Home and Search, and from there on to what they asked for. */
-function nav(viewer: Viewer | null, current?: NavLabel): SideNavItem[] {
-  const to = (href: string) => (viewer ? href : signInHref(href));
+/** Signed in there is no item for the directory and the ranking: they are part of Search. */
+const PART_OF_SEARCH: NavLabel[] = ["Creators", "Most recommended"];
+
+function nav(viewer: Viewer, current?: NavLabel): SideNavItem[] {
+  const at = current && PART_OF_SEARCH.includes(current) ? "Search" : current;
   const items: SideNavItem[] = [
     { label: "Home", icon: "home", href: "/" },
     { label: "Search", icon: "search", href: "/search" },
-    { label: "Create", icon: "plus-square", href: to("/create") },
-    { label: "Saved", icon: "bookmark", href: to("/saved") },
-    { label: "Notifications", icon: "bell", href: to("/notifications"), unread: !!viewer?.unread },
-    { label: "Profile", icon: "user", href: viewer?.profile ? `/${viewer.profile.username}` : to("/welcome") },
+    { label: "Create", icon: "plus-square", href: "/create" },
+    { label: "Saved", icon: "bookmark", href: "/saved" },
+    { label: "Notifications", icon: "bell", href: "/notifications", unread: !!viewer.unread },
+    { label: "Profile", icon: "user", href: viewer.profile ? `/${viewer.profile.username}` : "/welcome" },
+  ];
+  return items.map((it) => ({ ...it, current: it.label === at }));
+}
+
+/**
+ * A visitor's menu holds what a visitor can open. Saved, Notifications and
+ * Profile would each only have been a way to the sign-in page. The first three
+ * places are the same as signed in, because this version is sent first and
+ * swapped once the session is read: nothing in them moves then.
+ */
+function visitorNav(current?: NavLabel): SideNavItem[] {
+  const items: SideNavItem[] = [
+    { label: "Home", icon: "home", href: "/" },
+    { label: "Search", icon: "search", href: "/search" },
+    { label: "Create", icon: "plus-square", href: signInHref("/create") },
+    { label: "Creators", icon: "users", href: "/creators" },
+    { label: "Most recommended", icon: "star", href: "/most-recommended" },
   ];
   return items.map((it) => ({ ...it, current: it.label === current }));
+}
+
+/** A visitor's bar at the bottom of a phone. `from`: the page to come back to after signing in. */
+export function VisitorBar({ current, from }: { current?: NavLabel; from?: string }) {
+  return (
+    <BottomBar
+      items={[
+        ...visitorNav(current).filter((i) => i.label !== "Most recommended").map(({ icon, label, href, current }) => ({ icon, label, href, current })),
+        { icon: "user", label: "Sign in", href: signInHref(from) },
+      ]}
+    />
+  );
 }
 
 /** The navigation item to mark: the page's own, or Profile on one's own public pages (`except` names whose page it is). */
@@ -38,7 +68,13 @@ export function AppFrame({ children, except, current, wide }: { children: ReactN
           <ForViewer>
             {(viewer) => (
               <SideNav
-                items={nav(viewer, marked(viewer, current, except))}
+                items={viewer ? nav(viewer, marked(viewer, current, except)) : visitorNav(current)}
+                foot={viewer ? undefined : (
+                  <div className="rail-visitor">
+                    <p className="body-sm app-muted">Follow creators, save products, or keep a list of your own. It&apos;s free.</p>
+                    <Button variant="secondary" block href={signInHref(except ? `/${except}` : undefined)} label="Sign in or join" />
+                  </div>
+                )}
                 user={viewer?.profile ? { name: viewer.profile.name, handle: `@${viewer.profile.username}`, avatar: viewer.profile.avatar, href: `/${viewer.profile.username}` } : undefined}
               />
             )}
@@ -57,12 +93,7 @@ export function AppFrame({ children, except, current, wide }: { children: ReactN
             viewer ? (
               <BottomBar items={nav(viewer, marked(viewer, current, except)).filter((i) => i.label !== "Notifications").map((i) => ({ icon: i.icon, label: i.label, href: i.href, current: i.current }))} />
             ) : (
-              <div className="visitor-bar">
-                {/* Without it a visitor on a phone, who has no navigation bar, could go nowhere but this creator's page. */}
-                {current === "Search" ? null : <Link className="fv-icon-btn" href="/search" aria-label="Search"><Icon name="search" /></Link>}
-                <p className="body-sm">Keep your own list of what you actually use.</p>
-                <Button variant="secondary" size="sm" href="/sign-in" label="Create yours" />
-              </div>
+              <VisitorBar current={current} from={except ? `/${except}` : undefined} />
             )
           }
         </ForViewer>

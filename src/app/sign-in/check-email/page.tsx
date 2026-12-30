@@ -3,13 +3,14 @@ import { Suspense } from "react";
 import { ProductWall } from "@/components/auth/ProductWall";
 import { ResendLink } from "@/components/auth/ResendLink";
 import { Button, Icon, Mark } from "@/components/ui";
+import { readWhy, type Why } from "@/lib/auth/intent";
 import { signInHref } from "@/lib/auth/next";
 import { APP_NAME } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Check your email" };
 
 // B2 Check your email: the confirmation state of sign-in.
-export default function CheckEmailPage({ searchParams }: { searchParams: Promise<{ email?: string; next?: string }> }) {
+export default function CheckEmailPage({ searchParams }: { searchParams: Promise<{ email?: string; next?: string; why?: string }> }) {
   return (
     <div className="wall-screen">
       <ProductWall />
@@ -26,12 +27,12 @@ export default function CheckEmailPage({ searchParams }: { searchParams: Promise
   );
 }
 
-async function MessageFor({ searchParams }: { searchParams: Promise<{ email?: string; next?: string }> }) {
-  const { email = "", next } = await searchParams;
-  return <Message email={email} next={next} />;
+async function MessageFor({ searchParams }: { searchParams: Promise<{ email?: string; next?: string; why?: string }> }) {
+  const { email = "", next, why } = await searchParams;
+  return <Message email={email} next={next} why={readWhy(why)} />;
 }
 
-function Message({ email, next }: { email: string; next?: string }) {
+function Message({ email, next, why }: { email: string; next?: string; why?: Why }) {
   return (
     <>
       <div className="wall-stack">
@@ -43,7 +44,7 @@ function Message({ email, next }: { email: string; next?: string }) {
         <p className="caption wall-muted">The link works for 15 minutes. Not there? Check spam, or try again below.</p>
       </div>
       <div className="wall-actions">
-        <Button variant="tertiary" size="lg" href={signInHref(next)} label="Use another email" />
+        <Button variant="tertiary" size="lg" href={signInHref(next, why)} label="Use another email" />
         {email ? <ResendLink email={email} /> : null}
       </div>
     </>

@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { APP_NAME } from "@/lib/config";
 import { Avatar } from "./Avatar";
@@ -17,9 +18,11 @@ export interface SideNavProps {
   mark?: string;
   homeHref?: string;
   user?: { name: string; handle?: string; avatar?: string; /** Beyond index.d.ts: their own profile. */ href?: string };
+  /** Beyond index.d.ts: what stands at the foot when nobody is signed in. */
+  foot?: ReactNode;
 }
 
-export function SideNav({ items, mark, homeHref = "/", user }: SideNavProps) {
+export function SideNav({ items, mark, homeHref = "/", user, foot }: SideNavProps) {
   const who = user?.name ? (
     <>
       <Avatar name={user.name} src={user.avatar} size={40} />
@@ -54,7 +57,7 @@ export function SideNav({ items, mark, homeHref = "/", user }: SideNavProps) {
       </div>
       {user?.name ? (
         <div className="fv-rail-foot">{user.href ? <Link className="rail-user" href={user.href}>{who}</Link> : who}</div>
-      ) : null}
+      ) : foot ? <div className="fv-rail-foot">{foot}</div> : null}
     </nav>
   );
 }

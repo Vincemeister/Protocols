@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { askGoogleEnabled } from "@/lib/auth/google";
+import { INTENT_COOKIE, readWhy, type Why } from "@/lib/auth/intent";
 import { NEXT_COOKIE, safeNext } from "@/lib/auth/next";
 import { hasSupabase } from "@/lib/supabase/env";
 import { createUserClient } from "@/lib/supabase/server";
@@ -18,6 +19,18 @@ async function callbackUrl() {
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
   return `${proto}://${host}/auth/callback`;
+}
+
+/**
+ * A follow or save that waits is only carried out when this is the sign-in it
+ * led to. Someone who gave up then and comes back by the Sign in button, or
+ * another person on the same device, does not find it done.
+ */
+async function rememberWhy(form: FormData): Promise<Why | undefined> {
+  const field = form.get("why");
+  const why = readWhy(field);
+  if (field !== null && !why) (await cookies()).delete(INTENT_COOKIE);
+  return why;
 }
 
 /** Keeps the page to return to while the person is in their mailbox or at Google. A form without the field ("Resend link") leaves what is kept. */
@@ -52,12 +65,14 @@ export async function sendLink(_prev: SignInState, form: FormData): Promise<Sign
     };
   }
   const next = await rememberNext(form);
-  redirect(`/sign-in/check-email?email=${encodeURIComponent(email)}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+  const why = await rememberWhy(form);
+  redirect(`/sign-in/check-email?email=${encodeURIComponent(email)}${next ? `&next=${encodeURIComponent(next)}` : ""}${why ? `&why=${why}` : ""}`);
 }
 
 /** B1 "Continue with Google": hands over to Google, which returns to /auth/callback. */
 export async function continueWithGoogle(form: FormData): Promise<void> {
   await rememberNext(form);
+  await rememberWhy(form);
   if (!hasSupabase()) redirect("/sign-in?error=not-connected");
   // Asked afresh, not from the page's few-minute memory: the button may have been drawn before Google was switched off.
   if (!(await askGoogleEnabled())) redirect("/sign-in?error=google-off");
