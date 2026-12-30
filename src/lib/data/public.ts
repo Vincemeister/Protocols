@@ -363,6 +363,41 @@ async function suggestionPool() {
   };
 }
 
+/**
+ * Lists to start with, for someone who knows nobody here: of each full
+ * creator the fullest list whose name has not been taken yet, because the
+ * fullest one is nearly always called "Books".
+ */
+export async function getStartingLists(count: number) {
+  "use cache";
+  publicData();
+  const all = await catalogue();
+  const inList = Map.groupBy(all.entries, (e) => e.list.id);
+  const size = (l: ListRow) => inList.get(l.id)?.length ?? 0;
+  const names = new Set<string>();
+  const picked = fullestCreators(all).flatMap(({ owner }) => {
+    const list = publicLists(all.lists, owner.id).sort((a, b) => size(b) - size(a)).find((l) => size(l) >= 4 && !names.has(l.name.toLowerCase()));
+    if (!list) return [];
+    names.add(list.name.toLowerCase());
+    return [list];
+  }).slice(0, count);
+  return listCards(all, all.entries, picked, []);
+}
+
+/** The full creators as they stand in a row of faces, the fullest first. Without follower counts, so a follow leaves the pages that show it alone. */
+export async function getFaces() {
+  "use cache";
+  publicData();
+  return fullestCreators(await catalogue()).map(({ owner, products }) => ({ username: owner.username, name: owner.display_name, avatar: owner.avatar_url ?? undefined, products }));
+}
+
+/** Everyone else, starting with whoever comes after this creator: each page leads on to another one, and nobody is only ever last. */
+export async function getNextFaces(username: string, count: number) {
+  const all = await getFaces();
+  const at = all.findIndex((c) => c.username === username);
+  return [...all.slice(at + 1), ...all.slice(0, Math.max(0, at))].slice(0, count);
+}
+
 /** The suggestions rail: full creators other than the one being viewed, and the fullest list of each. */
 export async function getSuggestions(exceptUsername?: string) {
   const { lists, people } = await suggestionPool();

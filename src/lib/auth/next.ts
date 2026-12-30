@@ -2,6 +2,8 @@
 // /sign-in?next=…, and in a cookie while the person is away in their mailbox
 // or at Google. Pure.
 
+import type { Why } from "./intent";
+
 export const NEXT_COOKIE = "fv-next";
 
 /** An address on this site, or null: never another site's, whatever a crafted link says. */
@@ -17,9 +19,11 @@ export function safeNext(value: unknown): string | null {
   }
 }
 
-export function signInHref(next?: string | null): string {
+/** `why`: what they were about to do, which the sign-in page then names (intent.ts). */
+export function signInHref(next?: string | null, why?: Why): string {
   const to = safeNext(next);
-  return to && to !== "/" ? `/sign-in?next=${encodeURIComponent(to)}` : "/sign-in";
+  const query = [to && to !== "/" ? `next=${encodeURIComponent(to)}` : "", why ? `why=${why}` : ""].filter(Boolean).join("&");
+  return query ? `/sign-in?${query}` : "/sign-in";
 }
 
 /** For someone who has just made their profile: back to the creator's page they came from, but not to screens that are still empty for them. */

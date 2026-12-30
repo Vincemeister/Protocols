@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { AppFrame } from "@/components/frame/AppFrame";
+import { MoreCreators } from "@/components/discover/CreatorFaces";
 import { ForViewer } from "@/components/frame/ForViewer";
 import { HiddenPage } from "@/components/me/HiddenPage";
 import { ProfileTabs } from "@/components/public/ProfileTabs";
 import { profileLinks } from "@/components/public/links";
 import { LiveProfileHeader, ShareIcon } from "@/components/social/controls";
 import { Button, Icon, TopBar } from "@/components/ui";
-import { SAMPLE, getCreators, getProfilePage } from "@/lib/data/public";
+import { SAMPLE, getCreators, getNextFaces, getProfilePage } from "@/lib/data/public";
 import { signInHref } from "@/lib/auth/next";
 import { compact } from "@/lib/format";
 import { creditOf } from "@/lib/people-photos";
@@ -123,6 +124,7 @@ export default async function ProfileLayout({ children, params }: { children: Re
         // A curated page has no introduction by its creator: the tab would only repeat the line under the name.
         about={!profile.curated || Boolean(profile.about || profile.bio || profile.links.length)} />
       {children}
+      <MoreCreators creators={await getNextFaces(profile.username, 8)} />
     </AppFrame>
   );
 }

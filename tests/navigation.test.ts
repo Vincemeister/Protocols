@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readIntent, readWhy, writeIntent } from "@/lib/auth/intent";
 import { nextForNewcomer, safeNext, signInHref } from "@/lib/auth/next";
 import { stepsBack } from "@/lib/nav/back";
 
@@ -44,4 +45,13 @@ test("sign-in only ever returns to this site", () => {
 test("a newcomer goes back to a creator's page, not to their own empty screens", () => {
   assert.equal(nextForNewcomer("/tim.ferriss"), "/tim.ferriss");
   for (const own of ["/saved", "/create?list=1", "/welcome", "/"]) assert.equal(nextForNewcomer(own), null, own);
+});
+
+test("a follow or save that waits for sign-in is read back whole, and nothing else is", () => {
+  const id = "3f0c1d2e-1111-4222-8333-444455556666";
+  assert.deepEqual(readIntent(writeIntent({ kind: "follow", id })), { kind: "follow", id });
+  for (const bad of ["", null, "follow:", `delete:${id}`, `follow:${id};x`, "follow:../../etc"]) assert.equal(readIntent(bad), null, String(bad));
+  assert.equal(signInHref("/tim.ferriss", "follow"), "/sign-in?next=%2Ftim.ferriss&why=follow");
+  assert.equal(signInHref("/", "save"), "/sign-in?why=save");
+  assert.equal(readWhy("anything"), undefined);
 });

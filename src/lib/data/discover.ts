@@ -72,6 +72,29 @@ export async function getMostRecommended(): Promise<MostRecommended[]> {
   return rankShared(entries, shared);
 }
 
+/** A row of the most recommended for the front page: half books, half everything else, still in their order. Otherwise it is all books. */
+export async function getMostMixed(count: number): Promise<MostRecommended[]> {
+  "use cache";
+  publicData();
+  const all = await getMostRecommended();
+  const other = all.filter((i) => !i.book).slice(0, count / 2);
+  const chosen = new Set([...other, ...all.filter((i) => i.book).slice(0, count - other.length)]);
+  return all.filter((i) => chosen.has(i));
+}
+
+/**
+ * The front page's one real review, from what several creators recommend
+ * unpaid: something other than a book first, and one that was written, because
+ * a spoken one starts in the middle of a conversation (its source has a time).
+ */
+export async function getExample(): Promise<PublicProduct | null> {
+  "use cache";
+  publicData();
+  const items = (await getMostMixed(16)).sort((a, b) => Number(a.book) - Number(b.book));
+  const whole = (await wholeProducts(items.flatMap((i) => i.by).filter((p) => p.image))).filter((p) => !p.sponsored && p.review.length > 160);
+  return whole.find((p) => !/\d:\d\d/.test(p.source?.hint ?? "")) ?? whole[0] ?? null;
+}
+
 export interface DirectoryEntry { profile: PublicProfile; products: number; lists: number; /** Their newest products that have a picture. */ latest: Entry[] }
 
 /** The creators directory: every public creator with something on their page. Full pages come before small ones (full.ts), then the most followed, then the fullest. */

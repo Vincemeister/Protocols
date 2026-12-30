@@ -4,7 +4,8 @@
    56/60 headline (the type scale stops at display, 40/44) and the two photo
    stand-in tones in the mosaic. Fold both into the design system at its next
    re-export. */
-.landing { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; background: var(--surface); color: var(--ink); }
+/* The space at the end is for the bar at the bottom of a phone. */
+.landing { padding-bottom: var(--bar-mobile); min-height: 100vh; min-height: 100dvh; box-sizing: border-box; background: var(--surface); color: var(--ink); }
 .landing-inner { max-width: var(--page-max); margin: 0 auto; padding: 0 var(--space-4); box-sizing: border-box; }
 .landing h1, .landing h2, .landing h3, .landing p { margin: 0; }
 .landing-muted { color: var(--ink-muted); }
@@ -21,12 +22,11 @@
 .landing-hero-text { flex: 1 1 480px; min-width: 0; max-width: 560px; display: flex; flex-direction: column; gap: var(--space-6); }
 .landing-hero-text > p:first-of-type { max-width: 48ch; }
 .landing-cta { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
-.landing-mosaic-wrap { flex: 1 1 420px; min-width: 0; display: flex; justify-content: flex-start; }
+/* From 992px only: on a phone it would stand between the pitch and the creators. */
+.landing-mosaic-wrap { flex: 1 1 420px; min-width: 0; display: none; }
 .landing-mosaic { width: 100%; max-width: 424px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .landing-mosaic > * { aspect-ratio: 1 / 1; }
 .landing-pink { color: var(--accent-vivid); }
-.landing .landing-desktop { display: none; }
-.landing-hero .landing-why-card { flex-basis: 100%; }
 
 /* The mark assembles (design system, Motion), played once on the mosaic: the
    squares slide in from the edges over 320ms, then the subdivided square
@@ -45,6 +45,14 @@
 @keyframes landing-split { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .landing-mosaic > *, .landing-mosaic-mark > * { animation: none; } }
 .landing-mosaic-mark { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: var(--space-2); }
+
+/* The thing itself. Its parts come from the app, whose columns bring their own gutters: here the page has them already. */
+.landing-browse { padding: var(--space-6) 0; border-top: 1px solid var(--line); }
+.landing-browse .me-section { padding: 0; margin-bottom: var(--space-4); }
+.landing-browse .strip { margin: 0 calc(var(--space-4) * -1); padding-top: 0; padding-bottom: 0; border-bottom: 0; }
+.landing-browse .app-grid { padding: 0; }
+.landing-browse > p { margin-top: var(--space-5); max-width: 72ch; }
+.landing-faces { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5) var(--space-2); }
 
 .landing-features { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding: var(--space-10) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .landing-features > div { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -69,15 +77,19 @@
 @media (min-width: 600px) {
   .landing-features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
   .landing-wide { display: inline-flex; }
+  .landing-faces { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 @media (min-width: 992px) {
   .landing-inner { padding: 0 var(--space-12); }
   .landing-head { height: 72px; gap: var(--space-6); }
   .landing-hero { gap: var(--space-12); padding: 72px 0 var(--space-20); }
   .landing-headline { font-size: 56px; line-height: 60px; }
+  .landing-mosaic-wrap { display: flex; }
   .landing-mosaic-wrap, .landing-why-card { justify-content: flex-end; }
-  .landing .landing-phone { display: none; }
-  .landing .landing-desktop { display: flex; }
+  .landing { padding-bottom: 0; }
+  .landing-browse { padding: var(--space-10) 0; }
+  .landing-browse .strip { margin: 0; }
+  .landing-browse .app-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .landing-features { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: var(--space-12) 0; }
   .landing-why { gap: var(--space-12); padding: var(--space-20) 0; }
   .landing-band { gap: var(--space-8); padding: var(--space-12); }

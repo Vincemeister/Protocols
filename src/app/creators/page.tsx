@@ -15,7 +15,7 @@ export const metadata: Metadata = pageMeta({
 export default async function CreatorsPage() {
   const entries = await getDirectory();
   return (
-    <AppFrame current="Search">
+    <AppFrame current="Creators">
       <TopBar title="Creators" backHref="/search" backLabel="Back to search" />
       {entries.length ? <Directory entries={entries} /> : <EmptyState icon="user" title="No creators yet" message="Creators show up here once their first product is published." />}
     </AppFrame>

@@ -21,7 +21,7 @@ export async function MostRecommendedScreen({ kind }: { kind: Kind }) {
   const books = all.filter((i) => i.book), other = all.filter((i) => !i.book);
   const shown = kind === "books" ? books : kind === "other" ? other : all;
   return (
-    <AppFrame current="Search">
+    <AppFrame current="Most recommended">
       <TopBar title="Most recommended" backHref="/search" backLabel="Back to search" />
       {all.length ? (
         <>

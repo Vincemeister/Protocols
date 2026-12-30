@@ -15,6 +15,7 @@ import { SettingsMenu } from "@/components/me/SettingsMenu";
 import { Gallery } from "@/components/public/Gallery";
 import { ProductFeed } from "@/components/public/ProductFeed";
 import { CoverMosaic, EmptyState, ListCard, ProductCard, ProfileHeader, Tabs, TopBar } from "@/components/ui";
+import { getFrontPage } from "@/lib/data/front";
 import { Landing } from "@/components/landing/Landing";
 import { SeenCode } from "@/components/public/SeenCode";
 import { CurationQueue } from "@/components/seed/CurationQueue";
@@ -89,8 +90,12 @@ async function FeedDemo() {
   );
 }
 
+async function LandingDemo() {
+  return <Landing {...await getFrontPage()} />;
+}
+
 export const SCREENS: { name: string; title: string; render: () => ReactNode }[] = [
-  { name: "landing", title: "A8 Landing", render: () => <Landing creatorHref="/vince.rehms" /> },
+  { name: "landing", title: "A8 Landing", render: () => <LandingDemo /> },
   { name: "terms", title: "A9 Terms (draft)", render: () => <TextPage doc={TERMS} draft /> },
   { name: "privacy", title: "A9 Privacy (draft)", render: () => <TextPage doc={PRIVACY} draft /> },
   {
