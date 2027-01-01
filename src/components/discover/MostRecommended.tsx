@@ -2,8 +2,9 @@ import Link from "next/link";
 import { AppFrame } from "@/components/frame/AppFrame";
 import { EmptyState, Icon, Photo, Tabs, TopBar } from "@/components/ui";
 import { getMostRecommended, type MostRecommended } from "@/lib/data/discover";
-import { namesOf } from "@/lib/data/shared";
+import { countText } from "@/lib/data/shared";
 import { ordinal } from "@/lib/format";
+import { Names } from "./AlsoLine";
 import { Faces } from "./Faces";
 import "@/components/me/me.css";
 import "./discover.css";
@@ -13,8 +14,9 @@ const BASE = "/most-recommended";
 
 /**
  * The products that two or more creators recommend, the most recommended
- * first. Sponsor reads do not count (src/lib/data/shared.ts), and the page
- * says so. A row leads to the newest review, which has the others below it.
+ * first. Sponsored recommendations count and are marked, in the number and
+ * beside the name (src/lib/data/shared.ts). A row leads to one review, which
+ * has the others below it.
  */
 export async function MostRecommendedScreen({ kind }: { kind: Kind }) {
   const all = await getMostRecommended();
@@ -25,7 +27,7 @@ export async function MostRecommendedScreen({ kind }: { kind: Kind }) {
       <TopBar title="Most recommended" backHref="/search" backLabel="Back to search" />
       {all.length ? (
         <>
-          <p className="discover-intro body-sm app-muted">What more than one creator recommends, in their own words. Paid mentions don&apos;t count.</p>
+          <p className="discover-intro body-sm app-muted">What more than one creator recommends, in their own words. Sponsored ones count too, and say so.</p>
           {/* Books outnumber everything else, so each has a page of its own once there are both. */}
           {(books.length && other.length) || kind !== "all" ? (
             <Tabs
@@ -55,19 +57,21 @@ const Picture = ({ item }: { item: MostRecommended }) => (
 );
 
 function Row({ item, place }: { item: MostRecommended; place: number }) {
-  const creators = item.by.map((p) => p.creator);
+  // "All sponsored" above the name has said it for everyone.
+  const some = item.paid < item.by.length;
+  const creators = item.by.map((p) => ({ username: p.creator.username, name: p.creator.name, avatar: p.creator.avatar, sponsored: some && p.sponsored }));
   return (
     <li>
       <Link className="ranking-row" href={item.product.href}>
         <Picture item={item} />
         <span className="ranking-text">
-          <span className="fv-overline">{ordinal(place)}</span>
+          <span className="fv-overline">{ordinal(place)} · {countText(item.by.length, item.paid)}</span>
           <span className="ranking-name heading-5">{item.name}</span>
           {/* A book's brand is its author, who belongs beside the title here (only the brand chip never shows them). */}
           {item.product.brand && (item.book || !item.name.toLowerCase().includes(item.product.brand.toLowerCase())) ? <span className="body-sm app-muted">{item.product.brand}</span> : null}
           <span className="ranking-by caption app-muted">
             <Faces people={creators} />
-            <span>{namesOf(creators.map((c) => c.name))}</span>
+            <span><Names people={creators} counted /></span>
           </span>
         </span>
       </Link>
@@ -98,7 +102,7 @@ export function MostRecommendedStrip({ items }: { items: MostRecommended[] }) {
               <Picture item={item} />
               <span className="strip-text">
                 <span className="strip-name body-sm app-strong">{item.name}</span>
-                <span className="caption app-muted">{item.by.length} creators</span>
+                <span className="caption app-muted">{countText(item.by.length, item.paid)}</span>
               </span>
             </Link>
           </li>

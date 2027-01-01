@@ -64,7 +64,7 @@ export const getAlso = cache(alsoByProduct);
 
 export type MostRecommended = RankedItem<Entry>;
 
-/** Everything two or more creators recommend of their own accord. */
+/** Everything two or more creators recommend, sponsored or not. */
 export async function getMostRecommended(): Promise<MostRecommended[]> {
   "use cache";
   publicData();
@@ -83,8 +83,8 @@ export async function getMostMixed(count: number): Promise<MostRecommended[]> {
 }
 
 /**
- * The front page's one real review, from what several creators recommend
- * unpaid: something other than a book first, and one that was written, because
+ * The front page's one real review, never a sponsored one, from what several
+ * creators recommend: something other than a book first, and one that was written, because
  * a spoken one starts in the middle of a conversation (its source has a time).
  */
 export async function getExample(): Promise<PublicProduct | null> {
