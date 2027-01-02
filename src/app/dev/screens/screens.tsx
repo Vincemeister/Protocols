@@ -239,7 +239,7 @@ export const SCREENS: { name: string; title: string; render: () => ReactNode }[]
             fine: 38, waiting: 0, lastRun: "28 Dec 2026", unreadFeeds: ["Mira Santoso"],
             attention: [
               { id: "d1", creator: "Mira Santoso", product: "Ridgeline day pack", href: "#", benefit: "20% off", terms: "20% off with MIRA20", link: "https://ridgeline.example.com/mira", seen: "8 Oct 2026", problem: "changed", said: { line: "Ridgeline: https://ridgeline.example.com/mira for 30% off the travel bundle", date: "9 Dec 2026", url: "https://example.com" } },
-              { id: "d2", creator: "Mira Santoso", product: "Clayworks starter wheel", href: "#", benefit: "10% off", terms: "10% off at clayworks.example.com/mira", link: "https://clayworks.example.com/mira", seen: "2 Sep 2026", problem: "hidden" },
+              { id: "d2", creator: "Mira Santoso", product: "Clayworks starter wheel", href: "#", benefit: "10% off", terms: "10% off at clayworks.example.com/mira", link: "https://clayworks.example.com/mira", seen: "2 Sep 2026", problem: "gone" },
               { id: "d3", creator: "Ketut Ardana", product: "Gripline phone mount", href: "#", benefit: "Free shipping", terms: "Free shipping with KETUT", link: "https://gripline.example.com", seen: "14 Dec 2026", problem: "noOffer" },
             ],
             unread: [{ id: "d4", creator: "Ketut Ardana", product: "Melid travel mug", href: "#", benefit: "", terms: "", link: "https://melid.example.com/ketut", seen: "1 Dec 2026" }],

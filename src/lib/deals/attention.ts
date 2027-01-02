@@ -12,8 +12,8 @@ export interface DealRow {
   } | null;
 }
 
-/** hidden: the link was gone twice. gone: once so far. changed: the creator now gives other terms. noOffer: its page does not show it. */
-export type DealProblem = "hidden" | "gone" | "changed" | "noOffer";
+/** gone: the link didn't open for the check, which hides nothing (a person has to try it). changed: the creator now gives other terms. noOffer: its page does not show it. */
+export type DealProblem = "gone" | "changed" | "noOffer";
 
 export interface CheckedDeal {
   id: string; creator: string; product: string; href: string;
@@ -27,13 +27,12 @@ export interface DealsView { attention: CheckedDeal[]; unread: CheckedDeal[]; fi
 export function sortDeals(rows: DealRow[], now: Date): Omit<DealsView, "lastRun" | "unreadFeeds"> {
   const view = { attention: [] as CheckedDeal[], unread: [] as CheckedDeal[], fine: 0, waiting: 0 };
   for (const r of rows) {
-    // A deal that is over is nobody's work, unless the creator has a new one or only its link took it down.
-    const shown = dealState({ ...r, link_gone_at: null }, now);
+    // A deal that is over is nobody's work, unless the creator has a new one.
+    const shown = dealState(r, now);
     const changed = r.result?.changed;
     if (!shown && !changed) continue;
     const problem: DealProblem | undefined =
-      shown && r.link_gone_at ? "hidden"
-      : changed ? "changed"
+      changed ? "changed"
       : r.result?.gone_since ? "gone"
       : r.result?.link === "open" && r.result.offer === false ? "noOffer"
       : undefined;
@@ -49,7 +48,7 @@ export function sortDeals(rows: DealRow[], now: Date): Omit<DealsView, "lastRun"
     else if (r.result?.link === "unread") view.unread.push(row);
     else view.fine++;
   }
-  const order: DealProblem[] = ["changed", "hidden", "gone", "noOffer"];
+  const order: DealProblem[] = ["changed", "gone", "noOffer"];
   view.attention.sort((a, b) => order.indexOf(a.problem!) - order.indexOf(b.problem!));
   return view;
 }

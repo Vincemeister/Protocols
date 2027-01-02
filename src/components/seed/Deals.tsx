@@ -11,8 +11,7 @@ type Act = (state: DealAnswer, form: FormData) => Promise<DealAnswer>;
 
 const PROBLEM: Record<DealProblem, { label: string; tone?: Tone; says: string }> = {
   changed: { label: "New offer", tone: "warning", says: "The creator now gives other terms than the page shows." },
-  hidden: { label: "Hidden", tone: "danger", says: "Its link was gone two weeks in a row, so the deal is off the page. It comes back by itself if the link opens again." },
-  gone: { label: "Link gone", tone: "danger", says: "Its link didn't open this week. If it is still gone next week, the deal is hidden." },
+  gone: { label: "Link gone", tone: "danger", says: "Its link didn't open for our check, which can be wrong. The deal stays up. Open the link and try the code in a cart before you take it down." },
   noOffer: { label: "Not on its page", says: "The link opens, but the offer couldn't be found on it. Some shops only show it at the checkout." },
 };
 
