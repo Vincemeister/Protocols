@@ -78,7 +78,7 @@ const WALL = [
 /** The products at these addresses. One that is no longer public is replaced by something several creators recommend, so a takedown never leaves a hole. */
 async function chosen(addresses: string[]): Promise<HeroPicture[]> {
   const byAddress = new Map((await catalogue()).entries.map((e) => [e.href, e]));
-  const spare = (await getMostMixed(40)).filter((i) => !i.book).map((i) => i.product).filter((p) => p.image && !addresses.includes(p.href));
+  const spare = (await getMostMixed(40)).filter((i) => !i.book).map((i) => i.product).filter((p) => p.image && !p.sponsored && !addresses.includes(p.href));
   return addresses.flatMap((href) => {
     const own = byAddress.get(href);
     const entry = own?.image ? own : spare.shift();

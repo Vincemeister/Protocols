@@ -2,10 +2,10 @@
 // loader: it is given the public products, newest first, and which of them
 // are one item (item-links.ts).
 //
-// Two rules hold everywhere (Vini: a sponsor's product is not "mentioned from
-// his own will"):
-//   * a sponsor's read is shown among the others with a "Sponsored" tag, and
-//     never counted in the ranking;
+// Two rules hold everywhere:
+//   * a sponsor's read counts like any other recommendation, in the ranking
+//     too (Vini, 1 Jan 2027: creators choose sponsors they like), and always
+//     says "Sponsored", also where only a number is shown;
 //   * a creator counts once, however many times they list a thing.
 
 export interface ItemLinks {
@@ -52,36 +52,40 @@ export interface RankedItem<P extends Sharable> {
   item: string; book: boolean;
   /** What to call it: a book's shortest name ("Awareness", without its subtitle), anything else's fullest ("Momentous Creatine", not "Creatine"). */
   name: string;
-  /** The copy the row shows and leads to: the newest one with a picture. */
+  /** The copy the row shows and leads to: the first of `by` with a picture. */
   product: P;
-  /** One product per creator who recommends it, newest first. */
+  /** One product per creator who recommends it: outside an ad read first, then the sponsored ones, newest first within each. */
   by: P[];
+  /** How many of them, the last ones in `by`, were paid to. */
+  paid: number;
 }
 
-/** Everything two or more creators recommend, the most recommended first; the newest recommendation breaks a tie. */
+/**
+ * Everything two or more creators recommend, sponsored or not, the most
+ * recommended first. Between equals, fewer sponsored ones come first, then the
+ * newest recommendation.
+ */
 export function rankShared<P extends Sharable>(products: P[], ix: SharedIndex<P>): RankedItem<P>[] {
   const age = new Map(products.map((p, i) => [p.id, i])); // products come newest first
   const ranked: RankedItem<P>[] = [];
   for (const [item, mentions] of ix.mentions) {
-    const by = mentions.filter((m) => !m.sponsored).map((m) => m.product);
-    if (by.length < 2) continue;
-    by.sort((a, b) => age.get(a.id)! - age.get(b.id)!);
+    if (mentions.length < 2) continue;
+    const by = [...mentions].sort((a, b) => Number(a.sponsored) - Number(b.sponsored) || age.get(a.product.id)! - age.get(b.product.id)!).map((m) => m.product);
+    const paid = mentions.filter((m) => m.sponsored).length;
     const book = ix.books.has(item);
     const byLength = by.map((p) => p.name).sort((a, b) => a.length - b.length);
-    ranked.push({ item, book, by, product: by.find((p) => p.image) ?? by[0], name: book ? byLength[0] : byLength.at(-1)! });
+    ranked.push({ item, book, by, paid, product: by.find((p) => p.image) ?? by[0], name: book ? byLength[0] : byLength.at(-1)! });
   }
-  return ranked.sort((a, b) => b.by.length - a.by.length || age.get(a.by[0].id)! - age.get(b.by[0].id)!);
+  const newest = (r: RankedItem<P>) => Math.min(...r.by.map((p) => age.get(p.id)!));
+  return ranked.sort((a, b) => b.by.length - a.by.length || a.paid - b.paid || newest(a) - newest(b));
 }
+
+/** "9 creators, 6 sponsored". */
+export const countText = (creators: number, paid: number) =>
+  `${creators} creators${!paid ? "" : paid < creators ? `, ${paid} sponsored` : ", all sponsored"}`;
 
 /** How many of these to name before "and 3 others". "and 1 other" takes as much room as the name it hides, so that one is named. */
 export const namedOf = (total: number, show = 2) => (total <= show + 1 ? total : show);
 
 /** What stands before the name at `i` of `named`, when `total` people are meant. */
 export const joinerOf = (i: number, named: number, total: number) => (i === 0 ? "" : i === named - 1 && named === total ? " and " : ", ");
-
-/** "Rich Roll", "Rich Roll and Kevin Rose", "Rich Roll, Kevin Rose and 3 others". */
-export function namesOf(names: string[], show = 2): string {
-  const named = namedOf(names.length, show);
-  const text = names.slice(0, named).map((name, i) => joinerOf(i, named, names.length) + name).join("");
-  return names.length > named ? `${text} and ${names.length - named} others` : text;
-}
