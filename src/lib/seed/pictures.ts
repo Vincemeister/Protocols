@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { logoFor, shareLogo } from "@/lib/brands/store";
-import { MIN_LOGO, storeGallery, storeImageFromUrl } from "@/lib/creator/images";
+import { logoFor, logosOf, shareLogo } from "@/lib/brands/store";
+import { storeGallery, storeLogo } from "@/lib/creator/images";
 import { scrapeProduct } from "@/lib/scrape";
 import type { ProductDetails } from "@/lib/scrape/extract";
 import type { NoPictures, PictureAnswer } from "./picture-answer";
@@ -89,15 +89,17 @@ export async function picturesFor(me: Fetcher, product: string, url: string | un
 /**
  * The logo found on a product's page. A brand that has one already needs no
  * second copy. Found on the brand's own site, it becomes the brand's, for all
- * its products; found elsewhere (a retailer may show its own), it is answered
- * for this product alone.
+ * its products. Found elsewhere it is a retailer's (nineteen products showed a
+ * shop's logo as their brand's by 2 Jan 2027): the brand's name stands in plain
+ * letters until the Brands tab is given the brand's own site. Only a product
+ * without a brand takes the page's logo for itself.
  */
 async function brandLogo(me: Fetcher, product: string, found: ProductDetails, page: string): Promise<string | null> {
   const { data: brand } = await me.db.rpc("seed_brand_of", { product });
   if (brand?.logo_url || brand?.book) return null; // a book's "brand" is its author, who has no logo
-  const logo = brand?.name ? await logoFor(brand.name, page, found) : found.logo ? { url: found.logo, own: false } : null;
-  if (!logo || (brand?.id && logo.own && (await shareLogo(me.db, brand.id, logo.url)))) return null;
-  return storeImageFromUrl(me.db, me.uid, logo.url, MIN_LOGO);
+  const logo = brand?.name ? await logoFor(brand.name, page, found) : logosOf(found).length ? { urls: logosOf(found), own: false } : null;
+  if (!logo || (brand?.name && !logo.own) || (brand?.id && (await shareLogo(me.db, brand.id, logo.urls)))) return null;
+  return storeLogo(me.db, me.uid, logo.urls);
 }
 
 /** Only the logo, for a product that already has its pictures (they are sent back unchanged: the database sets both together). */

@@ -17,5 +17,6 @@ export async function POST(request: NextRequest) {
 
   const body = (await request.json().catch(() => null)) as { url?: unknown } | null;
   const result = await scrapeProduct(typeof body?.url === "string" ? body.url.slice(0, 2000) : "");
-  return NextResponse.json(result);
+  // `logos` is for the server that stores one; the form shows and sends back `logo`.
+  return NextResponse.json(result.ok ? { ...result, product: { ...result.product, logos: undefined } } : result);
 }

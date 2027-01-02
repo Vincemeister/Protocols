@@ -101,6 +101,50 @@ export async function storeImageFromUrl(db: SupabaseClient, uid: string, url: st
   return bytes ? store(db, uid, bytes).catch(() => null) : null;
 }
 
+/** The box a drawn logo is made to fit: three times the widest brand chip. */
+const LOGO_WIDTH = 480, LOGO_HEIGHT = 240;
+
+/** An SVG logo as a PNG, its empty edges cut off. Null when nothing can be seen in it (a drawing that points elsewhere) or it is no logo's shape. */
+export async function drawLogo(svg: Uint8Array): Promise<Uint8Array | null> {
+  try {
+    // Drawn large first, so that a logo of 20 pixels is sharp; `trim` then finds its real edges.
+    const { width = 0, height = 0 } = await sharp(svg).metadata();
+    if (!width || !height) return null;
+    const density = Math.min(2400, Math.max(72, 72 * Math.min((2 * LOGO_WIDTH) / width, (2 * LOGO_HEIGHT) / height)));
+    const drawn = sharp(svg, { density, limitInputPixels: 50_000_000 }).ensureAlpha();
+    const { channels } = await sharp(await drawn.clone().png().toBuffer()).stats();
+    if (channels.slice(0, 3).every((c) => c.stdev === 0) && channels[3].stdev === 0) return null; // one flat colour, or nothing
+    const { data, info } = await sharp(await drawn.png().toBuffer()).trim().resize({ width: LOGO_WIDTH, height: LOGO_HEIGHT, fit: "inside", withoutEnlargement: true }).png().toBuffer({ resolveWithObject: true });
+    return info.width > info.height * 16 || info.height > info.width * 4 ? null : new Uint8Array(data);
+  } catch {
+    return null;
+  }
+}
+
+/** The first of these addresses that gives a logo, copied into our storage. */
+export async function storeLogo(db: SupabaseClient, uid: string, urls: string[]): Promise<string | null> {
+  for (const url of urls) {
+    const bytes = await readLogo(url);
+    const stored = bytes ? await store(db, uid, bytes).catch(() => null) : null;
+    if (stored) return stored;
+  }
+  return null;
+}
+
+async function readLogo(url: string): Promise<Uint8Array | null> {
+  const drawing = url.match(/^data:image\/svg\+xml;base64,(.+)$/)?.[1];
+  if (drawing) return drawLogo(new Uint8Array(Buffer.from(drawing, "base64")));
+  try {
+    const { status, body } = await safeFetch(url, { signal: AbortSignal.timeout(8000), accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", maxBytes: MAX_BYTES });
+    if (status !== 200) return null;
+    if (/^\s*(<\?xml|<!--|<!DOCTYPE svg|<svg)/i.test(Buffer.from(body.slice(0, 200)).toString().replace(/^\uFEFF/, ""))) return await drawLogo(body);
+    const size = imageSize(body);
+    return !sniffImage(body) || (size && Math.min(size.width, size.height) < MIN_LOGO) ? null : await scaledDown(body);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A page's pictures, in its order, each once: shops file one picture under
  * several addresses, so what is compared is the picture itself. `further` is

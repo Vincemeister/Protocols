@@ -8,6 +8,10 @@
 
 import { appStorePictures, isAppOfBrand, playPictures } from "./apps";
 import { pageGallery } from "./gallery";
+import { attributes, decodeEntities } from "./markup";
+import { headerLogos } from "./site-logo";
+
+export { decodeEntities };
 
 export interface ProductDetails {
   name: string;
@@ -20,6 +24,8 @@ export interface ProductDetails {
   domain: string;
   /** The brand's own logo or the shop's icon, when the page offers one (never for a marketplace, which is not the brand). */
   logo?: string;
+  /** Every place the page may have the logo in, best first, `logo` among them: also SVG files and drawings (data: addresses), which are turned into a picture when stored. */
+  logos?: string[];
   /** An app's own icon. A logo at most, never a picture of the product; `logo` has it too when the app and its maker are one. */
   icon?: string;
   /** The site of the company behind an app, as its store gives it. */
@@ -28,15 +34,6 @@ export interface ProductDetails {
   kind?: "book";
   /** True when the page itself could not be read and this was pieced together from the address (Amazon). The form says so. */
   partial?: boolean;
-}
-
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", reg: "®", trade: "™" };
-
-export function decodeEntities(text: string) {
-  return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
-    .replace(/&([a-z]+);/gi, (whole, name) => ENTITIES[name.toLowerCase()] ?? whole);
 }
 
 /** Entities decoded, runs of whitespace folded to one space. */
@@ -49,15 +46,6 @@ export function domainOf(url: string) {
   } catch {
     return "";
   }
-}
-
-/** The attributes of one tag, lower-cased names. */
-function attributes(tag: string) {
-  const out: Record<string, string> = {};
-  for (const m of tag.matchAll(/([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) {
-    out[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? "";
-  }
-  return out;
 }
 
 /** Every <meta property|name|itemprop="…" content="…">, keys lower-cased; a key may repeat (og:image). */
@@ -247,8 +235,20 @@ export function isWall(html: string) {
 
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** The brand's logo, or failing that the site's own large icon. Never an SVG or .ico: storage keeps photos-and-PNG types only. */
-function findLogo(html: string, meta: Map<string, string[]>, ld: Json[], product: Json | undefined, pageUrl: string) {
+/** An address as it can be fetched, or null for what is no address (or a favicon file no browser draws large). */
+function logoAddress(raw: string, base: string) {
+  if (raw.startsWith("data:image/svg+xml")) return raw;
+  try {
+    const url = new URL(decodeEntities(raw.trim()), base);
+    if (url.protocol === "http:") url.protocol = "https:";
+    return url.protocol === "https:" && !/\.ico$/i.test(url.pathname) ? largeVersion(url).toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where the page has the brand's logo, best first: named in its data, in its head row, or failing both its own icon, the largest first. */
+function findLogos(html: string, meta: Map<string, string[]>, ld: Json[], product: Json | undefined, pageUrl: string) {
   const fromLd = (obj: Json | undefined) => (obj ? imagesOf(obj.logo) : []);
   const brand = product && typeof product.brand === "object" && !Array.isArray(product.brand) ? (product.brand as Json) : undefined;
   const org = ld.find((o) => typesOf(o).some((t) => t === "organization" || t === "brand" || t === "onlinestore" || t === "store" || t === "corporation"));
@@ -257,12 +257,13 @@ function findLogo(html: string, meta: Map<string, string[]>, ld: Json[], product
     const a = attributes(m[0]);
     const rel = (a.rel ?? "").toLowerCase();
     if (!a.href || !/(^|\s)(apple-touch-icon(-precomposed)?|icon)(\s|$)/.test(rel)) continue;
-    const size = Number((a.sizes ?? "").match(/(\d+)x\d+/)?.[1] ?? (rel.includes("apple-touch-icon") ? 180 : 0));
+    // Shopify serves its icon at any size asked for, whatever small one the page names.
+    const size = Number((a.sizes ?? "").match(/(\d+)x\d+/)?.[1] ?? (rel.includes("apple-touch-icon") ? 180 : /cdn\.shopify\.com|\/cdn\/shop\//.test(a.href) ? 100 : 0));
     if (size >= 64) icons.push({ href: a.href, size });
   }
   icons.sort((a, b) => b.size - a.size);
-  const candidates = [...fromLd(brand), ...fromLd(org), ...(meta.get("og:logo") ?? []), ...icons.map((i) => i.href)];
-  return tidyImages(candidates, pageUrl)[0];
+  const found = [...fromLd(brand), ...fromLd(org), ...headerLogos(html, pageUrl), ...(meta.get("og:logo") ?? []), ...icons.map((i) => i.href)];
+  return [...new Set(found.map((raw) => logoAddress(raw, pageUrl)).filter((url): url is string => Boolean(url)))].slice(0, 6);
 }
 
 /** Marketplaces and app stores: the site is not the brand. */
@@ -309,7 +310,8 @@ export function extractProduct(html: string, pageUrl: string, known?: string): P
     amz?.brand || textOf(product?.brand) || textOf(product?.manufacturer) || first("product:brand") || first("og:brand") ||
     textOf(product?.author) || (NOT_A_BRAND.test(host) ? "" : siteName)
   ).slice(0, 60);
-  const logo = NOT_A_BRAND.test(host) ? undefined : findLogo(html, meta, ld, product, pageUrl);
+  const logos = NOT_A_BRAND.test(host) ? [] : findLogos(html, meta, ld, product, pageUrl);
+  const logo = tidyImages(logos, pageUrl)[0]; // what can be kept as it is
 
   // The shop's own product pictures first: Amazon's gallery, the product's structured data, the theme's gallery.
   // The sharing picture (og:image) only when there is nothing else: shops often make it a banner, a
@@ -356,7 +358,7 @@ export function extractProduct(html: string, pageUrl: string, known?: string): P
 
   // One picture or none in the tags: the shop's gallery is in the page itself. Not Amazon's, whose own reader has said what there is.
   const gallery = images.length > 1 || isAmazon ? images : tidyImages(pageGallery(html, { name, main: images[0], url: pageUrl, known }), pageUrl);
-  return { name, brand: brand || undefined, images: gallery, url, domain: host, ...(logo ? { logo } : {}), ...(isBook ? { kind: "book" as const } : {}) };
+  return { name, brand: brand || undefined, images: gallery, url, domain: host, ...(logo ? { logo } : {}), ...(logos.length ? { logos } : {}), ...(isBook ? { kind: "book" as const } : {}) };
 }
 
 /** A Shopify store serves every product as JSON at /products/<handle>.js. */
