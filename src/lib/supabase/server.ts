@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL } from "./env";
+import { patientFetch } from "./patient-fetch";
 
 /**
  * Supabase for the signed-in user, in Server Components, Server Actions and
@@ -37,5 +38,6 @@ export async function createUserClient() {
 export function createPublicClient() {
   return createClient(SUPABASE_URL!, SUPABASE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: patientFetch() },
   });
 }
