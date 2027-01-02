@@ -182,29 +182,19 @@ test("the latest word stands, in whatever order it arrives; a deal that was over
   assert.equal((await get(running)).check_result!.changed, undefined);
 });
 
-test("a link gone twice in a row hides the deal; opening again or being named again brings it back", async () => {
+test("a link gone week after week hides nothing: the admin is asked to try it, until it opens again", async () => {
   const id = await add(20);
-  const shown = async () => { const r = await get(id); return dealState({ status: r.status, last_seen_at: new Date(r.last).toISOString(), link_gone_at: r.link_gone_at }, new Date()); };
+  const view = async () => sortDeals((await as(admin, () => rows<DealRow>(`select * from seed_deals()`))).filter((r) => r.product_id === id).map((r) => ({ ...r, last_seen_at: new Date(r.last_seen_at).toISOString() })), new Date());
+  const shown = async () => { const r = await get(id); return dealState({ status: r.status as "active", last_seen_at: new Date(r.last).toISOString(), ends_on: null, limited: false }, new Date()); };
   const gone = () => save({ links: [{ product: id, state: "gone", http: 404 }] });
-  await gone();
-  await gone(); // the same day is not a second week
+  await gone(); await aWeek(); await gone(); await aWeek(); await gone();
+  assert.ok((await get(id)).link_gone_at, "the database still notes it");
   assert.equal(await shown(), "active");
+  assert.equal((await view()).attention[0].problem, "gone");
   await aWeek();
-  await save({ links: [{ product: id, state: "unread", http: 403 }] });
-  assert.equal(await shown(), "active", "being turned away is no proof");
-  await gone();
-  assert.equal(await shown(), undefined);
-  assert.equal((await work(await pass()))!.links.length, 0);
-  await aWeek();
-  assert.equal((await work(await pass()))!.links.length, 1, "a hidden deal is still looked at");
+  assert.equal((await work(await pass()))!.links.length, 1, "and it is still looked at");
   await save({ links: [{ product: id, state: "open", http: 200 }] });
-  assert.equal(await shown(), "active");
-  await gone(); await aWeek(); await gone();
-  assert.equal(await shown(), undefined);
-  await save({ mentions: [mention(id, "named", 0)] });
-  assert.equal(await shown(), "active");
-  await gone();
-  assert.equal(await shown(), "active", "named since it was first gone: the creator knows better");
+  assert.equal((await view()).attention.length, 0);
 });
 
 test("a deal taken down stays down through the check, and can be put back", async () => {
