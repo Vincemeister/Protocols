@@ -160,7 +160,7 @@ export async function scrapeProduct(input: string, budgetMs = 8000, known?: stri
 
     if (fromJson) {
       // Shopify's JSON has the cleanest name, vendor and full picture set; the page adds its canonical address and the logo.
-      return { ok: true, product: { ...fromJson, url: fromPage?.url ?? fromJson.url, images: fromJson.images.length > 1 || !fromPage || fromPage.images.length < 2 ? (fromJson.images.length ? fromJson.images : fromPage?.images ?? []) : fromPage.images, logo: fromPage?.logo } };
+      return { ok: true, product: { ...fromJson, url: fromPage?.url ?? fromJson.url, images: fromJson.images.length > 1 || !fromPage || fromPage.images.length < 2 ? (fromJson.images.length ? fromJson.images : fromPage?.images ?? []) : fromPage.images, logo: fromPage?.logo, logos: fromPage?.logos } };
     }
     // A short link (a.co, shp.ee, tokopedia.link) has by now led to the real
     // address; if that is a marketplace the service has not been asked about, ask.
